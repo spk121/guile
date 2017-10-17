@@ -40,7 +40,7 @@
    Maidanski.  See <http://thread.gmane.org/gmane.lisp.guile.bugs/5340>
    for details.  */
 
-#if defined __linux__						\
+#if (defined __linux__ || defined __CYGWIN__)			\
   && (GC_VERSION_MAJOR > 7					\
       || (GC_VERSION_MAJOR == 7 && GC_VERSION_MINOR > 2)	\
       || (GC_VERSION_MAJOR == 7 && GC_VERSION_MINOR == 2	\
@@ -79,7 +79,7 @@ main (int argc, char *argv[])
 }
 
 
-#else /* Linux && GC < 7.2alpha5 */
+#else /* !(Linux || Cygwin) || GC < 7.2alpha5 */
 
 int
 main (int argc, char *argv[])
