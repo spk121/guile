@@ -26,6 +26,7 @@
 #include <assert.h>
 #include <stdio.h>
 #include <errno.h>
+#include <intprops.h>
 #include <string.h>
 #include <stdlib.h>
 #include <unistd.h>
@@ -265,22 +266,28 @@ scm_calloc (size_t sz)
 char *
 scm_strndup (const char *str, size_t n)
 {
-  char *dst = scm_malloc (n + 1);
-  size_t l = strlen (str);
+  const size_t l = strlen (str);
+  if (l < n)
+    n = l;
 
-  if (l > n)
-    l = n;
-
+  size_t bn;
+  SCM_I_CHECK_ADD (n, 1, &bn, __func__, NULL);
+  char *dst = scm_malloc (bn);
   memcpy (dst, str, n);
   dst[n] = 0;
-
   return dst;
 }
 
 char *
 scm_strdup (const char *str)
 {
-  return scm_strndup (str, strlen (str));
+  const size_t n = strlen (str);
+  size_t bn;
+  SCM_I_CHECK_ADD (n, 1, &bn, __func__, NULL);
+  char *dst = scm_malloc (bn);
+  memcpy (dst, str, n);
+  dst[n] = 0;
+  return dst;
 }
 
 
