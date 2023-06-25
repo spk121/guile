@@ -35,6 +35,15 @@ Changes in 3.0.12 (since 3.0.11)
 
 ** `eval-in-sanbox' no longer has a continuation barrier
 
+** Add method to change shell used by 'open-pipe'
+
+A procedure-with-setter 'pipe-shell-command-transformer' is added that
+allows the inspection and modification of the shell command used to
+execute commands with open-pipe.  By default, 'open-pipe' uses
+'/bin/sh -c'.  The new procedure allows modification of that command.
+This is useful on systems that prefer other shells or on systems that
+don't have 'sh' in /bin, such as MinGW.
+
 ** The `guild compile' script now accept `-C' and `--load-compiled-path=DIR' options
   (<https://codeberg.org/guile/guile/issues/131>)
 
