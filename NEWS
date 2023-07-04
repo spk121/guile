@@ -44,6 +44,12 @@ execute commands with open-pipe.  By default, 'open-pipe' uses
 This is useful on systems that prefer other shells or on systems that
 don't have 'sh' in /bin, such as MinGW.
 
+** Add option to disable time limit in 'eval-in-sandbox'
+
+eval-in-sandbox is modified so that #:time-limit accepts #f to disable
+the time limit.  Systems without SIGALRM can use eval-in-sandbox if the
+time limit is disabled.
+
 ** The `guild compile' script now accept `-C' and `--load-compiled-path=DIR' options
   (<https://codeberg.org/guile/guile/issues/131>)
 

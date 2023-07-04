@@ -6,18 +6,18 @@
 ;;;; modify it under the terms of the GNU Lesser General Public
 ;;;; License as published by the Free Software Foundation; either
 ;;;; version 3 of the License, or (at your option) any later version.
-;;;; 
+;;;;
 ;;;; This library is distributed in the hope that it will be useful,
 ;;;; but WITHOUT ANY WARRANTY; without even the implied warranty of
 ;;;; MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
 ;;;; Lesser General Public License for more details.
-;;;; 
+;;;;
 ;;;; You should have received a copy of the GNU Lesser General Public
 ;;;; License along with this library; if not, write to the Free Software
 ;;;; Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
 
 ;;; Commentary:
-;;; 
+;;;
 ;;; Code:
 
 (define-module (ice-9 sandbox)
@@ -215,9 +215,9 @@ respectively."
                           (module (make-sandbox-module bindings))
                           (sever-module? #t))
   "Evaluate the Scheme expression @var{exp} within an isolated
-\"sandbox\".  Limit its execution to @var{time-limit} seconds of
-wall-clock time, and limit its allocation to @var{allocation-limit}
-bytes.
+\"sandbox\".  When @var{time-limit} is true, limit its execution to
+@var{time-limit} seconds of wall-clock time. Limit its allocation to
+@var{allocation-limit} bytes.
 
 The evaluation will occur in @var{module}, which defaults to the result
 of calling @code{make-sandbox-module} on @var{bindings}, which itself
@@ -251,8 +251,17 @@ If successful, return all values produced by @var{exp}.  Any uncaught
 exception thrown by the expression will propagate out.  If the time or
 allocation limit is exceeded, an exception will be thrown to the
 @code{limit-exceeded} key."
-  (call-with-time-and-allocation-limits
-   time-limit allocation-limit
+  (define (with-limits thunk)
+    (if time-limit
+        (call-with-time-and-allocation-limits
+         time-limit allocation-limit thunk)
+        (call-with-allocation-limit
+         allocation-limit
+         thunk
+         (lambda ()
+           (scm-error 'limit-exceeded "with-resource-limits"
+                      "Allocation limit exceeded" '() #f)))))
+  (with-limits
    (lambda ()
      (define (sever!)
        (when sever-module?
