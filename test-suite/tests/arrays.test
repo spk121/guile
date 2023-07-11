@@ -21,7 +21,8 @@
   #:use-module ((system base compile) #:select (compile))
   #:use-module (test-suite lib)
   #:use-module (srfi srfi-4)
-  #:use-module (srfi srfi-4 gnu))
+  #:use-module (srfi srfi-4 gnu)
+  #:use-module ((system foreign) #:select (sizeof)))
 
 (define (array-row a i)
   (make-shared-array a (lambda (j) (list i j))
@@ -294,7 +295,16 @@
 	   (s1 (make-shared-array a (lambda (i) (list i 1)) 3))
 	   (s2 (make-shared-array s1 list '(1 2))))
       (and (eqv? 5 (array-ref s2 1))
-	   (eqv? 8 (array-ref s2 2))))))
+	   (eqv? 8 (array-ref s2 2)))))
+
+  ;; On LLP64 systems such as 64-bit Windows, 'long' is 32 bits, so a
+  ;; bound of 2^32 must not be truncated when checking the mapping.
+  ;; Such a bound does not fit in 32-bit systems' indices at all.
+  (pass-if-exception "high bound wider than 32 bits"
+      exception:mapping-out-of-range
+    (begin
+      (unless (= 8 (sizeof '*)) (throw 'unresolved))
+      (make-shared-array #(a b) list 4294967297))))
 
 
 ;;;
@@ -713,7 +723,15 @@
 (with-test-prefix "array-in-bounds?"
 
   (pass-if (let ((a (make-array #f '(425 425))))
-	     (eq? #f (array-in-bounds? a 0)))))
+	     (eq? #f (array-in-bounds? a 0))))
+
+  ;; Indices may be wider than 'long', which is 32 bits on LLP64
+  ;; systems such as 64-bit Windows, but not on 32-bit systems.
+  (pass-if "index wider than 32 bits"
+    (unless (= 8 (sizeof '*)) (throw 'unresolved))
+    (let ((a (make-shared-array #(a) (lambda (i) '(0)) 4294967297)))
+      (and (array-in-bounds? a 4294967296)
+           (not (array-in-bounds? a 4294967297))))))
 
 ;;;
 ;;; array-prototype
