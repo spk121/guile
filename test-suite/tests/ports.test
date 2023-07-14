@@ -32,7 +32,8 @@
                                                get-bytevector-n
                                                get-bytevector-all
                                                unget-bytevector))
-  #:use-module ((ice-9 ports internal) #:select (port-poll)))
+  #:use-module ((ice-9 ports internal) #:select (port-poll))
+  #:use-module ((system foreign) #:select (sizeof)))
 
 (define (display-line . args)
   (for-each display args)
@@ -1386,7 +1387,18 @@
     (let ((n    (quotient most-positive-fixnum 2))
           (port (open-output-string)))
       (set-port-line! port n)
-      (eqv? n (port-line port)))))
+      (eqv? n (port-line port))))
+
+  ;; The line number must not be computed in a 'long', which is 32 bits
+  ;; on LLP64 systems such as 64-bit Windows.  On 32-bit systems, line
+  ;; numbers are limited to 32 bits.
+  (pass-if-equal "newline after line 2^31 - 1"
+      2147483648
+    (unless (= 8 (sizeof '*)) (throw 'unresolved))
+    (let ((port (open-input-string "\n")))
+      (set-port-line! port 2147483647)
+      (read-char port)
+      (port-line port))))
 
 (with-test-prefix "port-encoding"
 
