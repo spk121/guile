@@ -1398,6 +1398,14 @@
     (let ((port (open-input-string "\n")))
       (set-port-line! port 2147483647)
       (read-char port)
+      (port-line port)))
+
+  (pass-if-equal "unread newline at line 2^32"
+      4294967295
+    (unless (= 8 (sizeof '*)) (throw 'unresolved))
+    (let ((port (open-input-string "x")))
+      (set-port-line! port 4294967296)
+      (unread-char #\newline port)
       (port-line port))))
 
 (with-test-prefix "port-encoding"
