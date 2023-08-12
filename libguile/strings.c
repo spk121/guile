@@ -57,6 +57,26 @@
 # define SCM_MAX_ALLOCA 4096 /* Max bytes per string to allocate via alloca */
 #endif
 
+/* Compare the null terminated string s with the buffer m of length mn
+   and return less than zero, zero, or greater than zero if s is less
+   than, equal to, or greater than m.  This is useful for comparing a C
+   string and a symbol's characters (when the encodings are compatible),
+   since the latter can contain embedded nulls.
+ */
+int
+scm_i_strmemcmp (const char *s, const uint8_t *m, size_t mn)
+{
+  const size_t sn = strlen (s);
+  int rc = memcmp (s, m, sn < mn ? sn : mn);
+  if (rc)
+    return rc;
+  if (sn < mn)
+    return -1;
+  if (sn > mn)
+    return 1;
+  return 0;
+}
+
 
 
 /* {Strings}

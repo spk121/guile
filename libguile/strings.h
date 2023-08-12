@@ -266,6 +266,7 @@ SCM_INTERNAL void scm_decoding_error (const char *subr, int err,
 
 /* internal utility functions. */
 
+SCM_INTERNAL int scm_i_strmemcmp (const char *s, const uint8_t *m, size_t mn);
 SCM_INTERNAL char **scm_i_allocate_string_pointers (SCM list);
 SCM_INTERNAL void scm_i_get_substring_spec (size_t len,
 					    SCM start, size_t *cstart,
