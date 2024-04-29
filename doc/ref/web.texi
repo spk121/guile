@@ -1458,7 +1458,8 @@ the lower-level HTTP, request, and response modules.
 (use-modules (web client))
 @end example
 
-@deffn {Scheme Procedure} open-socket-for-uri uri [#:verify-certificate? #t]
+@deffn {Scheme Procedure} open-socket-for-uri uri [#:verify-certificate? #t]@
+       [#:socket-style SOCK_STREAM]
 Return an open input/output port for a connection to URI.  Guile
 dynamically loads Guile-GnuTLS for HTTPS support.
 
@@ -1494,6 +1495,16 @@ certificate status values---one of the @code{certificate-status/}
 constants, such as @code{certificate-status/signer-not-found} or
 @code{certificate-status/revoked}.
 @end enumerate
+
+@var{socket-style} defaults to @code{SOCK_STREAM}, and can be bitwise
+or'ed with options like @code{SOCK_CLOEXEC} or @code{SOCK_NONBLOCK}, for
+example:
+
+@lisp
+(open-socket-for-uri "https://example.com"
+                     #:socket-style (logior SOCK_STREAM SOCK_NONBLOCK))
+@end lisp
+
 @end deffn
 
 @anchor{http-request}@deffn {Scheme Procedure} http-request @var{uri} @var{arg}@dots{}
