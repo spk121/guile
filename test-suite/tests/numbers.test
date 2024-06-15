@@ -3329,7 +3329,14 @@
     (eqv? -2305843009213693952 (- -2305843009213693950 2)))
 
   (pass-if "bignum - fixnum = fixnum"
-    (eqv? most-positive-fixnum (- (1+ most-positive-fixnum) 1))))
+    (eqv? most-positive-fixnum (- (1+ most-positive-fixnum) 1)))
+
+  ;; On LLP64 systems such as 64-bit Windows, 'long' is 32 bits, so
+  ;; the result must not be negated as a 'long'.
+  (pass-if-equal "bignum - bignum = negative fixnum wider than 32 bits"
+      -4294967296
+    (- (+ most-positive-fixnum 1 4294967296)
+       (+ most-positive-fixnum 1 8589934592))))
 
 ;;;
 ;;; *
@@ -3515,7 +3522,13 @@
   (with-test-prefix "frac * inum"
 
     (pass-if "2/3 * 0 = 0"
-      (eqv? 0 (* 2/3 0)))))
+      (eqv? 0 (* 2/3 0))))
+
+  ;; On LLP64 systems such as 64-bit Windows, 'long' is 32 bits, so
+  ;; the product must not be negated as a 'long'.
+  (pass-if-equal "negative fixnum product wider than 32 bits"
+      -4294967296
+    (* -65536 65536)))
 
 ;;;
 ;;; /
