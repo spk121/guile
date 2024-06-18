@@ -360,6 +360,7 @@ SOURCES =					\
   srfi/srfi-197.scm	                        \
   srfi/srfi-207.scm	                        \
   srfi/srfi-207/internal.scm	               	\
+  srfi/srfi-235.scm                             \
   srfi/srfi-244.scm	                        \
 						\
   statprof.scm					\

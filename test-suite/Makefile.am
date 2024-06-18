@@ -1,6 +1,6 @@
 ## Process this file with automake to produce Makefile.in.
 ##
-## Copyright 2001-2020, 2023, 2024 Software Foundation, Inc.
+## Copyright 2001-2020, 2023-2026 Software Foundation, Inc.
 ##
 ## This file is part of GUILE.
 ##
@@ -167,6 +167,7 @@ SCM_TESTS = tests/00-initial-env.test		\
 	    tests/srfi-171.test			\
 	    tests/srfi-197.sr64			\
 	    tests/srfi-207.test			\
+	    tests/srfi-235.test			\
 	    tests/srfi-4.test			\
 	    tests/srfi-9.test			\
 	    tests/statprof.test			\

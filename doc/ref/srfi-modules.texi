@@ -1,6 +1,6 @@
 @c -*-texinfo-*-
 @c This is part of the GNU Guile Reference Manual.
-@c Copyright (C) 1996-1997, 2000-2004, 2006-2014, 2017-2020, 2023
+@c Copyright (C) 1996-1997, 2000-2004, 2006-2014, 2017-2020, 2023, 2026
 @c   Free Software Foundation, Inc.
 @c Copyright (C) 2005-2006 Per Bothner
 @c See the file guile.texi for copying conditions.
@@ -71,6 +71,7 @@ get the relevant SRFI documents from the SRFI home page
 * SRFI-171::                    Transducers
 * SRFI-197::                    Pipeline operators
 * SRFI-207::                    String-notated bytevectors
+* SRFI-235::                    Combinators.
 * SRFI-244::                    Multiple-value Definitions
 @end menu
 
@@ -7874,12 +7875,484 @@ particular: Lassi Kortela corrected an embarrassing technical error;
 Marc Nieper-Wißkirchen explained why the @code{write} procedure ought
 not to be allowed to use this notation by default.
 
+@node SRFI-235
+@subsection Combinators
+@cindex SRFI-235
+@cindex combinators
+
+@uref{https://srfi.schemers.org/srfi-235/srfi-235.html, SRFI-235}
+provides various procedures that accept and return procedures, as well
+as a few others, drawn from
+@uref{https://wiki.call-cc.org/eggref/4/combinators,an earlier version
+of Chicken}.  Common Lisp has a few of them too, and more come from
+@uref{https://programmingpraxis.com/contents/standard-prelude/,the
+Standard Prelude from @emph{Programming Praxis}}.  Using these
+procedures helps to keep code terse and reduce the need for ad hoc
+lambdas.
+
+@menu
+* SRFI-235 Rationale::
+* SRFI-235 Specification::
+* SRFI-235 Syntax-like procedures::
+* SRFI-235 Other procedures::
+@end menu
+
+@node SRFI-235 Rationale
+@section Rationale
+@anchor{#rationale}
+Many procedures such as @code{map}, @code{filter}, @code{fold}, and
+their equivalents for data structures other than lists accept an
+argument specifying the behavior to be performed on each element of the
+data structure.  This can be done in one of two ways:
+
+@itemize
+@item
+The code uses a @code{lambda} to describe the needed behavior
+@item
+The code is placed in an internal or external @code{define}, which
+requires finding a good name and splits the action into different
+locations, making the code harder to read.
+@end itemize
+
+Those composition procedures, called @emph{combinators}, have been
+identified by the Scheme and Common Lisp communities as reducing such
+fragmentation while keeping the code dense.
+
+@node SRFI-235 Specification
+@section Specification
+@anchor{#specification}
+
+@deffn {Scheme Procedure} (constantly obj @dots{}) arg @dots{}
+
+Return the @emph{objs} as its values, ignoring @emph{args}.
+
+@example
+(map (constantly 3) '(1 2 3)) => (3 3 3)
+@end example
+@end deffn
+
+@deffn {Scheme Procedure} (complement proc) obj
+
+Return @code{#t} when @code{(}@emph{proc obj}@code{)} returns
+@code{#f}, and @code{#f} otherwise.
+
+@example
+(map (complement (lambda (x) #f)) '(1 2 3)) => (#t #t #t)
+(map (complement (lambda (x) 3)) '(1 2 3)) => (#f #f #f)
+@end example
+@end deffn
+
+@deffn {Scheme Procedure} (flip proc) . objs
+
+Return what @code{(apply}@ @emph{proc} @code{(reverse}@ @emph{objs}
+@code{)} returns.
+
+@example
+((flip list) 1 2 3) => (3 2 1)
+@end example
+@end deffn
+
+@deffn {Scheme Procedure} (swap proc) . obj₁ obj₂ . objs
+
+Return @code{(apply}@ @emph{proc obj₂ obj₁ objs}@code{)}.
+
+@example
+((swap cons) 1 2) => (2 . 1)
+@end example
+@end deffn
+
+@deffn (Scheme Procedure) (on-left proc) obj₁ obj₂
+
+Return (@emph{proc obj₁}).
+
+@example
+(map (on-left list) '(1 2 3) '(4 5 6)) => '((1) (2) (3))
+@end example
+@end deffn
+
+@deffn (Scheme procedure) (on-right proc) obj₁ obj₂
+
+Return (@emph{proc obj₂}).
+
+@example
+(map (on-right list) '(1 2 3) '(4 5 6)) => '((4) (5) (6))
+@end example
+@end deffn
+
+@deffn (Scheme procedure) (conjoin predicate @dots{} arg @dots{}
+
+The @emph{predicates} are applied in turn to the @emph{args} as follows:
+If a call to a predicate returns false, no more predicates are applied
+and @code{#f} is returned.  If all predicates return true, then the last
+value is returned.  If there are no predicates, @code{#t} is returned.
+
+@example
+(map (conjoin even? exact?) '(1.0 1 2.0 2)) => '(#f #f #f #t)
+@end example
+@end deffn
+
+@deffn (Scheme procedure) (disjoin predicate @dots{} arg @dots{}
+
+The @emph{predicates} are applied in turn to the @emph{args} as follows:
+If a call to a predicate returns true, no more predicates are applied
+and its value is returned.  If all predicates return false, then the last
+value is returned.  If there are no predicates, @code{#f} is returned.
+
+@example
+(map (disjoin even? exact?) '(1.0 1 2.0 2)) => '(#f #t #t #t)
+@end example
+@end deffn
+
+@deffn (Scheme procedure) (each-of proc @dots{} arg @dots{}
+
+Applies each of the @emph{procs} in turn to @emph{args}, discarding the
+results and returning an unspecified value.
+
+@example
+(define (print-sum . numbers)
+  (display
+    (string-join (map number->string numbers)
+                 "+" 'infix))
+  (newline))
+
+(define (print-product . numbers)
+  (display
+    (string-join (map number->string numbers)
+                 "*" 'infix))
+  (newline))
+
+((each-of print-sum print-product) 1 2 3) => undefined ;prints:
+1+2+3
+1*2*3
+@end example
+@end deffn
+
+@deffn (Scheme procedure) (all-of predicate) list
+
+Applies @emph{predicate} to each element of @emph{list} in turn, and
+immediately returns @code{#f} if @emph{predicate} is not satisfied by
+that element.  If every element satisfies @emph{predicate}, returns the
+result of the last call to @emph{predicate}.  If @emph{list} is empty,
+returns @code{#t}.
+
+@example
+((all-of even?) '(2 4 6)) => #t
+((all-of odd?) '(1 2 3)) => #f
+@end example
+@end deffn
+
+@deffn (Scheme procedure) (any-of predicate) list
+
+Applies @emph{predicate} to each element of @emph{list} in turn, and if
+@emph{predicate} is satisfied by that element, immediately returns the
+result of calling @emph{predicate}.  If no element satisfies
+@emph{predicate} returns @code{#f}.  If @emph{list} is empty, returns
+@code{#f}.
+
+@example
+((any-of even?) '(2 4 5)) => #t
+((any-of odd?) '(2 4 6)) => #f
+@end example
+@end deffn
+
+@deffn (Scheme procedure) (on reducer mapper) obj₁ obj @dots{}
+
+Applies @emph{mapper} to each @emph{obj} in any order and then applies
+@emph{reducer} to all of the results in left to right order.
+
+@example
+((on + -) 1 2 3) => -6
+@end example
+@end deffn
+
+@deffn (Scheme procedure) (left-section proc arg @dots{} obj @dots{}
+
+Applies @emph{proc} to @emph{args} concatenated with @emph{objs}.
+
+@example
+(map (left-section - 1) '(1 2 3)) => (0 -1 -2)
+@end example
+@end deffn
+
+@deffn (Scheme procedure) (right-section proc arg @dots{} obj @dots{}
+
+Applies @emph{proc} to @emph{objs} concatenated with the value of
+@code{(reverse}@ @emph{args}@code{)}.
+
+@example
+(map (right-section - 1) '(1 2 3)) => (0 1 2)
+@end example
+@end deffn
+
+@deffn (Scheme procedure) (apply-chain@ proc₁ proc @dots{} arg @dots{}`
+
+Applies the last @emph{proc} to @emph{args} returning zero or more
+values, then applies the previous @emph{proc} to the values, returning
+more values, until the first proc has been invoked; its values are
+returned.  For example, @code{(apply-chain car cdr)} returns a procedure
+that behaves like @code{cadr}:
+
+@example
+(map (apply-chain car cdr) '((1 2 3) (4 5 6))) => (2 5)
+@end example
+@end deffn
+
+@deffn (Scheme procedure) (arguments-drop proc n) arg @dots{}@*
+@deffnx (Scheme procedure) (arguments-drop-right proc n) arg @dots{}@*
+@deffnx (Scheme procedure) (arguments-take proc n) arg @dots{}@*
+@deffnx (Scheme procedure) (arguments-take-right proc n) arg @dots{}
+
+Apply @emph{proc} to the @emph{args} after taking/dropping @emph{n}
+arguments from @emph{args}.
+
+@example
+(apply (arguments-drop + 2) '(1 2 3 4 5)) => 12
+(apply (arguments-drop-right + 2) '(1 2 3 4 5)) => 6
+(apply (arguments-take + 2) '(1 2 3 4 5)) => 3
+(apply (arguments-take-right + 2) '(1 2 3 4 5)) => 9
+@end example
+@end deffn
+
+@deffn (Scheme procedure) (group-by key-proc [=]) list
+
+Takes the elements of @emph{list} and applies @emph{key-proc} to each of
+them to get their keys.  Elements whose keys are the same (in the sense
+of =, which defaults to @code{equal?}) are grouped into newly allocated
+lists, and a list of these lists is returned.  Within each list, the
+elements appear in the same order as they do in @emph{list}; in
+addition, the first elements of each list also appear in the same order
+as they do in @emph{list}.  If @emph{list} is the empty list, it is
+returned.
+
+@example
+((group-by car) '((1 2 3) (2 2 3) (1 4 5))) =>
+  (((1 2 3) (1 4 5))
+   ((2 2 3))
+@end example
+@end deffn
+
+@node SRFI-235 Syntax-like procedures
+@section Syntax-like procedures
+@anchor{#syntax-like-procedures}
+These are Scheme procedures that correspond to basic syntax.  As usual in
+Lisps, @emph{thunk} means a procedure that does not require arguments.
+
+The following procedures are understood to be defined in this section:
+
+@example
+  (define (a) (display #\a))
+  (define (b) (display #\b))
+  (define (c) (display #\c))
+  (define (z) (display #\z))
+@end example
+
+@deffn (Scheme procedure) begin-procedure thunk @dots{}
+
+Inovke @emph{thunks} in order, and return what the last thunk returns,
+or an unspecified value if there are no thunks.
+
+@example
+(begin-procedure a b c) => unspecified (displays "abc")
+@end example
+@end deffn
+
+@deffn (Scheme procedure) if-procedure value then-thunk else-thunk
+
+If @emph{value} is true, invokes @emph{then-thunk} and return what it
+returns.  Otherwise, invokes @emph{else-thunk} and return what it
+returns.
+
+@example
+(if-procedure #t (lambda () 1) (lambda () 2)) => 1
+(if-procedure #f (lambda () 1) (lambda () 2)) => 2
+@end example
+@end deffn
+
+@deffn (Scheme procedure) when-procedure value thunk @dots{}
+@deffnx (Scheme procedure) unless-procedure value thunk @dots{}
+
+If @emph{value} is false/true, immediately returns.  Otherwise, invokes
+each @emph{thunk} in turn and then returns.  In all cases an unspecified
+value is returned.
+
+@example
+(when-procedure #t a b c) => unspecified ;prints "abc"
+(when-procedure #f a b c) => unspecified ;prints nothing
+(unless-procedure #t a b c) => unspecified ;prints nothing
+(unless-procedure #f a b c) => unspecified ;prints "abc"
+@end example
+@end deffn
+
+@deffn (Scheme procedure) value-procedure value then-proc else-thunk
+
+If @emph{value} is true, invokes @emph{then-proc} on it and return what
+@emph{then-proc} returns.  Otherwise, invokes @emph{else-thunk} and
+returns what it returns.
+
+@example
+(value-procedure 2 (lambda (x) (+ x 1)) (lambda () 0)) => 3)
+(value-procedure #f (lambda (x) (+ x 1)) (lambda () 0)) => 0)
+@end example
+@end deffn
+
+@deffn (Scheme procedure) case-procedure value thunk-alist [ else-thunk
+
+Searches @emph{thunk-alist} for @emph{value} (as if by @code{assv}).  If
+there is a matching entry in @emph{thunk-alist}, its cdr is invoked as a
+thunk, and @code{case-procedure} returns what the thunk returns.  If
+there is no such entry in @emph{thunk-alist}, invokes @emph{else-thunk}
+(if present) and return what it returns.  If @emph{else-thunk} is not
+present, the result is undefined.
+
+@example
+(case-procedure 0 `((1 . ,a) (2 . ,z) (3 . ,c)) z) => undefined ;displays "z"
+(case-procedure 0 `((1 . ,a) (2 . ,z) (3 . ,c))) => undefined ;displays nothing
+(case-procedure 2 `((1 . ,a) (2 . ,b) (3 . ,c))) => undefined ;displays "b"
+@end example
+@end deffn
+
+@deffn (Scheme procedure) and-procedure thunk @dots{}
+
+The thunks are invoked from left to right, and if any thunk returns
+false, then @code{#f} is returned.  Any remaining thunks are not invoked.
+If all the thunks return true values, the values of the last thunk are
+returned.  If there are no thunks, then @code{#t} is returned.
+
+@example
+(and-procedure
+  (lambda () #t)
+  (lambda () #f)
+  (lambda () (error "fail"))) => #f
+@end example
+@end deffn
+
+@deffn (Scheme procedure) eager-and-procedure@ thunk @dots{}
+
+All the thunks are invoked from left to right.  If any thunk returns
+false, then @code{#f} is returned.  If all the thunks return true values,
+the value of the last thunk is returned.  If there are no thunks, then
+@code{#t} is returned.
+
+@example
+(eager-and-procedure
+  (lambda () #t)
+  (lambda () #f)
+  (lambda () (error "fail"))) => error
+@end example
+@end deffn
+
+@deffn (Scheme procedure) or-procedure thunk @dots{}
+
+The thunks are invoked from left to right, and the first true value is
+returned.  Any remaining thunks are not invoked.  If all thunks return
+@code{#f} or if there are no thunks, then @code{#f} is returned.
+
+@example
+(or-procedure
+  (lambda () #t)
+  (lambda () #f)
+  (lambda () (error "fail"))) => #t
+@end example
+@end deffn
+
+@deffn (Scheme procedure) eager-or-procedure@ thunk @dots{}
+
+All the thunks are invoked from left to right, and then the first true
+value is returned.  If all thunks return @code{#f} or if there are no
+thunks, then @code{#f} is returned.
+
+@example
+(eager-or-procedure
+  (lambda () #t)
+  (lambda () #f)
+  (lambda () (error "fail"))) => error
+@end example
+@end deffn
+
+@deffn (Scheme procedure) funcall-procedure thunk
+
+Inovke @emph{thunk} once, and return what it returns.  Note that the
+name @code{funcall} is derived from Common Lisp.
+
+@code{(loop-procedure}@ @emph{thunk}@code{)}
+
+Inovke @emph{thunk} repeatedly.  Does not return unless via
+@code{call/cc}.
+
+@example
+(loop-procedure (lambda () (a) (b))) => ; #displays "abab@dots{}" forever
+@end example
+@end deffn
+
+@deffn (Scheme procedure) while-procedure@ thunk
+
+Inovke @emph{thunk} repeatedly until it returns false.  Return an
+unspecified value.
+
+@example
+(let ((i 0))
+    (while-procedure
+      (lambda ()
+    (display i)
+    (set! i (+ i 1))
+    (< i 10)))) => unspecified ;prints "0123456789"
+@end example
+@end deffn
+
+@deffn (Scheme procedure until-procedure thunk
+
+Inovke @emph{thunk} repeatedly until it returns true.  Return an
+unspecified value.
+
+@example
+(let ((i 10))
+  (until-procedure
+    (lambda ()
+      (set! i (- i 1))
+      (display i)
+       (> i 0)))) => unspecified ;prints "9876543210"
+@end example
+@end deffn
+
+@node SRFI-235 Other procedures
+@section Other procedures
+@anchor{#other-procedures}
+
+@deffn (Scheme procedure) always@ obj @dots{}
+
+Ignores its arguments and always returns @code{#t}.
+
+@example
+(always 1 2 3) => #t
+@end example
+@end deffn
+
+@deffn (Scheme procedure never obj @dots{}
+
+Ignores its arguments and always returns @code{#f}.
+
+@example
+(never 1 2 3) => #f
+@end example
+@end deffn
+
+@deffn boolean obj
+
+If @emph{obj} is true, returns @code{#t}; otherwise returns @code{#f}.
+
+@example
+(boolean 3) => #t
+(boolean #f) => #f
+@end example
+@end deffn
+
 @node SRFI-244
 @subsection SRFI-244 - Multiple-value Definitions
 @cindex SRFI-244
 
 The implementation of this SRFI re-exports the @code{define-values} form
 described in @ref{Binding Multiple Values}.
+
 @c srfi-modules.texi ends here
 
 @c Local Variables:

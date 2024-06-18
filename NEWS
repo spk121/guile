@@ -31,6 +31,11 @@ be removed in any release.
 
 * New interfaces and functionality
 
+** New (srfi srfi-235) module
+
+This module implements "combinators" as specified in
+<https://srfi.schemers.org/srfi-235/srfi-235.html>.
+
 ** New history values à la Common Lisp
 
 When REPL history is enabled, it is now possible to reference the last 3
