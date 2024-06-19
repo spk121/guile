@@ -4499,7 +4499,9 @@
   (pass-if (eqv? +inf.0 (expt 2 +inf.0)))
   (pass-if (eqv? +inf.0 (expt 2.0 +inf.0)))
   (pass-if (eqv? 0.0 (expt 2 -inf.0)))
-  (pass-if (eqv? 0.0 (expt 2.0 -inf.0))))
+  (pass-if (eqv? 0.0 (expt 2.0 -inf.0)))
+  ;; 'long' is 32 bits on LLP64 systems such as 64-bit Windows.
+  (pass-if (eqv? 1099511627776 (expt 2 40))))
 
 
 ;;;
@@ -5584,6 +5586,13 @@
 
   (test-ash-variant       'ash       ash floor #f)
   (test-ash-variant 'round-ash round-ash round #t)
+
+  ;; 'long' is 32 bits on LLP64 systems such as 64-bit Windows, so these
+  ;; rounding bits must not be computed with 'long' masks.
+  (with-test-prefix "round-ash, shift by more than 32 bits"
+    (pass-if-equal "round down" 1 (round-ash 8589934593 -33))
+    (pass-if-equal "round up" 2 (round-ash 12884901890 -33))
+    (pass-if-equal "round to even" 2 (round-ash 12884901888 -33)))
 
   (pass-if-equal "ash at -O1"         ;https://issues.guix.gnu.org/50696
       '(4 1)

@@ -45,6 +45,11 @@
   (pass-if "documented?"
     (documented? bit-extract))
 
+  ;; 'long' is 32 bits on LLP64 systems such as 64-bit Windows, so the
+  ;; mask must not be computed as a 'long'.
+  (pass-if-equal "36 bits from a fixnum" #xfffffffff
+    (bit-extract #xffffffffff 0 36))
+
   (with-test-prefix "extract from zero"
 
     (run-tests
