@@ -659,6 +659,14 @@
       exception:numerical-overflow
       (quotient (+ fixnum-max 1) 0)))
 
+  ;; A result that fits in a fixnum must be a fixnum, even if it does
+  ;; not fit in a 'long', which is 32 bits on LLP64 systems such as
+  ;; 64-bit Windows.  On 32-bit systems, the result is not a fixnum.
+  (pass-if "bignum / bignum = fixnum wider than 32 bits"
+    (unless (<= 1099511627776 most-positive-fixnum) (throw 'unresolved))
+    (eq? 1099511627776
+         (quotient (* (+ fixnum-max 1) 1099511627776) (+ fixnum-max 1))))
+
   ;; Are wrong type arguments detected correctly?
 
   )
