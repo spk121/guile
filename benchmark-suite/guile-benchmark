@@ -167,7 +167,7 @@
 				 (single-char #\t)
 				 (value #t))
                                 (iteration-factor
-                                 (single-char #\t)
+                                 (single-char #\f)
                                  (value #t))
 				(log-file
 				 (single-char #\l)
