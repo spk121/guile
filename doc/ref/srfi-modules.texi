@@ -73,6 +73,7 @@ get the relevant SRFI documents from the SRFI home page
 * SRFI-207::                    String-notated bytevectors
 * SRFI-235::                    Combinators.
 * SRFI-244::                    Multiple-value Definitions
+* SRFI-253::                    Data (Type-)Checking
 @end menu
 
 
@@ -8350,6 +8351,106 @@ If @emph{obj} is true, returns @code{#t}; otherwise returns @code{#f}.
 
 The implementation of this SRFI re-exports the @code{define-values} form
 described in @ref{Binding Multiple Values}.
+
+@node SRFI-253
+@subsection SRFI-253 - Data (Type-)Checking
+@cindex SRFI-253
+
+SRFI-253 is a generic data checking library that provides shortcuts for
+writing concise yet defensively checked code without the need for
+individual @code{assert} / @code{assume} occupying a major part of code
+space. Some special functionality, like check-dispatching with
+@code{check-case} and checked record type definition with
+@code{define-record-type-checked} are provided too.
+
+It extends over SRFI-145 by providing shorter syntax and broader set of
+syntaxes. One can write checked code by replacing the existing
+constructs like @code{define} and @code{define-record-type} with their
+@code{-checked} equivalents and providing the predicate checks whenever
+necessary. No disruptive additions to procedure body are necessary.
+
+This module provides all of the operations documented in
+@uref{http://srfi.schemers.org/srfi-253/srfi-253.html, SRFI-253},
+including optional @code{case-lambda-checked} and
+@code{define-record-type-checked}.
+
+Return type checking in @code{lambda-checked},
+@code{case-lambda-checked}, and @code{define-checked} from
+@uref{http://srfi.schemers.org/srfi-273/srfi-273.html, SRFI-273} are
+provided too.
+
+@deffn {Scheme Procedure} check-arg predicate arg [caller]
+Guarantees that the @var{arg} (evaluated) conforms to the
+@var{predicate} (evaluated).  It is an error if @var{predicate} returns
+@code{#f} when called on @var{arg}.  Otherwise, return value is
+@code{#t}.  Users may utilize the optional @var{caller} (evaluated)
+argument as the error who/origin if/when signaling a checking error.
+@end deffn
+
+@deffn {Scheme Syntax} values-checked (predicates @dots{}) values @dots{}
+Guarantees that the @var{values} (evaluated) abide by the given
+@var{predicates} (evaluated) (the number of @var{values} and
+@var{predicates} should match) and returns them as multiple values.  It
+is an error if any of the @var{predicates} returns @code{#f}.
+@end deffn
+
+@deffn {Scheme Syntax} check-case value (predicate body @dots{}) @dots{} [(else else-body @dots{})]
+Checks whether the @var{value} satisfies one of the @var{predicate}-s.
+If any of the @var{predicate}-s is satisfied, it evaluates the
+@var{body} corresponding to the first one that is satisfied.  If none of
+the predicates is satisfied:
+@itemize
+@item If there's a last @var{else} clause, it evaluates the respective @var{else-body}.
+@item Otherwise, it is an error.
+@end itemize
+
+The return value is that of the satisfied clause @var{body}, or @var{else-body}
+when @var{else} clause is provided and no other clause matches.
+@end deffn
+
+@deffn {Scheme Syntax} lambda-checked (args @dots{}) [=> (returns @dots{})] body @dots{}
+A regular lambda, but with any argument (except the rest argument)
+optionally having the form @code{(name predicate)} (as compared to
+default single-symbol form).  Arguments of this extended form are
+guaranteed to satisfy the respective (evaluated) @var{predicate}.  It is
+an error if either of the arguments does not satisfy the predicate.
+@end deffn
+
+@deffn {Scheme Syntax} case-lambda-checked ((args @dots{}) [=> (returns @dots{})] body @dots{}) @dots{}
+Same as @code{case-lambda} from SRFI-16, but with any argument taking a
+form of @code{(name predicate)} to be checked.  See
+@code{lambda-checked} for other details.
+@end deffn
+
+@deffn {Scheme Syntax} define-checked (name args @dots{}) [=> (returns @dots{})] body @dots{}
+@deffnx {Scheme Syntax} define-checked name predicate value
+Defines a procedure or variable satisfying the given @var{predicate}-s.
+For procedures, effectively equal to @code{define} +
+@code{lambda-checked}.  For variables, checks the @var{value} for the
+@var{predicate} match.
+@end deffn
+
+@deffn {Scheme Syntax} define-record-type-checked type-name (constructor arg-name @dots{}) predicate field @dots{}
+Defines a record type with checked constructor and field
+accessors/modifiers.  @var{type-name}, @var{constructor}, and
+@var{predicate} are the same as R7RS @code{define-record-type}'s (note
+especially the constructor—checks are not allowed in it, only arg-name
+symbols!)  @var{field}-s are either of the form @code{(field-name
+predicate accessor-name)} or @code{(field-name predicate accessor-name
+modifier-name)}.  These ensure that accessor and modifier return checked
+data and check new data respectively.  It is an error if any of the
+accessor/modifier checks are not successful.
+
+@code{define-record-type-checked} also guarantees that initial values
+passed to @var{constructor} are satisfying the predicates provided in
+field specification.
+@end deffn
+
+For examples of use for the provided procedures and macros, see the
+@url{https://srfi.schemers.org/srfi-253/srfi-253.html, original SRFI
+document} and
+@url{https://github.com/scheme-requests-for-implementation/srfi-253/blob/master/example.scm,
+SRFI repository}.
 
 @c srfi-modules.texi ends here
 
