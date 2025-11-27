@@ -489,8 +489,7 @@ INSTANTIATE =									\
          -e 's,[@]pkglibdir[@],$(pkglibdir),g'					\
          -e 's,[@]GUILE_EFFECTIVE_VERSION[@],$(GUILE_EFFECTIVE_VERSION),g'
 
-install-data-hook: libguile-@GUILE_EFFECTIVE_VERSION@-gdb.scm
-	@$(MKDIR_P) $(DESTDIR)$(libdir)
+install-data-hook: libguile-@GUILE_EFFECTIVE_VERSION@-gdb.scm install-libLTLIBRARIES
 ## We want to install libguile-X.Y-gdb.scm as SOMETHING-gdb.scm.
 ## SOMETHING is the full name of the final library.  We want to ignore
 ## symlinks, the .la file, and any previous -gdb.py file.  This is
