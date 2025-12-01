@@ -106,7 +106,8 @@ typedef struct scm_t_array_dim
 static inline SCM
 scm_i_raw_array (int ndim)
 {
-  return scm_words (((scm_t_bits) ndim << 17) + scm_tc7_array, 3 + ndim*3);
+  return scm_words (((scm_t_bits) ndim << 17) + scm_tc7_array,
+                    3 + (uint32_t)ndim*3);
 }
 
 SCM_INTERNAL SCM scm_i_make_array (int ndim);
