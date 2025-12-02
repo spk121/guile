@@ -53,8 +53,7 @@
    ((string-contains %host-type "-darwin")
     '(".bundle" ".so" ".dylib"))
    ((or (string-contains %host-type "cygwin")
-        (string-contains %host-type "mingw")
-        (string-contains %host-type "msys"))
+        (string-contains %host-type "mingw"))
     '(".dll"))
    (else
     '(".so"))))
@@ -182,8 +181,7 @@
   (make-parameter
    (or (parse-path "GUILE_SYSTEM_EXTENSIONS_PATH")
        (list (if (or (string-contains %host-type "cygwin")
-                     (string-contains %host-type "mingw")
-                     (string-contains %host-type "msys"))
+                     (string-contains %host-type "mingw"))
                  (assq-ref %guile-build-info 'bindir)
                  (assq-ref %guile-build-info 'libdir))
              (assq-ref %guile-build-info 'extensiondir)))))
@@ -298,10 +296,12 @@ name."
     (file-exists-in-path-with-extension
      filename search-path extensions allow-dll-version-suffix?))
   (when host-type-rename?
-    (when (string-contains %host-type "cygwin")
-      (set! filename (lib->cyg filename)))
-    (when (string-contains %host-type "msys")
-      (set! filename (lib->msys filename))))
+    (let ((sys (vector-ref (uname) 0)))
+      (cond
+       ((string-contains-ci sys "CYGWIN_NT")
+        (set! filename (lib->cyg filename)))
+       ((string-contains-ci sys "MSYS_NT")
+        (set! filename (lib->msys filename))))))
   (make-foreign-library
    filename
    (cond
@@ -324,8 +324,7 @@ name."
      => dlopen*)
     ((and search-system-paths?
           (or (string-contains %host-type "cygwin")
-              (string-contains %host-type "mingw")
-              (string-contains %host-type "msys")))
+              (string-contains %host-type "mingw")))
      (let ((fullname (file-exists-in-path-with-ext filename (system-dll-path) '(".dll"))))
        (if fullname
            (dlopen* fullname)
