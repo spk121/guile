@@ -263,17 +263,22 @@ exec guile -q -s "$0" "$@"
 (if (defined? 'setlocale)
     (setlocale LC_ALL "C"))
 
-(define global (cond
-                ((string-contains %host-type "cygwin")
-                 ;; On Cygwin, dynamic-link doesn't search recursively
-                 ;; into linked DLLs. Thus one needs to link to the core
-                 ;; C library DLL explicitly.
-                 (dynamic-link "cygwin1"))
-                ((string-contains %host-type "mingw")
-                 ;; Also, no recursive search into linked DLLs in MinGW.
-                 (dynamic-link "msvcrt"))
-                (else
-                 (dynamic-link))))
+(define global
+  (let ((sys (vector-ref (uname) 0)))
+    (cond
+     ((string-contains-ci sys "CYGWIN_NT")
+      ;; On Cygwin, dynamic-link doesn't search recursively
+      ;; into linked DLLs. Thus one needs to link to the core
+      ;; C library DLL explicitly.
+      (dynamic-link "cygwin1"))
+     ((string-contains-ci sys "MSYS_NT")
+      ;; Same restriction on MSYS2, but the library is named different.
+      (dynamic-link "msys-2.0"))
+     ((string-contains %host-type "mingw")
+      ;; Also, no recursive search into linked DLLs in MinGW.
+      (dynamic-link "msvcrt"))
+     (else
+      (dynamic-link)))))
 
 
 (define strerror

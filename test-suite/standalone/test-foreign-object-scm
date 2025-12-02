@@ -28,21 +28,26 @@ exec guile -q -s "$0" "$@"
   (catch #t
     (lambda ()
       (dynamic-pointer name
-                       (cond
-                        ((string-contains %host-type "cygwin")
-                         ;; On Cygwin, dynamic-link does not search
-                         ;; recursively into linked DLLs. Thus, one
-                         ;; needs to link to the core C library DLL
-                         ;; explicitly.
-                         (dynamic-link "cygwin1"))
-                        ((string-contains %host-type "mingw")
-                         (dynamic-link "msvcrt"))
-                        (else
-                         (dynamic-link)))))
+                       (let ((sys (vector-ref (uname) 0)))
+                         (cond
+                          ((string-contains-ci sys "CYGWIN_NT")
+                           ;; On Cygwin, dynamic-link does not search
+                           ;; recursively into linked DLLs. Thus, one
+                           ;; needs to link to the core C library DLL
+                           ;; explicitly.
+                           (dynamic-link "cygwin1"))
+                          ((string-contains-ci sys "MSYS_NT")
+                           ;; Same restriction on MSYS2.
+                           (dynamic-link "msys-2.0"))
+                          ((string-contains %host-type "mingw")
+                           (dynamic-link "msvcrt"))
+                          (else
+                           (dynamic-link))))))
     (lambda (k . args)
       (print-exception (current-error-port) #f k args)
-      (write "Skipping test.\n" (current-error-port))
-      (exit 0))))
+      (write "Setup failed: Could not load required library. Aborting test.\n"
+             (current-error-port))
+      (exit 1))))
 
 (define malloc (pointer->procedure '* (libc-ptr "malloc") (list size_t)))
 (define memcpy (pointer->procedure void (libc-ptr "memcpy") (list '* '* size_t)))
