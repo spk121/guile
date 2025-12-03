@@ -2344,7 +2344,7 @@ SCM_DEFINE (scm_setpriority, "setpriority", 3, 0, 0,
 
 #ifdef HAVE_SCHED_GETAFFINITY
 static SCM
-cpu_set_to_bitvector (const cpu_set_t *cs)
+cpu_set_to_bitvector (cpu_set_t *cs)
 {
   SCM bv;
   size_t cpu;
