@@ -8,6 +8,16 @@ target="$source.go"
 
 trap 'rm -f "$source" "$target"' EXIT
 
+# Windows file locking prevents deleting open files. When guild compile
+# is interrupted, it typically fails to delete its temporary output file
+# because the file handle is still open during the signal handler execution.
+case `uname -s` in
+    *CYGWIN* | *MINGW* | *MSYS*)
+        echo "Skipping test on Windows due to file locking restrictions."
+        exit 77
+        ;;
+esac
+
 cat > "$source"<<EOF
 (eval-when (expand load eval)
   ;; Wait for SIGINT, if the pause function exists.
