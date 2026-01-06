@@ -58,6 +58,18 @@
   #:use-module (gnu packages texinfo)
   #:use-module (gnu packages version-control))
 
+(define-public libunistring-mingw
+  (package/inherit libunistring
+    (arguments
+     (substitute-keyword-arguments (package-arguments libunistring)
+       ((#:phases phases #~%standard-phases)
+        #~(modify-phases #$phases
+            (add-after 'unpack 'patch-tests/nanosleep.c
+              (lambda _
+                (substitute* "tests/nanosleep.c"
+                  (("# define WIN32_LEAN_AND_MEAN" all)
+                   (string-append "#define nanosleep nanosleep_native\n" all)))))))))))
+
 (define-public guile
   (let ((vcs-file? (or (git-predicate
                         (string-append (current-source-directory)
