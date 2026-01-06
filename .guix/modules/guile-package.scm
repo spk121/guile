@@ -87,7 +87,20 @@
              #~'("--enable-mini-gmp"
                  #$@(if (target-x86-32?) ;<https://issues.guix.gnu.org/49368>
                         '("--disable-static" "CFLAGS=-g -O2 -fexcess-precision=standard")
-                        '("--disable-static")))   ;saves 3 MiB
+                        '("--disable-static")) ;saves 3 MiB
+                 #$@(if (target-mingw?)
+                        (list "--without-64-calls"
+                              "--disable-mini-gmp"
+                              (string-append
+                               "CFLAGS=-g -O2"
+                               " -fexcess-precision=standard"
+                               " -Wno-error=implicit-function-declaration"
+                               " -Wno-error=incompatible-pointer-types"
+                               " -Wno-error=int-conversion"
+                               " -Wno-error=int-to-pointer-cast"
+                               " -Wno-error=missing-prototypes"
+                               " -Wno-error=unused-but-set-variable"))
+                        '()))
 
              #:phases
              #~(modify-phases %standard-phases
