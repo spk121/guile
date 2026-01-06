@@ -153,7 +153,8 @@
                    (list libiconv)
                    (list bash-minimal))))
       (propagated-inputs
-       (list libunistring libgc))
+       (cons (if (target-mingw?) libunistring-mingw libunistring)
+             (list libgc)))
 
       (outputs '("out" "debug"))
 
