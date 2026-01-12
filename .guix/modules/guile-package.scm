@@ -52,6 +52,7 @@
   #:use-module (gnu packages libffi)
   #:use-module (gnu packages libunistring)
   #:use-module (gnu packages linux)
+  #:use-module (gnu packages multiprecision)
   #:use-module (gnu packages pkg-config)
   #:use-module (gnu packages readline)
   #:use-module (gnu packages tex)
@@ -163,7 +164,7 @@
                ;; scripts in bin/ refer to it.  Use 'bash-minimal' because
                ;; we don't need an interactive Bash with Readline and all.
                (if (target-mingw?)
-                   (list libiconv)
+                   (list gmp libiconv)
                    (list bash-minimal))))
       (propagated-inputs
        (cons (if (target-mingw?) libunistring-mingw libunistring)
