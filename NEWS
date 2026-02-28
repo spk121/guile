@@ -30,6 +30,13 @@ release.
 
 * New interfaces and functionality
 
+** New syntax `with-modules' for lexically-scoped imports
+
+`with-modules' imports module bindings into a lexical scope for its
+body expressions.  It supports the same specification options as
+`use-modules' (`#:select', `#:hide', `#:prefix', `#:renamer').  See
+"Using Guile Modules" in the manual.
+
 ** Unicode Data updates to 17.0.0.
 
 SRFI-14 and the 'digit-value' procedure of R7RS-small can now handle new

@@ -20,6 +20,7 @@
      (eval . (put 'let-fresh           'scheme-indent-function 2))
      (eval . (put 'with-fresh-name-state 'scheme-indent-function 1))
      (eval . (put 'with-fresh-name-state-from-dfg 'scheme-indent-function 1))
+     (eval . (put 'with-modules        'scheme-indent-function 1))
      (eval . (put 'with-cps            'scheme-indent-function 1))
      (eval . (put 'with-cps-constants  'scheme-indent-function 1))
      (eval . (put 'with-lexicals       'scheme-indent-function 2))

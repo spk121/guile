@@ -1,6 +1,6 @@
 ;;;; -*-scheme-*-
 ;;;;
-;;;; Copyright (C) 1997-1998,2000-2003,2005-2006,2008-2013,2015-2022,2024
+;;;; Copyright (C) 1997-1998,2000-2003,2005-2006,2008-2013,2015-2022,2024,2026
 ;;;;   Free Software Foundation, Inc.
 ;;;;
 ;;;; This library is free software: you can redistribute it and/or modify
@@ -1632,6 +1632,266 @@
         (syntax-violation #f "nonprocedure transformer" p))
       p))
 
+  ;; Expand a `with-modules' expression E within the context of the
+  ;; syntax expander.
+  ;;
+  ;; Where E is:
+  ;;
+  ;;  (with-modules (module-spec ...) body body* ...)
+  ;;
+  ;; MODULE-SPEC is similar to the specification of `use-modules':
+  ;;
+  ;;  (SYMBOLS ...)
+  ;;  or
+  ;;  ((SYMBOLS ...) OPTIONS ...)
+  ;;
+  ;; The expander works by first checking and normalizing the module
+  ;; specifications.  Then, given the specifications, bindings are
+  ;; collected from the public interfaces of individual modules.  These
+  ;; bindings are injected in the expander context similar to how lambda
+  ;; introduces new bindings, i.e. by extending the ribcage and
+  ;; associating unique labels with the binding identifiers.
+  ;;
+  ;; Example:
+  ;;
+  ;;  (with-modules ((srfi srfi-1))
+  ;;   (fold + -1 '(1 2 40)))
+  ;;
+  ;; will expand to:
+  ;;
+  ;;  ((@ (srfi srfi-1) fold) + -1 '(1 2 40))
+  (define (expand-with-modules e r w s mod)
+
+    (define (key->keyword key)
+      (case (syntax->datum key)
+        ((#:select :select) #:select)
+        ((#:hide :hide) #:hide)
+        ((#:prefix :prefix) #:prefix)
+        ((#:renamer :renamer) #:renamer)
+        (else #f)))
+
+    (define (check-spec-arguments arguments)
+
+      (define (valid-select-spec? spec)
+        (syntax-case spec ()
+          (symbol (id? #'symbol) #t)
+          ((orig . seen) (and (id? #'orig) (id? #'seen)) #t)
+          (_ #f)))
+
+      (syntax-case arguments ()
+        (() #t)
+        ((key value . rest)
+         (case (key->keyword #'key)
+           ((#:select)
+            (syntax-case #'value ()
+              ((spec ...)
+               (and (and-map valid-select-spec? #'(spec ...))
+                    (check-spec-arguments #'rest)))
+              (_ #f)))
+           ((#:hide)
+            (syntax-case #'value ()
+              ((id ...)
+               (and (and-map id? #'(id ...))
+                    (check-spec-arguments #'rest)))
+              (_ #f)))
+           ((#:prefix)
+            (and (id? #'value)
+                 (check-spec-arguments #'rest)))
+           ((#:renamer)
+            (check-spec-arguments #'rest))
+           (else
+            #f)))
+        (_ #f)))
+
+    (define (get-kw-argument arguments transform kw)
+
+      (define (extract arguments last-value)
+        (syntax-case arguments ()
+          ((key value . rest)
+           (extract #'rest
+                    (if (eq? (key->keyword #'key) kw)
+                        (transform #'value)
+                        last-value)))
+          (() last-value)))
+
+      (extract arguments #f))
+
+    (define (make-selection select-specs)
+      (map
+       (lambda (sym-or-pair)
+         (if (symbol? sym-or-pair)
+             (cons sym-or-pair sym-or-pair)
+             sym-or-pair))
+       select-specs))
+
+    (define (validate-select-specs module-name interface specs)
+      (syntax-case specs ()
+        ((spec ...)
+         (for-each
+          (lambda (spec)
+            (syntax-case spec ()
+              (id
+               (id? #'id)
+               (unless (module-local-variable interface (syntax->datum #'id))
+                 (syntax-violation
+                  'with-modules
+                  (simple-format #f "no binding `~A' in module ~A"
+                                 (syntax->datum #'id) module-name)
+                  #'id)))
+              ((orig . seen)
+               (and (id? #'orig) (id? #'seen))
+               (unless (module-local-variable interface (syntax->datum #'orig))
+                 (syntax-violation
+                  'with-modules
+                  (simple-format #f "no binding `~A' in module ~A"
+                                 (syntax->datum #'orig) module-name)
+                  #'orig)))
+              (_
+               (syntax-violation 'with-modules "bad with-modules form"
+                                 (source-wrap e w s mod)
+                                 spec))))
+          #'(spec ...)))))
+
+    (define (validate-hide-specs module-name interface ids)
+      (syntax-case ids ()
+        ((id ...)
+         (for-each
+          (lambda (id)
+            (unless (module-local-variable interface (syntax->datum id))
+              (syntax-violation
+               'with-modules
+               (simple-format #f "no binding `~A' to hide in module ~A"
+                              (syntax->datum id) module-name)
+               id)))
+          #'(id ...)))))
+
+    (define (collect-module-bindings module-name interface
+                                     select hide prefix renamer)
+      (define selector
+        (if select
+            (let ((selection (make-selection select)))
+              (lambda (x) (assq-ref selection x)))
+            identity))
+
+      (define hide?
+        (if hide
+            (lambda (x) (and (memq x hide) #t))
+            (const #f)))
+
+      (define rename
+        (cond
+         (renamer
+          (eval-local-transformer
+           (expand renamer r w mod)
+           mod))
+         (prefix
+          (let ((prefix (symbol->string prefix)))
+            (lambda (x)
+              (string->symbol
+               (string-append prefix (symbol->string x))))))
+         (else
+          identity)))
+
+      (define core-@
+        (make-syntax '@ top-wrap '(hygiene guile) #f))
+
+      (define (make-module-ref id module-name orig)
+        (datum->syntax id (list core-@ module-name orig)))
+
+      (define (make-module-variable-transformer module-name orig)
+        (make-variable-transformer
+         (lambda (x)
+           (syntax-case x (set!)
+             ((set! id val)
+              (syntax-violation 'set!
+                                "cannot assign to a binding imported via with-modules"
+                                (source-wrap e w s mod)
+                                x))
+             ((id . args)
+              (with-syntax ((ref (make-module-ref #'id module-name orig)))
+                #'(ref . args)))
+             (id
+              (identifier? #'id)
+              (make-module-ref #'id module-name orig))))))
+
+      (let ((bindings '()))
+        (module-for-each
+         (lambda (orig var)
+           (let ((seen (selector orig)))
+             (when (and seen (not (hide? orig)))
+               (let ((id (make-syntax (rename seen) empty-wrap mod #f))
+                     (binding
+                      (make-binding
+                       'macro
+                       (if (and (variable-bound? var)
+                                (macro? (variable-ref var)))
+                           (macro-binding (variable-ref var))
+                           (make-module-variable-transformer
+                            module-name orig)))))
+                 (set! bindings (cons (cons id binding) bindings))))))
+         interface)
+        bindings))
+
+    (define (valid-module-name? stx)
+      (syntax-case stx ()
+        ((part parts ...)
+         (and (and-map id? #'(part parts ...))
+              (and-map symbol? (syntax->datum #'(part parts ...)))))
+        (_ #f)))
+
+    (define (normalize-spec spec)
+      (syntax-case spec ()
+        ((part parts ...)
+         (valid-module-name? spec)
+         (datum->syntax spec (list spec)))
+        ((module-name . arguments)
+         (valid-module-name? #'module-name)
+         (and (check-spec-arguments #'arguments)
+              spec))
+        (_ #f)))
+
+    (define (collect-all-bindings module-specs)
+      (let loop ((specs module-specs)
+                 (all-bindings '()))
+        (if (null? specs)
+            all-bindings
+            (syntax-case (normalize-spec (car specs)) ()
+              ((module-name . arguments)
+               (let* ((module-name (syntax->datum #'module-name))
+                      (interface (resolve-interface module-name))
+                      (select-stx (get-kw-argument #'arguments identity #:select))
+                      (hide-stx (get-kw-argument #'arguments identity #:hide))
+                      (select (and select-stx (syntax->datum select-stx)))
+                      (hide (and hide-stx (syntax->datum hide-stx))))
+                 (when select-stx
+                   (validate-select-specs module-name interface select-stx))
+                 (when hide-stx
+                   (validate-hide-specs module-name interface hide-stx))
+                 (loop (cdr specs)
+                       (append (collect-module-bindings
+                                module-name
+                                interface
+                                select
+                                hide
+                                (get-kw-argument #'arguments syntax->datum #:prefix)
+                                (get-kw-argument #'arguments identity #:renamer))
+                               all-bindings))))))))
+
+    (syntax-case e ()
+      ((_ (module-spec ...) body body* ...)
+       (and-map normalize-spec #'(module-spec ...))
+       (let* ((bindings (collect-all-bindings #'(module-spec ...)))
+              (ids (map car bindings))
+              (vals (map cdr bindings))
+              (labels (gen-labels ids))
+              (new-w (make-binding-wrap ids labels w))
+              (new-r (extend-env labels vals r)))
+         (expand-body #'(body body* ...)
+                      (source-wrap e new-w s mod)
+                      new-r new-w mod)))
+      (_ (syntax-violation 'with-modules "bad with-modules form"
+                           (source-wrap e w s mod)))))
+
   (define (expand-void)
     (build-void no-source))
 
@@ -2560,6 +2820,7 @@
   (global-extend 'core 'case-lambda expand-case-lambda)
   (global-extend 'core 'case-lambda* expand-case-lambda*)
   (global-extend 'core 'with-ellipsis expand-with-ellipsis)
+  (global-extend 'core 'with-modules expand-with-modules)
   (global-extend 'core 'let expand-let)
   (global-extend 'core 'letrec expand-letrec)
   (global-extend 'core 'letrec* expand-letrec*)

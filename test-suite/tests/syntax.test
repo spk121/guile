@@ -1,7 +1,7 @@
 ;;;; syntax.test --- test suite for Guile's syntactic forms    -*- scheme -*-
 ;;;;
 ;;;; Copyright (C) 2001, 2003, 2004, 2005, 2006, 2009, 2010,
-;;;;   2011, 2012, 2013, 2014, 2021, 2024 Free Software Foundation, Inc.
+;;;;   2011, 2012, 2013, 2014, 2021, 2024, 2026 Free Software Foundation, Inc.
 ;;;;
 ;;;; This library is free software; you can redistribute it and/or
 ;;;; modify it under the terms of the GNU Lesser General Public
@@ -1783,6 +1783,393 @@
       (define variable-bound-in-bar 42)
       (introduce-unbound))
    (interaction-environment)))
+
+(with-test-prefix "with-modules"
+
+  ;; This effectively checks that `with-modules' is not pulling the
+  ;; modules in the current module's namespace.  Instead, everything is
+  ;; done at expansion time.
+  (pass-if-equal "module pollution"
+      42
+    (eval
+     '(save-module-excursion
+       (lambda ()
+         (with-modules ((srfi srfi-1))
+           (let ((srfi-1 (resolve-interface '(srfi srfi-1))))
+             (for-each
+              (lambda (m)
+                (when (eq? m srfi-1)
+                  (throw 'error)))
+              (module-uses (current-module))))
+           (fold + -1 '(1 2 40)))))
+     (interaction-environment)))
+
+  (pass-if-equal "basic usage"
+      42
+    (eval
+     '(with-modules ((srfi srfi-1))
+        (fold + -1 '(1 2 40)))
+     (interaction-environment)))
+
+  (pass-if-equal "works in expression context"
+      42
+    (eval
+     '(if #t
+          (with-modules ((srfi srfi-1))
+            (fold + -1 '(1 2 40)))
+          #f)
+     (interaction-environment)))
+
+  (pass-if-equal "multiple modules"
+      '42
+    (eval
+     '(with-modules ((srfi srfi-1)
+                      (srfi srfi-26))
+        (fold (cut + <...>) -1 '(1 2 40)))
+     (interaction-environment)))
+
+  (pass-if-equal "multiple body forms"
+      42
+    (eval
+     '(with-modules ((srfi srfi-1))
+        (define x 40)
+        (fold + -1 (list 1 2 x)))
+     (interaction-environment)))
+
+  (pass-if-equal "imported macro works"
+      42
+    (eval
+     '(with-modules ((srfi srfi-26))
+        (apply (cut + <...>) '(2 40)))
+     (interaction-environment)))
+
+  (pass-if-equal "macro defined inside can use imports"
+      42
+    (eval
+     '(with-modules ((srfi srfi-1))
+        (define-syntax my-sum
+          (syntax-rules ()
+            ((_ lst)
+             (fold + -1 lst))))
+        (my-sum '(1 2 40)))
+     (interaction-environment)))
+
+  (pass-if-exception "bindings don't escape"
+      exception:unbound-var
+    (eval
+     '(begin
+        (with-modules ((srfi srfi-1))
+          #t)
+        (fold + -1 '(1 2 40)))
+     (interaction-environment)))
+
+  (pass-if-equal "shadows lexical binding"
+      42
+    (eval
+     '(let ((fold (lambda args 'wrong)))
+        (with-modules ((srfi srfi-1))
+          (fold + -1 '(1 2 40))))
+     (interaction-environment)))
+
+  (pass-if-equal "does not shadow macro's free identifiers"
+      'original
+    (eval
+     '(let ()
+        (define (fold . args) 'original)
+        (define-syntax use-fold
+          (syntax-rules ()
+            ((_ lst)
+             (fold lst))))
+        (with-modules ((srfi srfi-1))
+          (use-fold '())))
+     (interaction-environment)))
+
+  (pass-if-equal "@ redefinition does not break imports"
+      42
+    (eval
+     '(let ((@ 1))
+        (with-modules ((srfi srfi-1))
+          (fold + -1 '(1 2 40))))
+     (interaction-environment)))
+
+  (with-test-prefix "#:select"
+    (pass-if-equal "basic"
+        42
+      (eval
+       '(with-modules (((srfi srfi-1) #:select (fold)))
+          (fold + -1 '(1 2 40)))
+       (interaction-environment)))
+
+    (pass-if-equal "with renaming"
+        42
+      (eval
+       '(with-modules (((srfi srfi-1) #:select ((fold . my-fold))))
+          (my-fold + -1 '(1 2 40)))
+       (interaction-environment)))
+
+    (pass-if-exception "renaming hides original"
+        exception:unbound-var
+      (eval
+       '(with-modules (((srfi srfi-1) #:select ((fold . my-fold))))
+          (fold + -1 '(1 2 40)))
+       (interaction-environment)))
+
+    (pass-if-equal "mixed symbols and pairs"
+        '(42 3)
+      (eval
+       '(with-modules (((srfi srfi-1) #:select (iota (fold . my-fold))))
+          (list (my-fold + -1 '(1 2 40))
+                (length (iota 3))))
+       (interaction-environment)))
+
+    (pass-if-exception "missing binding"
+        '(syntax-error . "no binding `not-there' in module")
+      (eval
+       '(with-modules (((srfi srfi-1) #:select (not-there)))
+          #t)
+       (interaction-environment))))
+
+  (with-test-prefix "#:prefix"
+    (pass-if-equal "basic"
+        42
+      (eval
+       '(with-modules (((srfi srfi-1) #:prefix srfi:))
+          (srfi:fold + -1 '(1 2 40)))
+       (interaction-environment)))
+
+    (pass-if-equal "combined with #:select"
+        42
+      (eval
+       '(with-modules (((srfi srfi-1) #:select (fold) #:prefix srfi:))
+          (srfi:fold + 0 '(2 40)))
+       (interaction-environment)))
+
+    (pass-if-equal "combined with #:select renaming"
+        42
+      (eval
+       '(with-modules (((srfi srfi-1)
+                         #:select ((fold . my-fold))
+                         #:prefix srfi:))
+          (srfi:my-fold + -1 '(1 2 40)))
+       (interaction-environment))))
+
+  (with-test-prefix "#:hide"
+    (pass-if-equal "do not hide other bindings"
+        42
+      (eval
+       '(with-modules (((srfi srfi-1) #:hide (iota)))
+          (fold + -1 '(1 2 40)))
+       (interaction-environment)))
+
+    (pass-if-exception "self-test"
+        exception:unbound-var
+      (eval
+       '(with-modules (((srfi srfi-1) #:hide (fold)))
+          (fold + -1 '(1 2 40)))
+       (interaction-environment)))
+
+    (pass-if-exception "missing binding"
+        '(syntax-error . "no binding `not-there' to hide in module")
+      (eval
+       '(with-modules (((srfi srfi-1) #:hide (not-there)))
+          #t)
+       (interaction-environment))))
+
+  ;; NOTE: This also check that #:renamer wins over #:prefix.
+  (with-test-prefix "#:renamer"
+    (pass-if-equal "basic"
+        42
+      (eval
+       '(with-modules (((srfi srfi-1)
+                         #:select (fold)
+                         #:prefix foo:
+                         #:renamer
+                         (lambda (sym)
+                           (string->symbol
+                            (string-append "my-"
+                                           (symbol->string sym))))))
+          (my-fold + -1 '(1 2 40)))
+       (interaction-environment))))
+
+  (with-test-prefix "duplicate keywords"
+    (pass-if-equal "last #:select wins"
+        '(#f ((2) . 1))
+      (eval
+       '(with-modules (((srfi srfi-1)
+                         #:select (append-map)
+                         #:select (xcons)))
+          (list (false-if-exception (append-map list '(1 2)))
+                (false-if-exception (xcons 1 '(2)))))
+       (interaction-environment)))
+
+    (pass-if-equal "last #:hide wins"
+        '((1 2) #f)
+      (eval
+       '(with-modules (((srfi srfi-1)
+                         #:select (append-map xcons)
+                         #:hide (append-map)
+                         #:hide (xcons)))
+          (list (false-if-exception (append-map list '(1 2)))
+                (false-if-exception (xcons 1 '(2)))))
+       (interaction-environment)))
+
+    (pass-if-equal "last #:prefix wins"
+        '(#f 3)
+      (eval
+       '(with-modules (((srfi srfi-1)
+                         #:select (fold)
+                         #:prefix a:
+                         #:prefix b:))
+          (list (false-if-exception (a:fold + 0 '(1 2)))
+                (false-if-exception (b:fold + 0 '(1 2)))))
+       (interaction-environment)))
+
+    (pass-if-equal "last #:renamer wins"
+        '(#f 3)
+      (eval
+       '(with-modules (((srfi srfi-1)
+                         #:select (fold)
+                         #:renamer
+                         (lambda (sym)
+                           (string->symbol
+                            (string-append "a-"
+                                           (symbol->string sym))))
+                         #:renamer
+                         (lambda (sym)
+                           (string->symbol
+                            (string-append "b-"
+                                           (symbol->string sym))))))
+          (list (false-if-exception (a-fold + 0 '(1 2)))
+                (false-if-exception (b-fold + 0 '(1 2)))))
+       (interaction-environment))))
+
+  (with-test-prefix ":keyword aliases"
+    (pass-if-equal "basic :select"
+        42
+      (eval
+       '(with-modules (((srfi srfi-1) :select (fold)))
+          (fold + -1 '(1 2 40)))
+       (interaction-environment)))
+
+    (pass-if-equal "basic :hide"
+        '(#f 3)
+      (eval
+       '(with-modules (((srfi srfi-1) :select (fold iota) :hide (fold)))
+          (list (false-if-exception (fold + -1 '(1 2 40)))
+                (length (iota 3))))
+       (interaction-environment)))
+
+    (pass-if-equal ":renamer wins over :prefix"
+        42
+      (eval
+       '(with-modules (((srfi srfi-1)
+                         :select (fold)
+                         :prefix srfi:
+                         :renamer
+                         (lambda (sym)
+                           (string->symbol
+                            (string-append "my-"
+                                           (symbol->string sym))))))
+          (my-fold + -1 '(1 2 40)))
+       (interaction-environment))))
+
+  (pass-if-equal "user-defined with-modules shadows core form"
+      'user-defined
+    (eval
+     '(let ((with-modules (const 'user-defined)))
+        (with-modules 42))
+     (interaction-environment)))
+
+  (pass-if-equal "empty module spec list"
+      42
+    (eval
+     '(with-modules ()
+        (+ 2 40))
+     (interaction-environment)))
+
+  (pass-if-equal "nested with-modules"
+      '42
+    (eval
+     '(with-modules ((srfi srfi-1))
+        (with-modules ((srfi srfi-26))
+          (fold (cut + <...>) -1 '(1 2 40))))
+     (interaction-environment)))
+
+  (pass-if-equal "local define shadows import"
+      'local
+    (eval
+     '(with-modules ((srfi srfi-1))
+        (define (fold . args) 'local)
+        (fold))
+     (interaction-environment)))
+
+  (pass-if-syntax-error "set! imported binding"
+    "cannot assign to a binding imported via with-modules"
+    (eval
+     '(begin
+        (define-module (foo))
+        (define-public x 1)
+        (with-modules ((foo))
+          (set! x 2)
+          x))
+     (interaction-environment)))
+
+  (pass-if-equal "later module shadows earlier"
+      'second
+    (eval
+     '(begin
+        (define-module (foo))
+        (define-public (foo) 'first)
+
+        (define-module (fuz))
+        (define-public (foo) 'second)
+
+        (with-modules ((foo) (fuz))
+          (foo)))
+     (interaction-environment)))
+
+  (with-test-prefix "syntax errors"
+    (pass-if-syntax-error "invalid keyword"
+      "bad with-modules form"
+      (eval
+       '(with-modules (((srfi srfi-1) #:invalid (foo)))
+          #f)
+       (interaction-environment)))
+
+    (pass-if-syntax-error "#:select with non-identifier"
+      "bad with-modules form"
+      (eval
+       '(with-modules (((srfi srfi-1) #:select (123)))
+          #f)
+       (interaction-environment)))
+
+    (pass-if-syntax-error "#:select with invalid pair"
+      "bad with-modules form"
+      (eval
+       '(with-modules (((srfi srfi-1) #:select ((foo . 123))))
+          #f)
+       (interaction-environment)))
+
+    (pass-if-syntax-error "#:hide with non-identifier"
+      "bad with-modules form"
+      (eval
+       '(with-modules (((srfi srfi-1) #:hide (123)))
+          #f)
+       (interaction-environment)))
+
+    (pass-if-syntax-error "#:prefix with non-identifier"
+      "bad with-modules form"
+      (eval
+       '(with-modules (((srfi srfi-1) #:prefix 123))
+          #f)
+       (interaction-environment)))
+
+    (pass-if-syntax-error "invalid module name"
+      "bad with-modules form"
+      (eval
+       '(with-modules ((srfi 1))
+          #f)
+       (interaction-environment)))))
 
 ;;; Local Variables:
 ;;; eval: (put 'pass-if-syntax-error 'scheme-indent-function 1)

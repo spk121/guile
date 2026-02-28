@@ -1,6 +1,6 @@
 @c -*-texinfo-*-
 @c This is part of the GNU Guile Reference Manual.
-@c Copyright (C)  1996, 1997, 2000-2004, 2007-2014, 2019, 2020
+@c Copyright (C)  1996, 1997, 2000-2004, 2007-2014, 2019, 2020, 2026
 @c   Free Software Foundation, Inc.
 @c See the file guile.texi for copying conditions.
 
@@ -244,6 +244,38 @@ If the module name is not resolvable, @code{use-modules} will signal an
 error.
 
 See also @code{scm_c_use_module} for the C API.
+
+See @code{with-modules} below for lexically-scoped module imports.
+@end deffn
+
+@deffn syntax with-modules (spec @dots{}) body @dots{}
+Import module bindings into a lexical scope for the @var{body}
+expressions.  The imported bindings are only visible within @var{body}
+and do not affect the module's public or private interface.
+
+@lisp
+(with-modules ((srfi srfi-1))
+  (fold + 0 '(1 2 3)))
+@result{} 6
+@end lisp
+
+This is useful for avoiding namespace pollution and for importing
+bindings only where they are needed.  Note that mutating an import
+binding, like so @code{(with-modules ((srfi srfi-1)) (set! fold #f))} is
+a syntax violation.
+
+@code{with-modules} supports the same @var{spec} syntax as
+@code{use-modules}, including @code{#:select}, @code{#:hide},
+@code{#:prefix}, and @code{#:renamer} clauses.
+
+@lisp
+(with-modules (((srfi srfi-1) #:select (fold) #:prefix srfi:))
+  (srfi:fold + 0 '(1 2 3)))
+@result{} 6
+@end lisp
+
+Unlike @code{use-modules}, @code{with-modules} can appear in any
+expression context, including at top-level.
 @end deffn
 
 @deffn syntax @@ module-name binding-name
