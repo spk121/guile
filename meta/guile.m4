@@ -15,13 +15,14 @@
 ## You should have received a copy of the GNU Lesser General Public License
 ## along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-# serial 11
+# serial 12
 
 ## Index
 ## -----
 ##
 ## GUILE_PKG -- find Guile development files
 ## GUILE_PROGS -- set paths to Guile interpreter, config and tool programs
+## GUILE_SNARF -- set path to the guile-snarf program
 ## GUILE_FLAGS -- set flags for compiling and linking with Guile
 ## GUILE_SITE_DIR -- find path to Guile "site" directories
 ## GUILE_CHECK -- evaluate Guile Scheme code and capture the return value
@@ -307,6 +308,26 @@ AC_DEFUN([GUILE_PROGS],
     AC_PATH_PROG(GUILE_TOOLS,[guile-tools$_guile_suffix])
   fi
   AC_SUBST(GUILE_TOOLS)
+ ])
+
+# GUILE_SNARF -- set path to the guile-snarf program
+#
+# Usage: GUILE_SNARF_PROG
+#
+# This macro looks for the @code{guile-snarf} program, setting
+# the variable @var{GUILE_SNARF} to its path. It also makes sure
+# that guile-snarf invokes the current CPP.
+# The variable is marked for substitution, as by @code{AC_SUBST}.
+AC_DEFUN([GUILE_SNARF_PROG],
+ [AC_REQUIRE([GUILE_PROGS])
+  AC_REQUIRE([AC_PROG_CPP])
+  AC_PATH_PROG(GUILE_SNARF,[guile-snarf$_guile_suffix])
+  if test -z "$GUILE_SNARF"; then
+     AC_MSG_ERROR([`guile-snarf' not found.])
+  else
+     GUILE_SNARF="env 'CPP=$CPP' $GUILE_SNARF"
+  fi
+  AC_SUBST(GUILE_SNARF)
  ])
 
 # GUILE_CHECK -- evaluate Guile Scheme code and capture the return value
