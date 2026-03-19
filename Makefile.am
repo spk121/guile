@@ -85,7 +85,7 @@ ACLOCAL_AMFLAGS = -I m4
 
 DISTCLEANFILES = check-guile.log
 
-DISTCHECK_CONFIGURE_FLAGS = --enable-error-on-warning --enable-mini-gmp
+DISTCHECK_CONFIGURE_FLAGS = --enable-error-on-warning
 
 dist-hook: gen-ChangeLog gen-tarball-version		\
   assert-no-store-file-names ensure-guile-readline

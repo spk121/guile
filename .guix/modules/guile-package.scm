@@ -200,7 +200,7 @@
                    (list this-package)
                    '())))
       (inputs
-       (append (list libffi)
+       (append (list gmp libffi)
 
                (if (target-mingw?)
                    '()

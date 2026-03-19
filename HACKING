@@ -35,8 +35,7 @@ In this way, you can effortlessly compile Guile from the Git checkout
 with just these three lines:
 
     guix shell -CP -D -f guix.scm -- ./autogen.sh
-    guix shell -CP -D -f guix.scm -- ./configure \
-    	 --enable-mini-gmp --disable-static
+    guix shell -CP -D -f guix.scm -- ./configure --disable-static
     guix shell -CP -D -f guix.scm -- make
 
 Disabling of the static libraries is optional, but it does speed up the
