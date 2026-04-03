@@ -137,6 +137,8 @@ whitespace.  Previously they only trimmed ASCII whitespace, so
 
 ** meta/guild now relies on meta/guile by default, not the "installed" guile
 
+** The new `(test-suite data)` module, provides random test strings
+
 
 Changes in 3.0.11 (since 3.0.10)
 
