@@ -1256,22 +1256,18 @@ SCM_DEFINE (scm_string_set_x, "string-set!", 3, 0, 0,
             "@var{str}.")
 #define FUNC_NAME s_scm_string_set_x
 {
-  size_t len;
-  unsigned long idx;
-
   SCM_VALIDATE_STRING (1, str);
-
-  len = scm_i_string_length (str);
-  if (SCM_LIKELY (len > 0))
-    idx = scm_to_unsigned_integer (k, 0, len - 1);
-  else
-    scm_out_of_range (NULL, k);
-
   SCM_VALIDATE_CHAR (3, chr);
+  const size_t len = scm_i_string_length (str);
+  if (SCM_UNLIKELY (len == 0))
+    scm_out_of_range (FUNC_NAME, k);
+  const size_t idx = scm_to_size_t (k);
+  if (SCM_UNLIKELY (idx >= len))
+    scm_out_of_range (FUNC_NAME, k);
+
   str = scm_i_string_start_writing (str);
   scm_i_string_set_x (str, idx, SCM_CHAR (chr));
   scm_i_string_stop_writing ();
-
   return SCM_UNSPECIFIED;
 }
 #undef FUNC_NAME
