@@ -22,6 +22,8 @@
   #:use-module (system base pmatch)
   #:use-module (ice-9 match)
   #:use-module (ice-9 threads)
+  #:use-module ((rnrs arithmetic fixnums)
+                #:select (fixnum?))
   #:use-module (rnrs bytevectors)
   #:use-module (system base syntax)
   #:use-module (language tree-il)
@@ -48,6 +50,7 @@
     eq? eqv? equal?
     memq memv
     = < > <= >= zero? positive? negative?
+    fixnum?
     + * - / 1- 1+ quotient remainder modulo exact->inexact
     exact-integer-sqrt gcd lcm modulo-expt
     euclidean-quotient euclidean-remainder euclidean/
@@ -189,6 +192,7 @@
   `(values
     eq? eqv? equal?
     = < > <= >= zero? positive? negative?
+    fixnum?
     exact-integer-sqrt gcd lcm modulo-expt
     euclidean-quotient euclidean-remainder euclidean/
     floor-quotient floor-remainder floor/
@@ -231,6 +235,7 @@
     eq? eqv? equal?
     not
     pair? null? nil? list?
+    fixnum?
     symbol? variable? vector? struct? string? number? char? eof-object?
     exact-integer?
     bytevector? keyword? bitvector?
@@ -311,6 +316,13 @@
   (define local-definitions
     (make-hash-table))
 
+  ;; Allow selected local bindings to keep primitive semantics.  Needed
+  ;; so (rnrs arithmetic fixnums) can define `fixnum?' in Scheme while
+  ;; still benefiting from primitive lowering.
+  (define (allow-local-primitive? mod name)
+    (and (eq? name 'fixnum?)
+         (equal? (module-name mod) '(rnrs arithmetic fixnums))))
+
   ;; Assume that any definitions with primitive names in the root module
   ;; have the same semantics as the primitives.
   (unless (eq? mod the-root-module)
@@ -329,7 +341,8 @@
       (match x
         ;; FIXME: Use `mod' field?
         (($ <toplevel-ref> src mod* name)
-         (and=> (and (not (hashq-ref local-definitions name))
+         (and=> (and (or (allow-local-primitive? mod name)
+                         (not (hashq-ref local-definitions name)))
                      (hashq-ref *interesting-primitive-vars*
                                 (module-variable mod name)))
                 (lambda (name) (make-primitive-ref src name))))
@@ -388,6 +401,7 @@
       make-atomic-box atomic-box-ref atomic-box-set!
       atomic-box-swap! atomic-box-compare-and-swap!)
      '(ice-9 atomic))
+    ((fixnum?) '(rnrs arithmetic fixnums))
     ((current-thread) '(ice-9 threads))
     ((class-of) '(oop goops))
     ((u8vector-ref

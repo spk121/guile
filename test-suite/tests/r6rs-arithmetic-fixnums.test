@@ -96,9 +96,13 @@
 
   (pass-if "fxeven? is #f for odd fixnums" (not (fxeven? 1))))
 
-(with-test-prefix "fxmax" (pass-if "simple" (fx=? (fxmax 1 3 2) 3)))
+(with-test-prefix "fxmax"
+  (pass-if "simple" (fx=? (fxmax 1 3 2) 3))
+  (pass-if "one argument" (fx=? (fxmax 5) 5)))
 
-(with-test-prefix "fxmin" (pass-if "simple" (fx=? (fxmin -1 0 2) -1)))
+(with-test-prefix "fxmin"
+  (pass-if "simple" (fx=? (fxmin -1 0 2) -1))
+  (pass-if "one argument" (fx=? (fxmin 5) 5)))
 
 (with-test-prefix "fx+" 
   (pass-if "simple" (fx=? (fx+ 1 2) 3))
@@ -157,11 +161,20 @@
 
 (with-test-prefix "fxnot" (pass-if "simple" (fx=? (fxnot 3) -4)))    
 
-(with-test-prefix "fxand" (pass-if "simple" (fx=? (fxand 5 6) 4)))
+(with-test-prefix "fxand"
+  (pass-if "simple" (fx=? (fxand 5 6) 4))
+  (pass-if "no arguments" (fx=? (fxand) -1))
+  (pass-if "one argument" (fx=? (fxand 5) 5)))
 
-(with-test-prefix "fxior" (pass-if "simple" (fx=? (fxior 2 4) 6)))
+(with-test-prefix "fxior"
+  (pass-if "simple" (fx=? (fxior 2 4) 6))
+  (pass-if "no arguments" (fx=? (fxior) 0))
+  (pass-if "one argument" (fx=? (fxior 5) 5)))
 
-(with-test-prefix "fxxor" (pass-if "simple" (fx=? (fxxor 5 4) 1)))
+(with-test-prefix "fxxor"
+  (pass-if "simple" (fx=? (fxxor 5 4) 1))
+  (pass-if "no arguments" (fx=? (fxxor) 0))
+  (pass-if "one argument" (fx=? (fxxor 5) 5)))
 
 (with-test-prefix "fxif" (pass-if "simple" (fx=? (fxif 5 3 4) 1)))
 
