@@ -102,7 +102,10 @@
                                " -Wno-error=missing-prototypes"
                                " -Wno-error=unused-but-set-variable"))
                         '()))
-
+             #:make-flags
+             (if (target-mingw?)
+               #~'("LDFLAGS=-Wc,-static-libgcc")
+               #~'())
              #:phases
              #~(modify-phases %standard-phases
                  (add-before 'bootstrap 'set-version
