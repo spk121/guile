@@ -275,7 +275,38 @@
 	 (string-compare (string-ints 0) (string-ints 255)
 			 (lambda (pos) #t)     ;; lt
 			 (lambda (pos) #f)     ;; eq
-			 (lambda (pos) #f))))) ;; gt
+			 (lambda (pos) #f))))  ;; gt
+
+  (with-test-prefix "indexes"
+    (let* ((f (λ (i) #f))
+           (t (λ (i) #t))
+           (i identity)
+           (str string-append)
+           (s short-random-string)
+           (sn (string-length s))
+           ;; not the same as s's first or last character
+           (diff (let* ((first (string-ref s 0))
+                        (last (string-ref s (1- (string-length s)))))
+                   (let lp ((c (random-char)))
+                     (if (or (char=? c first) (char=? c last))
+                         (lp (random-char))
+                         (string c)))))
+           (s+ (str s diff)))
+      (pass-if-equal 0 (string-compare "" "" f i t))
+      (pass-if-equal 0 (string-compare "x" ""f t i))
+      (pass-if-equal 0 (string-compare s "" f t i))
+      (pass-if-equal 0 (string-compare "" "x" i f t))
+      (pass-if-equal 0 (string-compare "" s i f t))
+      (pass-if-equal 1 (string-compare "x" "x" f i t))
+      (pass-if-equal sn (string-compare s s f i t))
+      (pass-if-equal 1 (string-compare "x" "xy" i f t))
+      (pass-if-equal sn (string-compare s s+ i f t))
+      (pass-if-equal 0 (string-compare "x" "yx" i f t))
+      (pass-if-equal #f (string-compare s (string-reverse s+) f i f))
+      (pass-if-equal 1 (string-compare "xy" "x" f t i))
+      (pass-if-equal sn (string-compare s+ s f t i))
+      (pass-if-equal 0 (string-compare "yx" "x" f t i))
+      (pass-if-equal #f (string-compare (string-reverse s+) s f i f)))))
 
 ;;
 ;; string-compare-ci
@@ -288,7 +319,49 @@
 	 (string-compare-ci (string-ints 0) (string-ints 255)
 			 (lambda (pos) #t)     ;; lt
 			 (lambda (pos) #f)     ;; eq
-			 (lambda (pos) #f))))) ;; gt
+			 (lambda (pos) #f))))  ;; gt
+
+  (with-test-prefix "indexes"
+    (let* ((f (λ (i) #f))
+           (t (λ (i) #t))
+           (i identity)
+           (str string-append)
+           (s short-random-string)
+           (sl (string-downcase s))
+           (sn (string-length s))
+           ;; not the same as s's first or last character
+           (diff (let* ((first (string-ref s 0))
+                        (last (string-ref s (1- (string-length s)))))
+                   (let lp ((c (random-char)))
+                     (if (or (char=? c first) (char=? c last))
+                         (lp (random-char))
+                         (string c)))))
+           (s+ (str s diff))
+           (sl+ (string-downcase s+)))
+      (pass-if-equal 0 (string-compare-ci "" "" f i t))
+      (pass-if-equal 0 (string-compare-ci "x" ""f t i))
+      (pass-if-equal 0 (string-compare-ci s "" f t i))
+      (pass-if-equal 0 (string-compare-ci "" "x" i f t))
+      (pass-if-equal 0 (string-compare-ci "" s i f t))
+      (pass-if-equal 1 (string-compare-ci "x" "x" f i t))
+      (pass-if-equal sn (string-compare-ci s s f i t))
+      (pass-if-equal sn (string-compare-ci s sl f i t))
+      (pass-if-equal 1 (string-compare-ci "x" "xy" i f t))
+      (pass-if-equal sn (string-compare-ci s s+ i f t))
+      (pass-if-equal sn (string-compare-ci s sl+ i f t))
+      (pass-if-equal sn (string-compare-ci sl s+ i f t))
+      (pass-if-equal 0 (string-compare-ci "x" "yx" i f t))
+      (pass-if-equal #f (string-compare-ci s (string-reverse s+) f i f))
+      (pass-if-equal #f (string-compare-ci sl (string-reverse s+) f i f))
+      (pass-if-equal #f (string-compare-ci s (string-reverse sl+) f i f))
+      (pass-if-equal 1 (string-compare-ci "xy" "x" f t i))
+      (pass-if-equal sn (string-compare-ci s+ s f t i))
+      (pass-if-equal sn (string-compare-ci sl+ s f t i))
+      (pass-if-equal sn (string-compare-ci s+ sl f t i))
+      (pass-if-equal 0 (string-compare-ci "yx" "x" f t i))
+      (pass-if-equal #f (string-compare-ci (string-reverse s+) s f i f))
+      (pass-if-equal #f (string-compare-ci (string-reverse sl+) s f i f))
+      (pass-if-equal #f (string-compare-ci (string-reverse s+) sl f i f)))))
 
 ;;;
 ;;; string-concatenate/shared
