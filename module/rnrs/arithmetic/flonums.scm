@@ -175,27 +175,27 @@
   (define (flabs fl) (assert-flonum fl) (abs fl))
 
   (define (fldiv-and-mod fl1 fl2)
-    (assert-iflonum fl1 fl2)
+    (assert-flonum fl1 fl2)
     (div-and-mod fl1 fl2))
 
   (define (fldiv fl1 fl2)
-    (assert-iflonum fl1 fl2)
+    (assert-flonum fl1 fl2)
     (div fl1 fl2))
 
   (define (flmod fl1 fl2)
-    (assert-iflonum fl1 fl2)
+    (assert-flonum fl1 fl2)
     (mod fl1 fl2))
 
   (define (fldiv0-and-mod0 fl1 fl2)
-    (assert-iflonum fl1 fl2)
+    (assert-flonum fl1 fl2)
     (div0-and-mod0 fl1 fl2))
 
   (define (fldiv0 fl1 fl2)
-    (assert-iflonum fl1 fl2)
+    (assert-flonum fl1 fl2)
     (div0 fl1 fl2))
 
   (define (flmod0 fl1 fl2)
-    (assert-iflonum fl1 fl2)
+    (assert-flonum fl1 fl2)
     (mod0 fl1 fl2))
 
   (define (flnumerator fl) (assert-flonum fl) (numerator fl))

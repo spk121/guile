@@ -115,6 +115,9 @@ symbols resembling numbers with large exponents like "9f470".
 ** Invalid locale encoding no longer causes crash
    (<https://codeberg.org/guile/guile/issues/98>)
 
+** Integer division operators of flonum don't accept non-integer valued operands
+   (<https://codeberg.org/guile/guile/issues/157>)
+
 * Documentation updates
 
 ** Document the legacy `dynamic-*' API

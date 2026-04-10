@@ -195,25 +195,70 @@
 (with-test-prefix "fldiv-and-mod"
   (pass-if "simple"
     (call-with-values (lambda () (fldiv-and-mod 5.0 2.0))
-      (lambda (div mod) (fl=? div 2.0) (fl=? mod 1.0)))))
+      (lambda (div mod)
+        (and (fl=? div 2.0) (fl=? mod 1.0)))))
+
+  (pass-if "non-integer operands"
+    (call-with-values (lambda () (fldiv-and-mod 7.7 2.5))
+      (lambda (div mod)
+        (and (fl=? div 3.0) (reasonably-close? mod 0.2)))))
+
+  (pass-if "negative divisor"
+    (call-with-values (lambda () (fldiv-and-mod 7.7 -1.5))
+      (lambda (div mod)
+        (and (fl=? div -5.0) (reasonably-close? mod 0.2))))))
 
 (with-test-prefix "fldiv"
-  (pass-if "simple" (fl=? (fldiv 5.0 2.0) 2.0)))
+  (pass-if "simple" (fl=? (fldiv 5.0 2.0) 2.0))
+
+  (pass-if "non-integer operands"
+    (fl=? (fldiv 7.7 2.5) 3.0))
+
+  (pass-if "negative divisor"
+    (fl=? (fldiv 7.7 -1.5) -5.0)))
 
 (with-test-prefix "flmod"
-  (pass-if "simple" (fl=? (flmod 5.0 2.0) 1.0)))
+  (pass-if "simple" (fl=? (flmod 5.0 2.0) 1.0))
 
-(with-test-prefix "fldiv0-and-mod0" 
+  (pass-if "non-integer operands"
+    (reasonably-close? (flmod 7.7 2.5) 0.2))
+
+  (pass-if "negative divisor"
+    (reasonably-close? (flmod 7.7 -1.5) 0.2)))
+
+(with-test-prefix "fldiv0-and-mod0"
   (pass-if "simple"
     (call-with-values (lambda () (fldiv0-and-mod0 -123.0 10.0))
-      (lambda (div mod) 
-	(and (fl=? div -12.0) (fl=? mod -3.0))))))
+      (lambda (div mod)
+        (and (fl=? div -12.0) (fl=? mod -3.0)))))
 
-(with-test-prefix "fldiv0" 
-  (pass-if "simple" (fl=? (fldiv0 -123.0 10.0) -12.0)))
+  (pass-if "non-integer operands"
+    (call-with-values (lambda () (fldiv0-and-mod0 -7.7 2.5))
+      (lambda (div mod)
+        (and (fl=? div -3.0) (reasonably-close? mod -0.2)))))
 
-(with-test-prefix "flmod0" 
-  (pass-if "simple" (fl=? (flmod0 -123.0 10.0) -3.0)))
+  (pass-if "negative divisor"
+    (call-with-values (lambda () (fldiv0-and-mod0 -7.7 -1.5))
+      (lambda (div mod)
+        (and (fl=? div 5.0) (reasonably-close? mod -0.2))))))
+
+(with-test-prefix "fldiv0"
+  (pass-if "simple" (fl=? (fldiv0 -123.0 10.0) -12.0))
+
+  (pass-if "non-integer operands"
+    (fl=? (fldiv0 -7.7 2.5) -3.0))
+
+  (pass-if "negative divisor"
+    (fl=? (fldiv0 -7.7 -1.5) 5.0)))
+
+(with-test-prefix "flmod0"
+  (pass-if "simple" (fl=? (flmod0 -123.0 10.0) -3.0))
+
+  (pass-if "non-integer operands"
+    (reasonably-close? (flmod0 -7.7 2.5) -0.2))
+
+  (pass-if "negative divisor"
+    (reasonably-close? (flmod0 -7.7 -1.5) -0.2)))
 
 (with-test-prefix "flnumerator"
   (pass-if "simple" (fl=? (flnumerator 0.5) 1.0))
