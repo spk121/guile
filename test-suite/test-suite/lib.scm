@@ -429,7 +429,9 @@
        (if (pair? name)
            (begin
              (display separator port)
-             (display (car name) port)
+             (if (string? (car name))
+                 (display (car name) port)
+                 (write (car name) port))
              (loop (cdr name) ": ")))))))
 
 ;;;; For a given test-name, deliver the full name including all prefixes.
