@@ -21,7 +21,6 @@ Guile depends on the following external libraries.
 - libgmp
 - libiconv
 - libintl
-- libltdl
 - libunistring
 - libgc
 - libffi
@@ -67,11 +66,6 @@ Guile requires the following external packages:
 
     GNU MP is used for bignum arithmetic.  It is available from
     http://gmplib.org/ .
-
-  - libltdl from GNU Libtool, at least version 1.5.6
-
-    libltdl is used for loading extensions at run-time.  It is
-    available from http://www.gnu.org/software/libtool/ .
 
   - GNU libunistring, at least version 0.9.3
 
