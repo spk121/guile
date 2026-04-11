@@ -38,12 +38,14 @@
   #:use-module (guix)
   #:use-module (guix git-download)
   #:use-module (guix build-system gnu)
+  #:use-module (guix build-system trivial)
   #:use-module ((guix licenses) #:prefix license:)
   #:use-module (gnu packages autotools)
   #:use-module (gnu packages base)
   #:use-module (gnu packages bash)
   #:use-module (gnu packages bdw-gc)
   #:use-module (gnu packages compression)
+  #:use-module (gnu packages cross-base)
   #:use-module (gnu packages crypto)
   #:use-module (gnu packages flex)
   #:use-module (gnu packages gdb)
@@ -224,5 +226,28 @@ without requiring the source code to be rewritten.")
               guile
               #~'("CPPFLAGS=-DSCM_DEBUG_TYPING_STRICTNESS=2")))
     (name "guile-strict-typing")))
+
+(define-public x86_64-w64-mingw32-guile
+  (let ((target "x86_64-w64-mingw32"))
+    (package
+      (name (string-append target "-guile"))
+      (version (package-version guile))
+      (source #f)
+      (build-system trivial-build-system)
+      (native-inputs (list (cross-libc target)))
+      (inputs (parameterize ((%current-system target))
+                (list
+                 gmp
+                 guile
+                 libffi
+                 libgc
+                 libiconv
+                 libunistring-mingw)))
+      (synopsis "x86_64-mingw64 cross-built guile for use in shell")
+      (description "Usage:
+    GUIX_PACKAGE_PATH=.guix/modules guix shell -D x86_64-w64-mingw32-guile
+")
+      (home-page #f)
+      (license #f))))
 
 guile
