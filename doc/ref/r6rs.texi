@@ -922,8 +922,8 @@ uid and attributes will return the previously-declared record-type
 descriptor.
 
 R6RS record types may also be declared to be @dfn{opaque}, in which case
-the various predicates and introspection procedures defined in
-@code{(rnrs records introspection)} will behave as if records of this
+the various predicates and inspection procedures defined in
+@code{(rnrs records inspection)} will behave as if records of this
 type are not records at all.
 
 Note that while the R6RS records API shares much of its namespace with
