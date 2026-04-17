@@ -6778,7 +6778,7 @@ the list (using @code{reverse!}).  When called with two values, it conses
 the second value to the first.
 
 @example
-(list-transduce (tmap (lambda (x) (+ x 1)) rcons (list 0 1 2 3))
+(list-transduce (tmap (lambda (x) (+ x 1))) rcons (list 0 1 2 3))
 @result{} (1 2 3 4)
 @end example
 @end deffn
