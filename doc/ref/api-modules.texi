@@ -78,7 +78,13 @@ without renaming (@pxref{Using Guile Modules}).
 
 All Guile modules have a unique @dfn{module name}, for example
 @code{(ice-9 popen)} or @code{(srfi srfi-11)}.  Module names are lists
-of one or more symbols.
+of one or more symbols.  Note that any module name whose final symbol is
+@code{internal} or has @code{internal} before it in the name id an
+``internal'' module, meaning that it may change backward incompatibly or
+be removed in any release.
+
+Similarly any binding prefixed with @code{%guile-i-} are internal and
+may change backward incompatibly or be removed in any release.
 
 When Guile goes to use an interface from a module, for example
 @code{(ice-9 popen)}, Guile first looks to see if it has loaded

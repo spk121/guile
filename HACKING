@@ -253,12 +253,20 @@ For Emacs users:
 
 Naming conventions ===================================================
 
-We use certain naming conventions to structure the considerable number
-of global identifiers.  All identifiers should be either all lower
-case or all upper case.  Syllables are separated by underscores `_'.
-All non-static identifiers should start with scm_ or SCM_.  Then might
-follow zero or more syllables giving the category of the identifier.
-The currently used category identifiers are
+Modules with a leaf name of internal, or beneath an internal component
+like (x internal) or (x internal y) are "internal" which means that they
+may change backward incompatibly or be removed in any release.
+
+Scheme bindings prefixed with %guile-i- are also internal, for example
+%guile-i-frob, and may also change backward incompatibly or be removed
+in any release.
+
+In libguile we use certain naming conventions to structure the
+considerable number of global identifiers.  All identifiers should be
+either all lower case or all upper case.  Syllables are separated by
+underscores `_'.  All non-static identifiers should start with scm_ or
+SCM_.  Then might follow zero or more syllables giving the category of
+the identifier.  The currently used category identifiers are
 
     t   - type name
 

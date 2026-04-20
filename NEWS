@@ -15,6 +15,19 @@ Changes in 3.0.12 (since 3.0.11)
 The partial evaluator now folds many more numeric primitives at compile
 time when all arguments are constants.
 
+* Guile provided modules named `internal' or beneath `internal' are internal
+
+Any Guile provided module whose name's final symbol is `internal' or has
+`internal' before it, like (x internal) or (x internal y) is an
+`internal'' module, meaning that it may change backward incompatibly or
+be removed in any release.
+
+* Scheme bindings with a `%guile-i-' prefix are internal
+
+Any Guile provided binding with a `%guile-i-' prefix is internal,
+meaning that it may change backward incompatibly or be removed in any
+release.
+
 * New interfaces and functionality
 
 ** Unicode Data updates to 17.0.0.
