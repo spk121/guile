@@ -108,6 +108,8 @@
              (if (target-mingw?)
                #~'("LDFLAGS=-Wc,-static-libgcc")
                #~'())
+             #:modules `((ice-9 string-fun)
+                         ,@%default-gnu-imported-modules)
              #:phases
              #~(modify-phases %standard-phases
                  (add-before 'bootstrap 'set-version
@@ -135,7 +137,46 @@
                          ;; "bash" in PATH.  This happens when cross-building to
                          ;; MinGW for which we do not have Bash yet.
                          (("/bin/sh")
-                          (or bash "/bin/sh")))))))))
+                          (or bash "/bin/sh"))))))
+                 #$@(if (target-mingw?)
+                   #~((add-after 'install 'wrap-executable
+                      (lambda* (#:key inputs #:allow-other-keys)
+                        (let* ((script-path (string-append
+                                              #$output
+                                              "/bin/run_guile.bat"))
+                               (dll-paths-win
+                                 (map (lambda (input)
+                                        (let* ((unixpath-abs (cdr input))
+                                               (winpath-abs
+                                                 (string-replace-substring
+                                                   unixpath-abs
+                                                   "/"
+                                                   "\\")))
+                                          (string-append
+                                            "%~dp0"
+                                            "..\\"
+                                            "..\\"
+                                            "..\\"
+                                            ".."
+                                            winpath-abs
+                                            "\\bin")))
+                                      inputs))
+                               (dll-string
+                                 (string-join dll-paths-win ";")))
+                          (call-with-output-file script-path
+                            (lambda (port)
+                              (format port (string-append
+                                             "@echo off\n"
+                                             "setlocal\n"
+                                             "set \"PATH=~a;%PATH%\"\n"
+                                             "set \"GUILE_LOAD_PATH="
+                                             "%~~dp0..\\share\\guile\\3.0\"\n"
+                                             "set \"GUILE_LOAD_COMPILED_PATH="
+                                             "%~~dp0..\\lib\\guile\\3.0\\ccache\"\n"
+                                             "\"%~~dp0\\guile.exe\"\n"
+                                             "endlocal\n")
+                                      dll-string)))))))
+                   #~()))))
 
       (native-inputs
        (append (list autoconf
