@@ -101,14 +101,6 @@ verify (SCM_I_FIXNUM_BIT <= SCM_INTPTR_T_BIT - 2);
 
 #define scm_from_inum(x) (scm_from_signed_integer (x))
 
-/* Test an inum to see if it can be converted to a double without loss
-   of precision.  Note that this will sometimes return 0 even when 1
-   could have been returned, e.g. for large powers of 2.  It is designed
-   to be a fast check to optimize common cases. */
-#define INUM_LOSSLESSLY_CONVERTIBLE_TO_DOUBLE(n)                        \
-  (SCM_I_FIXNUM_BIT-1 <= DBL_MANT_DIG                                   \
-   || ((n) ^ ((n) >> (SCM_I_FIXNUM_BIT-1))) < (1L << DBL_MANT_DIG))
-
 #if (! HAVE_DECL_MPZ_INITS) || SCM_ENABLE_MINI_GMP
 
 /* GMP < 5.0.0 and mini-gmp lack `mpz_inits' and `mpz_clears'.  Provide
@@ -261,6 +253,20 @@ scm_i_make_ratio (SCM numerator, SCM denominator)
 
 static mpz_t scm_i_divide2double_lo2b;
 
+/* Test an inum to see if it can be converted to a double without loss
+   of precision.  A double can exactly represent every integer in
+   [-2^DBL_MANT_DIG, 2^DBL_MANT_DIG] inclusive.  */
+static inline int
+inum_losslessly_convertible_to_double (scm_t_inum n)
+{
+  if (DBL_MANT_DIG >= 63)
+    return 0;
+
+  const int64_t dbl_int_max = INT64_C(1) << DBL_MANT_DIG;
+  const int64_t dbl_int_min = -dbl_int_max;
+  return (dbl_int_min <= n) && (n <= dbl_int_max);
+}
+
 /* Return the double that is closest to the exact rational N/D, with
    ties rounded toward even mantissas.  N and D must be exact
    integers. */
@@ -274,8 +280,8 @@ scm_i_divide2double (SCM n, SCM d)
   if (SCM_I_INUMP (d))
     {
       if (SCM_I_INUMP (n)
-          && INUM_LOSSLESSLY_CONVERTIBLE_TO_DOUBLE (SCM_I_INUM (n))
-          && INUM_LOSSLESSLY_CONVERTIBLE_TO_DOUBLE (SCM_I_INUM (d)))
+          && inum_losslessly_convertible_to_double (SCM_I_INUM (n))
+          && inum_losslessly_convertible_to_double (SCM_I_INUM (d)))
         /* If both N and D can be losslessly converted to doubles, then
            we can rely on IEEE floating point to do proper rounding much
            faster than we can. */

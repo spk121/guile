@@ -4920,6 +4920,8 @@
   (pass-if (test-eqv? -1.0+1.36437635384184i (log10  -0.1)))
   (pass-if (test-eqv?  1.0+1.36437635384184i (log10 -10  )))
 
+  (pass-if (eqv-loosely? 1.00432137 (log10 101/10)))
+
   (pass-if (test-eqv?  1.0+0.0i (log10  10.0+0.0i)))
   (pass-if (test-eqv?  1.0-0.0i (log10  10.0-0.0i)))
 
