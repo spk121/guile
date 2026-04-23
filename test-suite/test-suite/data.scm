@@ -23,7 +23,11 @@
   ;; being tested.
   :use-module ((ice-9 match) :select (match-lambda*))
   :use-module ((srfi srfi-1) :select (unfold))
-  :export (long-random-string random-char random-mutable-string random-string))
+  :export (long-random-string
+           random-char
+           random-mutable-string
+           random-string
+           short-random-string))
 
 (define designated-unicode-chars (char-set->string char-set:designated))
 
@@ -70,6 +74,12 @@ given source string.  When max is not specified, defaults to min.  When
 the source is not specified, defaults to all the characters in
 char-set:designated.")
 
+
+;; Include at least one internal null fairly often
+(define short-random-string
+  (if (odd? (random 10))
+      (random-string 5 15)
+      (string-append (random-string 0 7) (string #\null) (random-string 0 7))))
 
 ;; The long string is over 4k to try to catch most stack optimizations, etc.
 ;; FIXME: common (private) C and Scheme value (e.g. SCM_I_MAX_STACK_ALLOC)?
