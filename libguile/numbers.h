@@ -1,8 +1,8 @@
 #ifndef SCM_NUMBERS_H
 #define SCM_NUMBERS_H
 
-/* Copyright 1995-1996,1998,2000-2006,2008-2011,2013-2014,2016-2018,2021-2022
-     Free Software Foundation, Inc.
+/* Copyright 1995-1996,1998,2000-2006,2008-2011,2013-2014,2016-2018,2021-2022,
+             2026 Free Software Foundation, Inc.
 
    This file is part of Guile.
 
@@ -99,7 +99,7 @@ typedef intptr_t scm_t_inum;
 #define SCM_I_MAKINUM(x) \
   (SCM_PACK ((((scm_t_bits) (x)) << 2) + scm_tc2_int))
 
-/* SCM_FIXABLE is true if its long argument can be encoded in an SCM_INUM. */
+/* SCM_FIXABLE is true if its scm_t_inum argument can be encoded in an SCM_INUM. */
 #define SCM_POSFIXABLE(n) ((n) <= SCM_MOST_POSITIVE_FIXNUM)
 #define SCM_NEGFIXABLE(n) ((n) >= SCM_MOST_NEGATIVE_FIXNUM)
 #define SCM_FIXABLE(n) (SCM_POSFIXABLE (n) && SCM_NEGFIXABLE (n))

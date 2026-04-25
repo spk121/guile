@@ -1,7 +1,7 @@
 #ifndef SCM_INTEGERS_H
 #define SCM_INTEGERS_H
 
-/* Copyright 2021, 2022 Free Software Foundation, Inc.
+/* Copyright 2021, 2022, 2026 Free Software Foundation, Inc.
 
    This file is part of Guile.
 
@@ -207,7 +207,7 @@ SCM_INTERNAL SCM scm_integer_exact_quotient_zi (struct scm_bignum *n,
 SCM_INTERNAL SCM scm_integer_exact_quotient_zz (struct scm_bignum *n,
                                                 struct scm_bignum *d);
 
-#if SCM_SIZEOF_LONG == 4
+#if SCM_I_FIXNUM_BIT < 32
 SCM_INTERNAL SCM scm_integer_from_int32 (int32_t n);
 SCM_INTERNAL SCM scm_integer_from_uint32 (uint32_t n);
 SCM_INTERNAL int scm_integer_to_int32_z (struct scm_bignum *z, int32_t *val);

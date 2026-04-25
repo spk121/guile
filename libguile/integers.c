@@ -1,4 +1,4 @@
-/* Copyright 1995-2016,2018-2022
+/* Copyright 1995-2016,2018-2022,2026
      Free Software Foundation, Inc.
 
    This file is part of Guile.
@@ -423,7 +423,7 @@ bignum_to_uint64 (struct scm_bignum *z, uint64_t *val)
     }
 }
 
-#if SCM_SIZEOF_LONG == 4
+#if SCM_I_FIXNUM_BIT < 32
 static int
 negative_uint32_to_int32 (uint32_t magnitude, int32_t *val)
 {
@@ -3235,7 +3235,7 @@ scm_integer_exact_quotient_zz (struct scm_bignum *n, struct scm_bignum *d)
   return take_mpz (q);
 }
 
-#if SCM_SIZEOF_LONG == 4
+#if SCM_I_FIXNUM_BIT < 32
 SCM
 scm_integer_from_int32 (int32_t n)
 {
