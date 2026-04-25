@@ -21,9 +21,12 @@
 
 SUBDIRS = standalone
 
+# threads.test is near the top because it's slower (for parallel builds)
+
 SCM_TESTS = tests/00-initial-env.test		\
 	    tests/00-repl-server.test		\
 	    tests/00-socket.test		\
+	    tests/threads.test			\
             tests/alist.test			\
 	    tests/and-let-star.test		\
 	    tests/arrays.test			\
@@ -185,7 +188,6 @@ SCM_TESTS = tests/00-initial-env.test		\
 	    tests/texinfo.plain-text.test	\
 	    tests/texinfo.serialize.test	\
 	    tests/texinfo.string-utils.test	\
-	    tests/threads.test			\
 	    tests/time.test			\
 	    tests/tree-il.test			\
 	    tests/types.test			\
