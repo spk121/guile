@@ -6629,7 +6629,7 @@ inum_in_range (SCM x, scm_t_inum min, scm_t_inum max)
     }
   else if (!SCM_BIGP (x))
     scm_wrong_type_arg_msg (NULL, 0, x, "exact integer");
-  range_error (x, scm_from_long (min), scm_from_long (max));
+  range_error (x, scm_from_inum (min), scm_from_inum (max));
 }
 
 SCM
