@@ -526,12 +526,12 @@
 
 
 (define (eratosthenes n) ; primes in {2..n-1} for n >= 1
-  (let ((p? (make-string n #\1)))
+  (let ((p? (make-vector n #\1)))
     (do-ec (:range k 2 n)
-           (if (char=? (string-ref p? k) #\1))
+           (if (char=? (vector-ref p? k) #\1))
            (:range i (* 2 k) n k)
-           (string-set! p? i #\0) )
-    (list-ec (:range k 2 n) (if (char=? (string-ref p? k) #\1)) k) ))
+           (vector-set! p? i #\0) )
+    (list-ec (:range k 2 n) (if (char=? (vector-ref p? k) #\1)) k) ))
 
 (my-check 
  (eratosthenes 50)
