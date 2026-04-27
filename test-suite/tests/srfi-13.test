@@ -1,7 +1,7 @@
 ;;;; srfi-13.test --- Test suite for Guile's SRFI-13 functions. -*- scheme -*-
 ;;;; Martin Grabmueller, 2001-05-07
 ;;;;
-;;;; Copyright (C) 2001, 2004, 2005, 2006, 2011, 2012 Free Software Foundation, Inc.
+;;;; Copyright (C) 2001, 2004, 2005, 2006, 2011, 2012, 2026 Free Software Foundation, Inc.
 ;;;;
 ;;;; This library is free software; you can redistribute it and/or
 ;;;; modify it under the terms of the GNU Lesser General Public
@@ -22,7 +22,10 @@
   #:use-module (srfi srfi-13)
   #:use-module (srfi srfi-14)
   #:use-module ((test-suite data)
-                #:select (long-random-string random-string short-random-string))
+                #:select (long-random-string
+                          random-char
+                          random-string
+                          short-random-string))
   #:use-module (test-suite lib))
 
 
@@ -929,7 +932,27 @@
     (string-prefix? "foo" "foo bar"))
 
   (pass-if "non-empty prefix - no match"
-    (not (string-prefix? "bar" "foo bar"))))
+    (not (string-prefix? "bar" "foo bar")))
+
+  (with-test-prefix "random prefix - match"
+    (pass-if (string-prefix? short-random-string short-random-string))
+    (pass-if (string-prefix? short-random-string
+                             (string-append short-random-string
+                                            short-random-string))))
+
+  (with-test-prefix "random prefix - no match"
+    (pass-if (not (string-prefix? short-random-string
+                                  (substring short-random-string 1))))
+    (let ((different (let loop ((c (string-ref short-random-string 0))
+                                (r (random-char)))
+                       (if (char=? c r)
+                           (loop c (random-char))
+                           (string r)))))
+      (pass-if
+          (not (string-prefix? short-random-string
+                               (string-append different
+                                              (substring short-random-string 1)
+                                              short-random-string)))))))
 
 (with-test-prefix "string-prefix-ci?"
 
