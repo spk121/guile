@@ -7377,7 +7377,8 @@ document.
 @node SRFI-207
 @subsection SRFI-207 String-notated bytevectors
 @cindex SRFI-207
-@cindex keyword objects
+@cindex bytestrings
+@cindex bytevectors, string-notated
 
 @uref{http://srfi.schemers.org/srfi-207/srfi-207.html, SRFI-207}
 provides a more human-friendly representation for binary-data via an
