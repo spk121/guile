@@ -40,6 +40,19 @@
 ;; BMP - Basic Multilingual Plane (codepoints below U+FFFF)
 ;; SMP - Suplementary Multilingual Plane (codebpoints from U+10000 to U+1FFFF)
 
+(define (test-standard-substring-arg-cases f)
+  ;; f must be of the form (f s [start [end]])
+  (let ((ex:type exception:wrong-type-arg)
+        (ex:range exception:out-of-range))
+    (pass-if-exception "invalid s" ex:type (f #f "x"))
+    (pass-if-exception "invalid s start" ex:type (f "x" #f))
+    (pass-if-exception "invalid s start" ex:range (f "x" -1))
+    (pass-if-exception "invalid s end" ex:type (f "x" 0 #f))
+    (pass-if-exception "invalid s end" ex:range (f "x" 0 -1))
+    (pass-if-exception "past s end" ex:range (f "x" 2))
+    (pass-if-exception "past s end with s end" ex:range (f "x" 2 3))
+    (pass-if-exception "reversed s start/end" ex:range (f "x" 1 0))))
+
 (define (test-standard-two-substring-arg-cases f)
   ;; f must be of the form (f s1 s2 [start1 [end1 [start2 [end2]]]]]])
   ;; e.g. string-contains
@@ -697,6 +710,63 @@
       "bcdde"
     (let ((str (string-copy "abcde")))
       (string-copy! str 0 str 1 4) str)))
+
+(define (test-xsubstring-xcopy-common-cases f)
+  (test-standard-substring-arg-cases
+   (λ (s . args) (apply f s 0 (string-length s) args)))
+
+  (pass-if-equal "" (f "abc" 2 2 2 2))
+  (pass-if-exception "equal from and to, not equal to start and end"
+      `(out-of-range . "start .* and end .* equal when from .* is not to")
+    (f "abc" 0 3 3))
+  (pass-if-exception "inverted to and from"
+      `(out-of-range . "to .* is less than from")
+    (f "abc" 1 0))
+
+  ;; SRFI 152 reference implementation string-replicate cases
+  (pass-if-equal "cdefab" (f "abcdef" 2 8))
+  (pass-if-equal "efabcd" (f "abcdef" -2 4))
+  (pass-if-equal "abcabca" (f "abc" 0 7))
+  (pass-if-equal "abcabca" (f "abc"
+                               30000000000000000000000000000000
+                               30000000000000000000000000000007))
+  (pass-if-equal "defdefd" (f "abcdefg" 0 7 3 6))
+  (pass-if-equal "" (f "abcdefg" 9 9 3 6))
+  (pass-if-equal "cdefabcdefabcd" (f "abcdef" -4 10))
+  (pass-if-equal "bcdefbcdefbcd" (f "abcdef" 90 103 1))
+  (pass-if-equal "ecdecdecde" (f "abcdef" -13 -3 2 5)))
+
+(with-test-prefix "xsubstring (common cases)"
+  (test-xsubstring-xcopy-common-cases xsubstring))
+
+(with-test-prefix "string-xcopy! (common cases)"
+  (define xc
+    (case-lambda
+     ((s from to) (xc s from to 0 (string-length s)))
+     ((s from to start) (xc s from to start (string-length s)))
+     ((s from to start end)
+      (let ((x (make-string (max 0 (- to from)))))
+        (string-xcopy! x 0 s from to start end)
+        x))))
+  (test-xsubstring-xcopy-common-cases xc))
+
+(with-test-prefix "string-xcopy! (target offset)"
+  ;; string-xcopy! specific
+  (let ((x (make-string 0)))
+    (pass-if-exception "small target size"
+        `(out-of-range . "^target range.* too small")
+      (string-xcopy! x 0 "abc" 0 5)))
+  (let ((x (make-string 3)))
+    (pass-if-exception "small offset target size"
+        `(out-of-range . "^target range.* too small")
+      (string-xcopy! x 1 "abc" 0 3)))
+  (let ((x (make-string 3)))
+    (pass-if-exception "target offset too large"
+        `(out-of-range . "is outside target")
+      (string-xcopy! x 4 "abc" 0 3)))
+  (let ((x (make-string 10 #\.)))
+    (pass-if-equal "...ecdecde"
+        (begin (string-xcopy! x 3 "abcdef" -13 -6 2 5) x))))
 
 (with-test-prefix "string-take"
 

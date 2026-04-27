@@ -212,6 +212,12 @@ Previously it might not notice the difference between two symbols of the
 same length with the same characters before the null, e.g. #{happy\x0;one}
 and #{happy\x0;few}.
 
+** `xsubstring' and `string-xcopy!' should produce correct values
+
+Previously they might return the wrong answer, for example producing
+"abcabca" for (xsubstring "abcdefg" 0 7 3 6) when the correct answer is
+"defdefd".
+
 * Documentation updates
 
 ** Document the legacy `dynamic-*' API

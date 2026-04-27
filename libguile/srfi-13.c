@@ -22,6 +22,8 @@
 # include <config.h>
 #endif
 
+#include <assert.h>
+#include <intprops.h>
 #include <string.h>
 #include <unicase.h>
 #include <unictype.h>
@@ -2833,6 +2835,57 @@ SCM_DEFINE (scm_string_for_each_index, "string-for-each-index", 2, 2, 0,
 }
 #undef FUNC_NAME
 
+static size_t
+shift_to_first_positive_cycle (SCM x, ssize_t cycle_len)
+{
+  // cf. scm_to_int64; what we really want is a scm_to_intmax_t variant
+  // that returns ERANGE rather than throwing.
+  if (SCM_I_INUMP (x))
+    {
+      int64_t unshifted = SCM_I_INUM (x);
+      size_t shifted;
+      if (unshifted >= 0)
+        shifted = unshifted % cycle_len;
+      else
+        shifted = (cycle_len - 1) + ((unshifted + 1) % cycle_len);
+      assert (shifted >= 0);
+      assert (shifted <= cycle_len);
+      return shifted;
+    }
+
+  SCM shift, cycle = scm_from_ssize_t (cycle_len);
+  if (scm_is_false (scm_negative_p (x)))
+    shift = scm_remainder (x, cycle);
+  else
+    shift = scm_sum (scm_oneminus (cycle),
+                     scm_remainder (scm_oneplus (x), cycle));
+  const size_t shifted = scm_to_size_t (shift);
+  assert (shifted >= 0);
+  assert (shifted <= cycle_len);
+  return shifted;
+}
+
+static size_t
+compute_cyclic_result_length (SCM from, SCM to, size_t src_cn,
+                              const char *fname)
+{
+  if (SCM_UNBNDP (to))
+    return src_cn;
+
+  if (SCM_I_INUMP (from) && SCM_I_INUMP (to)) // need scm_to_* ERANGE
+    {
+      int64_t shifted;
+      if (!INT_SUBTRACT_OK (SCM_I_INUM (to), SCM_I_INUM (from), &shifted))
+        return scm_to_size_t (scm_difference (to, from));
+      if (shifted < 0)
+        scm_error (scm_out_of_range_key, fname,
+                   "to (~s) is less than from (~s)", scm_list_2 (to, from),
+                   scm_list_1 (to));
+      return shifted;
+    }
+  return scm_to_size_t (scm_difference (to, from));
+}
+
 SCM_DEFINE (scm_xsubstring, "xsubstring", 2, 3, 0,
 	    (SCM s, SCM from, SCM to, SCM start, SCM end),
 	    "This is the @emph{extended substring} procedure that implements\n"
@@ -2847,38 +2900,33 @@ SCM_DEFINE (scm_xsubstring, "xsubstring", 2, 3, 0,
 	    "defaults to @var{from} + (@var{end} - @var{start}).")
 #define FUNC_NAME s_scm_xsubstring
 {
-  size_t p;
   size_t cstart, cend;
-  int cfrom, cto;
-  SCM result;
+  MY_VALIDATE_SUBSTRING_SPEC (1, s, 4, start, cstart, 5, end, cend);
+  ssize_t src_cn; // signed, for modulus below
+  if (!INT_SUBTRACT_OK (cend, cstart, &src_cn))
+    scm_num_overflow (FUNC_NAME);
 
-  MY_VALIDATE_SUBSTRING_SPEC (1, s,
-			      4, start, cstart,
-			      5, end, cend);
-
-  cfrom = scm_to_int (from);
-  if (SCM_UNBNDP (to))
-    cto = cfrom + (cend - cstart);
-  else
-    cto = scm_to_int (to);
-  if (cstart == cend && cfrom != cto)
-    SCM_MISC_ERROR ("start and end indices must not be equal", SCM_EOL);
-
-  result = scm_i_make_string (cto - cfrom, NULL, 0);
-
-  p = 0;
-  while (cfrom < cto)
+  // Get the ranges right for arbitrarily large from/to
+  const size_t result_cn = compute_cyclic_result_length (from, to, src_cn,
+                                                         FUNC_NAME);
+  if (cstart == cend)
     {
-      size_t t = ((cfrom < 0) ? -cfrom : cfrom) % (cend - cstart);
-      if (cfrom < 0)
-	scm_i_string_set_x (result, p, 
-                            scm_i_string_ref (s, (cend - cstart) - t));
-      else
-	scm_i_string_set_x (result, p, scm_i_string_ref (s, t));
-      cfrom++;
-      p++;
+      if (result_cn == 0)
+        return scm_nullstr;
+      scm_error (scm_out_of_range_key, FUNC_NAME,
+                 "start (~s) and end (~s) equal when from (~s) is not to (~s)",
+                 scm_list_4 (from, to, start, end),
+                 scm_list_1 (scm_list_4 (from, to, start, end)));
     }
+  const size_t shift_from = shift_to_first_positive_cycle (from, src_cn);
 
+  SCM result = scm_i_make_string (result_cn, NULL, 0);
+  for (size_t i = 0, src_i = shift_from; i < result_cn; i++, src_i++)
+    {
+      if (src_i >= src_cn)
+        src_i = 0;
+      scm_i_string_set_x (result, i, scm_i_string_ref (s, cstart + src_i));
+    }
   scm_remember_upto_here_1 (s);
   return result;
 }
@@ -2886,7 +2934,7 @@ SCM_DEFINE (scm_xsubstring, "xsubstring", 2, 3, 0,
 
 
 SCM_DEFINE (scm_string_xcopy_x, "string-xcopy!", 4, 3, 0,
-	    (SCM target, SCM tstart, SCM s, SCM sfrom, SCM sto, SCM start, SCM end),
+	    (SCM target, SCM tstart, SCM s, SCM from, SCM to, SCM start, SCM end),
 	    "Exactly the same as @code{xsubstring}, but the extracted text\n"
 	    "is written into the string @var{target} starting at index\n"
 	    "@var{tstart}.  The operation is not defined if @code{(eq?\n"
@@ -2894,46 +2942,52 @@ SCM_DEFINE (scm_string_xcopy_x, "string-xcopy!", 4, 3, 0,
 	    "cannot copy a string on top of itself.")
 #define FUNC_NAME s_scm_string_xcopy_x
 {
-  size_t p;
-  size_t ctstart, cstart, cend;
-  int csfrom, csto;
-  SCM dummy = SCM_UNDEFINED;
-  size_t cdummy;
+  size_t cstart, cend;
+  MY_VALIDATE_SUBSTRING_SPEC (3, s, 6, start, cstart, 7, end, cend);
 
-  MY_VALIDATE_SUBSTRING_SPEC (1, target,
-			      2, tstart, ctstart,
-			      2, dummy, cdummy);
-  MY_VALIDATE_SUBSTRING_SPEC (3, s,
-			      6, start, cstart,
-			      7, end, cend);
-  csfrom = scm_to_int (sfrom);
-  if (SCM_UNBNDP (sto))
-    csto = csfrom + (cend - cstart);
-  else
-    csto = scm_to_int (sto); 
-  if (csfrom < csto)
+  ssize_t src_cn; // signed, for modulus below
+  if (!INT_SUBTRACT_OK (cend, cstart, &src_cn))
+    scm_num_overflow (FUNC_NAME);
+
+  SCM_VALIDATE_STRING (SCM_ARG1, target);
+  const size_t target_cn = scm_i_string_length (target);
+  const size_t ctstart = scm_to_size_t (tstart);
+  if (ctstart < 0 || ctstart > target_cn)
+    scm_error (scm_out_of_range_key, FUNC_NAME, "tstart (~s) is outside target",
+               scm_list_1 (tstart), scm_list_1 (tstart));
+
+  // Get the ranges right for arbitrarily large from/to
+  const size_t result_cn = compute_cyclic_result_length (from, to, src_cn,
+                                                         FUNC_NAME);
+  if (cstart == cend)
     {
-      if (cstart == cend)
-        SCM_MISC_ERROR ("start and end indices must not be equal", SCM_EOL);
-      SCM_ASSERT_RANGE (1, tstart,
-                        ctstart + (csto - csfrom) <= scm_i_string_length (target));
-
-      p = 0;
-      target = scm_i_string_start_writing (target);
-      while (csfrom < csto)
-        {
-          size_t t = ((csfrom < 0) ? -csfrom : csfrom) % (cend - cstart);
-          if (csfrom < 0)
-            scm_i_string_set_x (target, p + cstart, scm_i_string_ref (s, (cend - cstart) - t));
-          else
-            scm_i_string_set_x (target, p + cstart, scm_i_string_ref (s, t));
-          csfrom++;
-          p++;
-        }
-      scm_i_string_stop_writing ();
-
-      scm_remember_upto_here_2 (target, s);
+      if (result_cn == 0)
+        return scm_nullstr;
+      scm_error (scm_out_of_range_key, FUNC_NAME,
+                 "start (~s) and end (~s) equal when from (~s) is not to (~s)",
+                 scm_list_4 (from, to, start, end),
+                 scm_list_1 (scm_list_4 (from, to, start, end)));
     }
+  const size_t shift_from = shift_to_first_positive_cycle (from, src_cn);
+
+  const size_t dest_cn = target_cn - ctstart;
+  if (dest_cn < result_cn)
+    {
+      SCM v = scm_list_4 (scm_from_size_t (cstart), scm_string_length (target),
+                          from, to);
+      scm_error (scm_out_of_range_key, FUNC_NAME,
+                 "target range [~s, ~s) too small for from and to [~s, ~s)",
+                 v, v);
+    }
+
+  for (size_t i = 0, src_i = shift_from; i < result_cn; i++, src_i++)
+    {
+      if (src_i >= src_cn)
+        src_i = 0;
+      scm_i_string_set_x (target, ctstart + i,
+                          scm_i_string_ref (s, cstart + src_i));
+    }
+  scm_remember_upto_here_2 (target, s);
   return SCM_UNSPECIFIED;
 }
 #undef FUNC_NAME
