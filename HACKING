@@ -255,11 +255,11 @@ Naming conventions ===================================================
 
 Modules with a leaf name of internal, or beneath an internal component
 like (x internal) or (x internal y) are "internal" which means that they
-may change backward incompatibly or be removed in any release.
+may change backward incompatibly or be removed in any release.  For
+internal-only references where a separate internal module is not
+desirable, one option is to define a local binding via @@, e.g.
 
-Scheme bindings prefixed with %guile-i- are also internal, for example
-%guile-i-frob, and may also change backward incompatibly or be removed
-in any release.
+  (define something-local (@@ (some where) something-unexported))
 
 In libguile we use certain naming conventions to structure the
 considerable number of global identifiers.  All identifiers should be

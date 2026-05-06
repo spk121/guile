@@ -22,12 +22,6 @@ Any Guile provided module whose name's final symbol is `internal' or has
 `internal'' module, meaning that it may change backward incompatibly or
 be removed in any release.
 
-* Scheme bindings with a `%guile-i-' prefix are internal
-
-Any Guile provided binding with a `%guile-i-' prefix is internal,
-meaning that it may change backward incompatibly or be removed in any
-release.
-
 * New interfaces and functionality
 
 ** New syntax `with-modules' for lexically-scoped imports

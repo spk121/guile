@@ -83,9 +83,6 @@ of one or more symbols.  Note that any module name whose final symbol is
 ``internal'' module, meaning that it may change backward incompatibly or
 be removed in any release.
 
-Similarly any binding prefixed with @code{%guile-i-} are internal and
-may change backward incompatibly or be removed in any release.
-
 When Guile goes to use an interface from a module, for example
 @code{(ice-9 popen)}, Guile first looks to see if it has loaded
 @code{(ice-9 popen)} for any reason.  If the module has not been loaded
