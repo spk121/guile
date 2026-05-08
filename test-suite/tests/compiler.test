@@ -1,5 +1,5 @@
 ;;;; compiler.test --- tests for the compiler      -*- scheme -*-
-;;;; Copyright (C) 2008-2014, 2018, 2021-2022, 2024 Free Software Foundation, Inc.
+;;;; Copyright (C) 2008-2014, 2018, 2021-2022, 2024, 2026 Free Software Foundation, Inc.
 ;;;; 
 ;;;; This library is free software; you can redistribute it and/or
 ;;;; modify it under the terms of the GNU Lesser General Public
@@ -16,9 +16,16 @@
 ;;;; Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
 
 (define-module (tests compiler)
+  #:use-module (ice-9 control)
+  #:use-module (ice-9 match)
   #:use-module (test-suite lib)
   #:use-module (test-suite guile-test)
   #:use-module (system base compile)
+  #:use-module ((system base language)
+                #:select (lookup-language language-lowerer))
+  #:use-module (language cps)
+  #:use-module ((language cps intmap)
+                #:select (intmap-fold))
   #:use-module ((language tree-il)
                 #:select (tree-il-src call-args))
   #:use-module ((language tree-il optimize)
@@ -29,6 +36,38 @@
 (define read-and-compile
   (@@ (system base compile) read-and-compile))
 
+(define (optimized-cps form)
+    (let* ((lang (lookup-language 'cps))
+           (make-lower (language-lowerer lang))
+           (lower (make-lower 2 '()))
+           (exp (compile form
+                         #:from 'scheme
+                         #:to 'cps
+                         #:optimization-level 2
+                         #:env (current-module))))
+      (lower exp (current-module))))
+
+(define (contains-branch? cps)
+  (let/ec return
+    (intmap-fold
+     (lambda (label cont)
+       (match cont
+         (($ $kargs _ _ ($ $branch _ _ _ _ _ _))
+          (return #t))
+         (_ (values))))
+     cps)
+    #f))
+
+(define (contains-switch? cps)
+  (let/ec return
+    (intmap-fold
+     (lambda (label cont)
+       (match cont
+         (($ $kargs _ _ ($ $switch _ _ _ _))
+          (return #t))
+         (_ (values))))
+     cps)
+    #f))
 
 
 (with-test-prefix "basic"
@@ -269,6 +308,76 @@
          (4+5i . num)
          ("1"  . others)
          )))))
+
+(with-test-prefix "cps contradiction elimination"
+
+  (pass-if "number? && string? -> no branch"
+    (not (contains-branch?
+          (optimized-cps '(lambda (x) (and (number? x) (string? x)))))))
+
+  (pass-if "number? && (not number?) -> no branch"
+    (not (contains-branch?
+          (optimized-cps '(lambda (x) (and (number? x)
+                                           (not (number? x)))))))))
+
+(with-test-prefix "cps constant return signature"
+
+  (pass-if "if same constants collapses branch"
+    (not (contains-branch?
+          (optimized-cps '(lambda (x) (if (number? x) 0 0))))))
+
+  (pass-if "if different constants keeps branch"
+    (contains-branch?
+     (optimized-cps '(lambda (x) (if (number? x) 0 1)))))
+
+  (pass-if "if same constants through forwarding collapses branch"
+    (not (contains-branch?
+          (optimized-cps
+           '(lambda (x) (if (number? x) (let ((y 0)) y) 0))))))
+
+  (pass-if "effectful arm keeps branch even if constants match"
+    (contains-branch?
+     (optimized-cps
+      '(lambda (x)
+         (cond
+          ((vector? x)
+           (vector-set! x 0 #f)
+           #f)
+          (else
+           #f))))))
+
+  (pass-if "multi-way same constants collapses control split"
+    (let ((cps (optimized-cps
+                '(lambda (x)
+                   (case x
+                     ((0) #f)
+                     ((1) #f)
+                     ((2) #f)
+                     (else #f))))))
+      (not (or (contains-branch? cps)
+               (contains-switch? cps)))))
+
+  (pass-if "multi-way different constants keeps control split"
+    (let ((cps (optimized-cps
+                '(lambda (x)
+                   (case x
+                     ((0) #f)
+                     ((1) #t)
+                     (else #f))))))
+      (or (contains-branch? cps)
+          (contains-switch? cps))))
+
+  (pass-if "multi-way effectful arm keeps control split"
+    (let ((cps (optimized-cps
+                '(lambda (x)
+                   (case x
+                     ((0)
+                      (vector-set! x 0 #f)
+                      #f)
+                     ((1) #f)
+                     (else #f))))))
+      (or (contains-branch? cps)
+          (contains-switch? cps)))))
 
 (with-test-prefix "prompt body slot allocation"
   (define test-code

@@ -15,6 +15,13 @@ Changes in 3.0.12 (since 3.0.11)
 The partial evaluator now folds many more numeric primitives at compile
 time when all arguments are constants.
 
+** Better CPS dead-code elimination for equivalent constant-return branches
+
+The CPS optimizer now recognizes branches that all return the same
+constant and merges them, even through trivial value-forwarding
+continuations.  Contradictions such as `(and (number? x) (string? x))'
+can now compile down to a single constant return path.
+
 ** Guile provided modules named `internal' or beneath `internal' are internal
 
 Any Guile provided module whose name's final symbol is `internal' or has
