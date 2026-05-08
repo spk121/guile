@@ -162,17 +162,21 @@
     (not (flnan? 1.5))))
 
 (with-test-prefix "flmax"
-  (pass-if "simple" (fl=? (flmax 1.0 3.0 2.0) 3.0)))
+  (pass-if "simple" (fl=? (flmax 1.0 3.0 2.0) 3.0))
+  (pass-if "one argument" (fl=? (flmax 5.0) 5.0)))
 
 (with-test-prefix "flmin"
-  (pass-if "simple" (fl=? (flmin -1.0 0.0 2.0) -1.0)))
+  (pass-if "simple" (fl=? (flmin -1.0 0.0 2.0) -1.0))
+  (pass-if "one argument" (fl=? (flmin 5.0) 5.0)))
 
 (with-test-prefix "fl+"
   (pass-if "simple" (fl=? (fl+ 2.141 1.0 0.1) 3.241))
+  (pass-if "one argument" (fl=? (fl+ 2.141) 2.141))
   (pass-if "zero args" (fl=? (fl+) 0.0)))
 
 (with-test-prefix "fl*"
   (pass-if "simple" (fl=? (fl* 1.0 2.0 3.0 1.5) 9.0))
+  (pass-if "one argument" (fl=? (fl* 1.5) 1.5))
   (pass-if "zero args" (fl=? (fl*) 1.0)))
 
 (with-test-prefix "fl-"

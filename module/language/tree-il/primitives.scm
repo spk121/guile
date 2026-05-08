@@ -24,6 +24,8 @@
   #:use-module (ice-9 threads)
   #:use-module ((rnrs arithmetic fixnums)
                 #:select (fixnum?))
+  #:use-module ((rnrs arithmetic flonums)
+                #:select (flonum?))
   #:use-module (rnrs bytevectors)
   #:use-module (system base syntax)
   #:use-module (language tree-il)
@@ -50,7 +52,7 @@
     eq? eqv? equal?
     memq memv
     = < > <= >= zero? positive? negative?
-    fixnum?
+    fixnum? flonum?
     + * - / 1- 1+ quotient remainder modulo exact->inexact
     exact-integer-sqrt gcd lcm modulo-expt
     euclidean-quotient euclidean-remainder euclidean/
@@ -192,7 +194,7 @@
   `(values
     eq? eqv? equal?
     = < > <= >= zero? positive? negative?
-    fixnum?
+    fixnum? flonum?
     exact-integer-sqrt gcd lcm modulo-expt
     euclidean-quotient euclidean-remainder euclidean/
     floor-quotient floor-remainder floor/
@@ -235,7 +237,7 @@
     eq? eqv? equal?
     not
     pair? null? nil? list?
-    fixnum?
+    fixnum? flonum?
     symbol? variable? vector? struct? string? number? char? eof-object?
     exact-integer?
     bytevector? keyword? bitvector?
@@ -317,11 +319,14 @@
     (make-hash-table))
 
   ;; Allow selected local bindings to keep primitive semantics.  Needed
-  ;; so (rnrs arithmetic fixnums) can define `fixnum?' in Scheme while
-  ;; still benefiting from primitive lowering.
+  ;; so (rnrs arithmetic fixnums) and (rnrs arithmetic flonums) can
+  ;; define `fixnum?' and `flonum?' in Scheme while still benefiting
+  ;; from primitive lowering.
   (define (allow-local-primitive? mod name)
-    (and (eq? name 'fixnum?)
-         (equal? (module-name mod) '(rnrs arithmetic fixnums))))
+    (or (and (eq? name 'fixnum?)
+             (equal? (module-name mod) '(rnrs arithmetic fixnums)))
+        (and (eq? name 'flonum?)
+             (equal? (module-name mod) '(rnrs arithmetic flonums)))))
 
   ;; Assume that any definitions with primitive names in the root module
   ;; have the same semantics as the primitives.
@@ -402,6 +407,7 @@
       atomic-box-swap! atomic-box-compare-and-swap!)
      '(ice-9 atomic))
     ((fixnum?) '(rnrs arithmetic fixnums))
+    ((flonum?) '(rnrs arithmetic flonums))
     ((current-thread) '(ice-9 threads))
     ((class-of) '(oop goops))
     ((u8vector-ref
