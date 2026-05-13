@@ -15,7 +15,7 @@ Changes in 3.0.12 (since 3.0.11)
 The partial evaluator now folds many more numeric primitives at compile
 time when all arguments are constants.
 
-* Guile provided modules named `internal' or beneath `internal' are internal
+** Guile provided modules named `internal' or beneath `internal' are internal
 
 Any Guile provided module whose name's final symbol is `internal' or has
 `internal' before it, like (x internal) or (x internal y) is an
@@ -125,6 +125,10 @@ Previously it didn't, and only used the prefix before the first #\nul.
 When given no predicate, they should now correctly trim all Unicode
 whitespace.  Previously they only trimmed ASCII whitespace, so
 (string-trim "\u2003") would do nothing.
+
+* Build system changes
+
+** meta/guild now relies on meta/guile by default, not the "installed" guile
 
 
 Changes in 3.0.11 (since 3.0.10)
