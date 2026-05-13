@@ -116,6 +116,7 @@ SCM_TESTS = tests/00-initial-env.test		\
 	    tests/r6rs-records-procedural.test	\
 	    tests/r6rs-records-syntactic.test	\
 	    tests/r6rs-unicode.test		\
+	    tests/r7rs.test			\
 	    tests/rnrs-libraries.test		\
 	    tests/array-map.test		\
 	    tests/random.test			\
