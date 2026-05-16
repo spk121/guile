@@ -175,7 +175,7 @@ When deprecating a definition, always follow this procedure:
 
 1. Mark the definition using
 
-   #if (SCM_DEBUG_DEPRECATED == 0)
+   #if (SCM_ENABLE_DEPRECATED == 1)
    ...
    #endif
 
