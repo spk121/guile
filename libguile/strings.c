@@ -1286,7 +1286,7 @@ scm_c_string_set_x (SCM str, size_t p, SCM chr)
   scm_i_string_stop_writing ();
 }
 
-SCM_DEFINE (scm_substring, "substring", 2, 1, 0,
+SCM_DEFINE (scm_substring, "substring", 1, 2, 0,
 	    (SCM str, SCM start, SCM end),
 	    "Return a newly allocated string formed from the characters\n"
             "of @var{str} beginning with index @var{start} (inclusive) and\n"
@@ -1296,20 +1296,19 @@ SCM_DEFINE (scm_substring, "substring", 2, 1, 0,
             "0 <= @var{start} <= @var{end} <= (string-length @var{str}).")
 #define FUNC_NAME s_scm_substring
 {
-  size_t len, from, to;
+  SCM_VALIDATE_STRING (SCM_ARG1, str);
 
-  SCM_VALIDATE_STRING (1, str);
-  len = scm_i_string_length (str);
-  from = scm_to_unsigned_integer (start, 0, len);
-  if (SCM_UNBNDP (end))
-    to = len;
-  else
-    to = scm_to_unsigned_integer (end, from, len);
+  const size_t len = scm_i_string_length (str);
+  const size_t from =
+    SCM_UNBNDP (start) ? 0 : scm_to_unsigned_integer (start, 0, len);
+  const size_t to =
+    SCM_UNBNDP (end) ? len : scm_to_unsigned_integer (end, from, len);
+
   return scm_i_substring (str, from, to);
 }
 #undef FUNC_NAME
 
-SCM_DEFINE (scm_substring_read_only, "substring/read-only", 2, 1, 0,
+SCM_DEFINE (scm_substring_read_only, "substring/read-only", 1, 2, 0,
 	    (SCM str, SCM start, SCM end),
 	    "Return a newly allocated string formed from the characters\n"
             "of @var{str} beginning with index @var{start} (inclusive) and\n"
@@ -1322,20 +1321,19 @@ SCM_DEFINE (scm_substring_read_only, "substring/read-only", 2, 1, 0,
 	    "The returned string is read-only.\n")
 #define FUNC_NAME s_scm_substring_read_only
 {
-  size_t len, from, to;
+  SCM_VALIDATE_STRING (SCM_ARG1, str);
 
-  SCM_VALIDATE_STRING (1, str);
-  len = scm_i_string_length (str);
-  from = scm_to_unsigned_integer (start, 0, len);
-  if (SCM_UNBNDP (end))
-    to = len;
-  else
-    to = scm_to_unsigned_integer (end, from, len);
+  const size_t len = scm_i_string_length (str);
+  const size_t from =
+    SCM_UNBNDP (start) ? 0 : scm_to_unsigned_integer (start, 0, len);
+  const size_t to =
+    SCM_UNBNDP (end) ? len : scm_to_unsigned_integer (end, from, len);
+
   return scm_i_substring_read_only (str, from, to);
 }
 #undef FUNC_NAME
 
-SCM_DEFINE (scm_substring_copy, "substring/copy", 2, 1, 0,
+SCM_DEFINE (scm_substring_copy, "substring/copy", 1, 2, 0,
 	    (SCM str, SCM start, SCM end),
 	    "Return a newly allocated string formed from the characters\n"
             "of @var{str} beginning with index @var{start} (inclusive) and\n"
@@ -1345,21 +1343,19 @@ SCM_DEFINE (scm_substring_copy, "substring/copy", 2, 1, 0,
             "0 <= @var{start} <= @var{end} <= (string-length @var{str}).")
 #define FUNC_NAME s_scm_substring_copy
 {
-  /* For the Scheme version, START is mandatory, but for the C
-     version, it is optional.  See scm_string_copy in srfi-13.c for a
-     rationale.
-  */
+  SCM_VALIDATE_STRING (SCM_ARG1, str);
 
-  size_t from, to;
+  const size_t len = scm_i_string_length (str);
+  const size_t from =
+    SCM_UNBNDP (start) ? 0 : scm_to_unsigned_integer (start, 0, len);
+  const size_t to =
+    SCM_UNBNDP (end) ? len : scm_to_unsigned_integer (end, from, len);
 
-  SCM_VALIDATE_STRING (1, str);
-  scm_i_get_substring_spec (scm_i_string_length (str),
-			    start, &from, end, &to);
   return scm_i_substring_copy (str, from, to);
 }
 #undef FUNC_NAME
 
-SCM_DEFINE (scm_substring_shared, "substring/shared", 2, 1, 0,
+SCM_DEFINE (scm_substring_shared, "substring/shared", 1, 2, 0,
 	    (SCM str, SCM start, SCM end),
 	    "Return string that indirectly refers to the characters\n"
             "of @var{str} beginning with index @var{start} (inclusive) and\n"
@@ -1369,15 +1365,14 @@ SCM_DEFINE (scm_substring_shared, "substring/shared", 2, 1, 0,
             "0 <= @var{start} <= @var{end} <= (string-length @var{str}).")
 #define FUNC_NAME s_scm_substring_shared
 {
-  size_t len, from, to;
+  SCM_VALIDATE_STRING (SCM_ARG1, str);
 
-  SCM_VALIDATE_STRING (1, str);
-  len = scm_i_string_length (str);
-  from = scm_to_unsigned_integer (start, 0, len);
-  if (SCM_UNBNDP (end))
-    to = len;
-  else
-    to = scm_to_unsigned_integer (end, from, len);
+  const size_t len = scm_i_string_length (str);
+  const size_t from =
+    SCM_UNBNDP (start) ? 0 : scm_to_unsigned_integer (start, 0, len);
+  const size_t to =
+    SCM_UNBNDP (end) ? len : scm_to_unsigned_integer (end, from, len);
+
   return scm_i_substring_shared (str, from, to);
 }
 #undef FUNC_NAME

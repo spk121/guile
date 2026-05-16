@@ -3299,13 +3299,13 @@ copied as soon as one of the two strings is modified.
 @end deffn
 
 @rnindex substring
-@deffn {Scheme Procedure} substring str start [end]
+@deffn {Scheme Procedure} substring str [start [end]]
 @deffnx {C Function} scm_substring (str, start, end)
-Return a new string formed from the characters
-of @var{str} beginning with index @var{start} (inclusive) and
-ending with index @var{end} (exclusive).
-@var{str} must be a string, @var{start} and @var{end} must be
-exact integers satisfying:
+Return a new string formed from the characters of @var{str} beginning
+with index @var{start} (inclusive, defaulting to 0) and ending with
+index @var{end} (exclusive, defaulting to @code{(string-length str)}).
+@var{str} must be a string, @var{start} and @var{end} must be exact
+integers satisfying:
 
 0 <= @var{start} <= @var{end} <= @code{(string-length @var{str})}.
 
@@ -3313,20 +3313,20 @@ The returned string shares storage with @var{str} initially, but it is
 copied as soon as one of the two strings is modified.
 @end deffn
 
-@deffn {Scheme Procedure} substring/shared str start [end]
+@deffn {Scheme Procedure} substring/shared str [start [end]]
 @deffnx {C Function} scm_substring_shared (str, start, end)
 Like @code{substring}, but the strings continue to share their storage
 even if they are modified.  Thus, modifications to @var{str} show up
 in the new string, and vice versa.
 @end deffn
 
-@deffn {Scheme Procedure} substring/copy str start [end]
+@deffn {Scheme Procedure} substring/copy str [start [end]]
 @deffnx {C Function} scm_substring_copy (str, start, end)
 Like @code{substring}, but the storage for the new string is copied
 immediately.
 @end deffn
 
-@deffn {Scheme Procedure} substring/read-only str start [end]
+@deffn {Scheme Procedure} substring/read-only str [start [end]]
 @deffnx {C Function} scm_substring_read_only (str, start, end)
 Like @code{substring}, but the resulting string can not be modified.
 @end deffn

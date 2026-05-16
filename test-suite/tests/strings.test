@@ -677,7 +677,38 @@
     exception:out-of-range
     (substring-move! "sample" 3 0 "test" 3)))
 
+(with-test-prefix "substring"
+  (pass-if-equal "foo" (substring "foo"))
+  (pass-if-equal "foo" (substring "foo" 0))
+  (pass-if-equal "oo" (substring "foo" 1))
+  (pass-if-equal "o" (substring "foo" 1 2)))
+
+(with-test-prefix "substring/copy"
+  (pass-if-equal "foo" (substring/copy "foo"))
+  (pass-if-equal "foo" (substring/copy "foo" 0))
+  (pass-if-equal "oo" (substring/copy "foo" 1))
+  (pass-if-equal "o" (substring/copy "foo" 1 2))
+
+  (with-test-prefix "structure sharing"
+    (let* ((s (make-string (* 1024 1024)))
+           (start-stats (gc-stats))
+           (copies (map (λ (_) (substring/copy s)) (iota 10)))
+           (end-stats (gc-stats)))
+      (pass-if (< (* 1024 1024)
+                  (- (assq-ref end-stats 'heap-total-allocated)
+                     (assq-ref start-stats 'heap-total-allocated)))))))
+
+(with-test-prefix "substring/read-only"
+  (pass-if-equal "foo" (substring/read-only "foo"))
+  (pass-if-equal "foo" (substring/read-only "foo" 0))
+  (pass-if-equal "oo" (substring/read-only "foo" 1))
+  (pass-if-equal "o" (substring/read-only "foo" 1 2)))
+
 (with-test-prefix "substring/shared"
+  (pass-if-equal "foo" (substring/shared "foo"))
+  (pass-if-equal "foo" (substring/shared "foo" 0))
+  (pass-if-equal "oo" (substring/shared "foo" 1))
+  (pass-if-equal "o" (substring/shared "foo" 1 2))
 
   (pass-if "modify indirectly"
     (let ((str (string-copy "foofoofoo")))

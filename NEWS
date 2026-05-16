@@ -40,6 +40,13 @@ characters introduced in Unicode 17.0.0.
 
 Same as peek but outputs to the current-error-port.
 
+** The `substring/*' functions' start and end arguments are now optional
+
+The start and end arguments are now optional for `substring',
+`substring/copy', `substring/read-only', and `substring/shared` are now
+optional, defaulting to zero and the length of the string respectively,
+as with many SRFI-13 functions.
+
 * Bug fixes
 
 ** Fix fast path in signed bytevector two's-complement handling
