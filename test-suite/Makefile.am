@@ -207,6 +207,7 @@ SCM_TESTS = tests/00-initial-env.test		\
 
 EXTRA_DIST = \
 	guile-test \
+	test-suite/data.scm \
 	test-suite/lib.scm \
 	test-suite/lib/automake.scm \
 	$(SCM_TESTS) \
