@@ -356,7 +356,17 @@
     (pass-if (equal? 3 (hash-count (const #t) table)))
 
     (pass-if (equal? 2 (hash-count (lambda (k v)
-                                     (string? v)) table)))))
+                                     (string? v)) table)))
+    (with-test-prefix "weak hash table"
+      (pass-if-equal "key"
+          0
+          (hash-count (const #t) (make-weak-key-hash-table)))
+      (pass-if-equal "value"
+          0
+          (hash-count (const #t) (make-weak-value-hash-table)))
+      (pass-if-equal "doubly"
+          0
+          (hash-count (const #t) (make-doubly-weak-hash-table))))))
 
 ;;;
 ;;; weak key hash table

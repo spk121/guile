@@ -993,7 +993,12 @@ SCM_DEFINE (scm_hash_count, "hash-count", 2, 0, 0,
   SCM init;
 
   SCM_VALIDATE_PROC (1, pred);
-  SCM_VALIDATE_HASHTABLE (2, table);
+
+  /* Don't validate for hash-table when weak hash table, since
+     `scm_internal_hash_fold' will dispatch to `scm_c_weak_table_fold'
+     for counting.  */
+  if (!SCM_WEAK_TABLE_P (table))
+    SCM_VALIDATE_HASHTABLE (2, table);
 
   init = scm_from_int (0);
   return scm_internal_hash_fold ((scm_t_hash_fold_fn) count_proc,
