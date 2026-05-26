@@ -56,6 +56,12 @@ as with many SRFI-13 functions.
 
 * Bug fixes
 
+** Add missing implementation of program-arities in (system vm program)
+  (https://codeberg.org/guile/guile/issues/55)
+
+Also remove from the documentation the never implemented
+`scm_program_arities' C function.
+
 ** Fix hash-count not working on weak hash tables
   (https://codeberg.org/guile/guile/issues/43)
 

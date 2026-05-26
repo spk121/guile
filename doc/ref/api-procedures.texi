@@ -205,7 +205,6 @@ location of a call that is in progress.
 @end deffn
 
 @deffn {Scheme Procedure} program-arities program
-@deffnx {C Function} scm_program_arities (program)
 @deffnx {Scheme Procedure} program-arity program ip
 @deffnx {Scheme Procedure} arity:start arity
 @deffnx {Scheme Procedure} arity:end arity
