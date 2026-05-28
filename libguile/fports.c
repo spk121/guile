@@ -622,12 +622,31 @@ fport_print (SCM exp, SCM port, scm_print_state *pstate SCM_UNUSED)
 static size_t
 fport_read (SCM port, SCM dst, size_t start, size_t count)
 {
-  scm_t_fport *fp = SCM_FSTREAM (port);
+  int fd = SCM_FPORT_FDES (port);
   signed char *ptr = SCM_BYTEVECTOR_CONTENTS (dst) + start;
   ssize_t ret;
+  int do_poll = 0;
+
+#ifdef F_GETFL
+  if (fd < FD_SETSIZE)
+    {
+      int flags = fcntl (fd, F_GETFL, 0);
+      if (flags != -1 && !(flags & O_NONBLOCK))
+        do_poll = 1;
+    }
+#endif
 
  retry:
-  ret = read (fp->fdes, ptr, count);
+  if (do_poll)
+    {
+          int fds[] = { fd };
+          short events[] = { POLLIN | POLLPRI };
+          scm_c_poll (fds, events, 1, -1);
+    }
+
+  scm_async_tick ();
+
+  ret = read (fd, ptr, count);
   if (ret < 0)
     {
       if (errno == EINTR)
@@ -648,8 +667,27 @@ fport_write (SCM port, SCM src, size_t start, size_t count)
   int fd = SCM_FPORT_FDES (port);
   signed char *ptr = SCM_BYTEVECTOR_CONTENTS (src) + start;
   ssize_t ret;
+  int do_poll = 0;
+
+#ifdef F_GETFL
+  if (fd < FD_SETSIZE)
+    {
+      int flags = fcntl (fd, F_GETFL, 0);
+      if (flags != -1 && !(flags & O_NONBLOCK))
+        do_poll = 1;
+    }
+#endif
 
  retry:
+  if (do_poll)
+    {
+      int fds[] = { fd };
+      short events[] = { POLLOUT | POLLPRI };
+      scm_c_poll (fds, events, 1, -1);
+    }
+
+  scm_async_tick ();
+
   ret = write (fd, ptr, count);
   if (ret < 0)
     {

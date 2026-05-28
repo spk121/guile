@@ -1393,25 +1393,25 @@ SCM_DEFINE (scm_port_write_wait_fd, "port-write-wait-fd", 1, 0, 0,
 #undef FUNC_NAME
 
 /* Call while having acquired the port.  */
-static int
-port_poll (SCM port, short events, int timeout)
-#define FUNC_NAME "port-poll"
+int
+scm_c_poll (int *fds, short *events, size_t nfds, int timeout)
+#define FUNC_NAME "poll"
 {
   scm_thread *t = SCM_I_CURRENT_THREAD;
-  struct pollfd pollfd[3];
-  int nfds = 0, rv = 0, wakeup_idx;
+  const nfds_t max_nfds_on_stack = 3;
+  struct pollfd pollfd_s[max_nfds_on_stack];
+  int rv = 0, wakeup_idx;
+  struct pollfd *pollfd;
 
-  if (events & POLLIN)
+  if (nfds + 1 > max_nfds_on_stack)
+    pollfd = GC_MALLOC_ATOMIC (sizeof(struct pollfd) * (nfds + 1));
+  else
+    pollfd = pollfd_s;
+
+  for (nfds_t k = 0; k < nfds; ++k)
     {
-      pollfd[nfds].fd = port_read_wait_fd (port);
-      pollfd[nfds].events = events & (POLLIN | POLLPRI);
-      nfds++;
-    }
-  if (events & POLLOUT)
-    {
-      pollfd[nfds].fd = port_write_wait_fd (port);
-      pollfd[nfds].events = events & (POLLOUT | POLLPRI);
-      nfds++;
+      pollfd[k].fd = fds[k];
+      pollfd[k].events = events[k];
     }
 
   if (nfds == 2 && pollfd[0].fd == pollfd[1].fd)
@@ -1497,6 +1497,29 @@ port_poll (SCM port, short events, int timeout)
     }
 }
 #undef FUNC_NAME
+
+static int
+port_poll(SCM port, short events, int timeout)
+{
+    int fds[2];
+    short events_v[2];
+    size_t nfds = 0;
+
+    if (events & POLLIN)
+      {
+        fds[nfds] = port_read_wait_fd (port);
+        events_v[nfds] = events & (POLLIN | POLLPRI);
+        nfds++;
+      }
+    if (events & POLLOUT)
+      {
+        fds[nfds] = port_write_wait_fd (port);
+        events_v[nfds] = events & (POLLOUT | POLLPRI);
+        nfds++;
+      }
+
+    return scm_c_poll (fds, events_v, nfds, timeout);
+}
 
 SCM_INTERNAL SCM scm_port_poll (SCM, SCM, SCM);
 SCM_DEFINE (scm_port_poll, "port-poll", 2, 1, 0,

@@ -280,6 +280,9 @@ SCM_API SCM scm_flush_all_ports (void);
 SCM_API SCM scm_void_port (char * mode_str);
 SCM_API SCM scm_sys_make_void_port (SCM mode);
 
+/* Low-level polling. */
+SCM_INTERNAL int scm_c_poll (int *fds, short *events, size_t nfds, int timeout);
+
 /* Initialization.  */
 SCM_INTERNAL void scm_init_ports (void);
 
