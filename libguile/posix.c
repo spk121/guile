@@ -1528,7 +1528,9 @@ SCM_DEFINE (scm_spawn_process, "spawn", 2, 0, 1,
   pid = do_spawn (exec_file, exec_argv, exec_env,
                   in, out, err, scm_to_bool (use_path));
   if (pid == -1)
-    SCM_SYSERROR;
+    SCM_SYSERROR_MSG ("~A: ~A",
+                      scm_list_2 (program, scm_strerror (scm_from_int (errno))),
+                      errno);
 
   scm_dynwind_end ();
 

@@ -483,7 +483,7 @@
         (throw 'unresolved)))
 
   (pass-if-equal "file not found"
-      ENOENT
+      (list ENOENT "this-does-not-exist: No such file or directory")
     ;; Actually "skip-if-posix_spawn-replaced" would be preferred, since the
     ;; behavior below is not implemented in gnulib, but I do not know how to
     ;; write such test.  However due to posix_spawnp being buggy on macOS it is
@@ -495,7 +495,9 @@
         (spawn "this-does-not-exist" '("nope")
                #:search-path? #f))
       (lambda args
-        (system-error-errno args)))))
+        (list (system-error-errno args)
+              ;; Extract the full error message
+              (apply format (append (list #f (list-ref args 2)) (list-ref args 3))))))))
 
 ;;
 ;; crypt
