@@ -24,12 +24,8 @@
 #error intrinsics.h is private and uninstalled
 #endif
 
-#ifndef _WIN64
-#include <setjmp.h>
-#else
-#include "libguile/setjump-win.h"
-#endif
 
+#include <libguile/setjump.h>
 #include <libguile/scm.h>
 
 

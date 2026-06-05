@@ -20,14 +20,9 @@
 #ifndef _SCM_VM_H_
 #define _SCM_VM_H_
 
-#ifndef _WIN64
-#include <setjmp.h>
-#else
-#include "libguile/setjump-win.h"
-#endif
-
 #include <libguile/gc.h>
 #include <libguile/programs.h>
+#include <libguile/setjump.h>
 
 #define SCM_VM_REGULAR_ENGINE 0
 #define SCM_VM_DEBUG_ENGINE 1
