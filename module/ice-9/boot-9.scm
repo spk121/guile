@@ -3768,6 +3768,7 @@ but it fails to load."
 (define after-read-hook (make-hook))
 (define before-eval-hook (make-hook 1))
 (define after-eval-hook (make-hook 1))
+(define before-print-with-exp-hook (make-hook 2))
 (define before-print-hook (make-hook 1))
 (define after-print-hook (make-hook 1))
 

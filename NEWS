@@ -31,6 +31,12 @@ be removed in any release.
 
 * New interfaces and functionality
 
+** New history values à la Common Lisp
+
+When REPL history is enabled, it is now possible to reference the last 3
+inputs form, output values and output grouped values with `$+ $++ $+++',
+`$* $** $***' and `$/ $// $///' respectively.
+
 ** New syntax `with-modules' for lexically-scoped imports
 
 `with-modules' imports module bindings into a lexical scope for its
