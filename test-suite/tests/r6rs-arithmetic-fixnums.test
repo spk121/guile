@@ -125,8 +125,8 @@
 
   (pass-if "simple" (fx=? (fx- 3 2) 1))
 
-  (pass-if "&assertion on non-fixnum result"
-    (guard (condition ((assertion-violation? condition) #t) (else #f))
+  (pass-if "&implementation-restriction on non-fixnum result"
+    (guard (condition ((implementation-restriction-violation? condition) #t) (else #f))
 	   (fx- (least-fixnum) 1))))
 
 (with-test-prefix "fxdiv-and-mod"
