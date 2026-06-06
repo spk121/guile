@@ -433,6 +433,7 @@ available through both Scheme and C interfaces.
 
 @include slib.texi
 @include posix.texi
+@include linux.texi
 @include web.texi
 @include mod-getopt-long.texi
 @include srfi-modules.texi

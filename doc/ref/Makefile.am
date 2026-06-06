@@ -59,6 +59,7 @@ guile_TEXINFOS = preface.texi			\
 		 scheme-indices.texi		\
 		 slib.texi			\
 		 posix.texi			\
+		 linux.texi			\
 		 web.texi			\
 		 expect.texi			\
 		 scsh.texi			\

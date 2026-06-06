@@ -1,0 +1,43 @@
+@node Linux
+@section Linux-Specific Interfaces
+@cindex Linux
+This section documents Linux-specific interfaces that complement POSIX
+(@pxref{POSIX}). The interfaces described here are only available on
+Linux-based systems.
+
+@menu
+* Process management::
+@end menu
+
+@node Process management
+@subsection Process management
+
+@deffn {Scheme Procedure} clone [flags]
+@deffnx {C Function} scm_clone (flags)
+@cindex clone
+Create a new child process, similar to @code{primitive-fork}, but with control
+over which pieces of execution context to share between the calling process and
+the created child process.
+
+In the child, the return value is @code{0}, in the parent, the return value is
+the process ID of the child.
+
+The given @code{flags} control the operation using the @code{CLONE_*}
+constants.  For a full reference, please see @command{man 2 clone},
+section ``The flags mask''. Note that using @code{CLONE_VM} is not
+supported and will be silently removed from the set of flags.  Thus, is
+is not possible to use @code{clone} with @code{CLONE_SIGHAND} as well.
+
+As an example, to create a child process in new user and network namespaces:
+
+@lisp
+(use-modules (ice-9 match))
+(match (clone (logior CLONE_NEWUSER CLONE_NEWPID))
+  (0
+    (display "child: hello from a new user and process namespace!\n")
+    (primitive-exit 0))
+  (child
+    (display "parent: created a new child\n")))
+@end lisp
+
+@end deffn
