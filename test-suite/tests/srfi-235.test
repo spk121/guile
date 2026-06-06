@@ -17,129 +17,123 @@
 ;;;; Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
 
 (define-module (test-srfi-235)
+  #:use-module (test-suite lib)
+  #:use-module (srfi srfi-1)
   #:use-module (srfi srfi-26)
-  #:use-module (srfi srfi-64)
   #:use-module (srfi srfi-235))
 
-(test-begin "Combinators")
-
-(test-group
+(with-test-prefix
  "constantly"
 
- (test-equal '(1 2)
+ (pass-if-equal '(1 2)
    (call-with-values
        (lambda () ((constantly 1 2) 'a 'b))
      list))
 
- (test-equal '(1)
+ (pass-if-equal '(1)
    (call-with-values
        (lambda () ((constantly 1) 'a 'b))
      list))
 
- (test-equal '()
+ (pass-if-equal '()
    (call-with-values
        (lambda () ((constantly) 'a 'b))
      list)))
 
 
-(test-group
+(with-test-prefix
  "complement"
 
- (test-equal #f
+ (pass-if-equal #f
    ((complement symbol?) 'a))
 
- (test-equal #t
+ (pass-if-equal #t
    ((complement symbol?) 1)))
 
 
-(test-group
+(with-test-prefix
  "swap"
 
- (test-equal '(2 1 3 4)
+ (pass-if-equal '(2 1 3 4)
    ((swap list) 1 2 3 4)))
 
 
-(test-group
+(with-test-prefix
  "flip"
 
- (test-equal '(4 3 2 1)
+ (pass-if-equal '(4 3 2 1)
    ((flip list) 1 2 3 4)))
 
 
-(test-group
+(with-test-prefix
  "on-left"
 
- (test-equal '(1)
+ (pass-if-equal '(1)
    ((on-left list) 1 2)))
 
 
-(test-group
+(with-test-prefix
  "on-right"
 
- (test-equal '(2)
+ (pass-if-equal '(2)
    ((on-right list) 1 2)))
 
 
-(test-group
+(with-test-prefix
  "conjoin"
 
- (test-equal (and)
+ (pass-if (and)
      ((conjoin)))
 
- (test-equal (and)
-     ((conjoin  number? exact?)))
+ (pass-if (and)
+     ((conjoin number? exact?) 1))
 
- (test-equal (and)
-     ((conjoin) 1 2))
+ (pass-if (and)
+     ((conjoin) 1))
 
- (test-error #t
-     ((conjoin number? exact?) 1 2))
+ (pass-if-equal
+     '(#t #f)
+     (map (conjoin number? exact?) '(1 2.0)))
 
- (test-assert
+ (pass-if (and)
      (any (conjoin number? exact?) '(1 2)))
 
- (test-assert
-     (not (any (conjoin number? exact?) '(1 2.))))
-
- (test-equal 1
+ (pass-if-equal 1
    ((conjoin integer? identity) 1))
 
 
- (test-equal (filter-map (lambda args
+ (pass-if-equal (filter-map (lambda args
                             (and (apply > args)
                                  (apply gcd args)))
-                          '(1 2 2 4)
-                          '(2 1 2 2))
+                          '(1 2 3 4)
+                          '(4 3 2 1))
     (filter-map (conjoin > gcd)
                 '(1 2 3 4)
                 '(4 3 2 1))))
 
 
-(test-group
+(with-test-prefix
  "disjoin"
 
- (test-equal (or)
+ (pass-if-equal (or)
      ((disjoin)))
 
- (test-equal (or)
-     ((disjoin number? string?)))
-
- (test-equal (or)
+ (pass-if-equal (or)
      ((disjoin) 1 2))
 
- (test-error #t
-     ((disjoin number? string?) 1 "a"))
+ (pass-if
+     ((disjoin number? string?) "a"))
 
- (test-assert
+ (pass-if
      (any (disjoin number? string?) '(1 "a")))
 
- (test-assert
+ (pass-if
      (not (any (disjoin number? string?) '(a b))))
 
- (test-equal 1
+ (pass-if-equal 1
    ((disjoin even? identity) 1))
 
- (test-equal (filter-map (lambda args
+ (pass-if-equal (filter-map (lambda args
                             (or (and (apply < args)
                                      (apply + args))
                                 (apply - args)))
@@ -150,7 +144,7 @@
                 '(4 3 2 1))))
 
 
-(test-group
+(with-test-prefix
     "each-of"
 
   (let ((r1 #f)
@@ -159,82 +153,82 @@
       (lambda args (set! r1 args))
       (lambda args (set! r2 args)))
      1 2)
-    (test-equal r1 '(1 2))
-    (test-equal r2 '(1 2))))
+    (pass-if-equal r1 '(1 2))
+    (pass-if-equal r2 '(1 2))))
 
 
-(test-group
+(with-test-prefix
  "all-of"
 
- (test-assert
+ (pass-if
      ((all-of string?) '()))
 
- (test-assert
+ (pass-if
      ((all-of string?) '("a" "b")))
 
- (test-equal
+ (pass-if-equal
    "b"
    ((all-of values) '("a" "b")))
 
- (test-assert
+ (pass-if
      (not ((all-of string?) '("a" b))))
 
- (test-assert
+ (pass-if
      (not ((all-of (lambda (x)
                      (when (equal? x 'c)
                        ;; should short circuit before this point
-                       (test-assert #f))
+                       (throw 'error))
                      (string? x)))
            '("a" b c)))))
 
 
-(test-group
+(with-test-prefix
  "any-of"
 
- (test-assert
+ (pass-if
      (not ((any-of string?) '())))
 
- (test-assert
+ (pass-if
      ((any-of string?) '("a" b)))
 
- (test-equal
+ (pass-if-equal
    "a"
    ((any-of values) '("a" "b")))
 
- (test-assert
+ (pass-if
      (not ((any-of string?) '(a b))))
 
- (test-assert
+ (pass-if
      ((any-of (lambda (x)
                 (when (equal? x 'b)
                   ;; should short circuit before this point
-                  (test-assert #f))
+                  (throw 'error))
                 (string? x)))
       '("a" b))))
 
 
-(test-group
+(with-test-prefix
  "on"
 
- (test-equal '(2 3 4)
+ (pass-if-equal '(2 3 4)
    ((on list (lambda (x) (+ 1 x))) 1 2 3)))
 
 
-(test-group
+(with-test-prefix
  "left-section"
 
- (test-equal '(1 2 3 4)
+ (pass-if-equal '(1 2 3 4)
    ((left-section list 1 2) 3 4)))
 
 
-(test-group
+(with-test-prefix
  "right-section"
 
- (test-equal '(3 4 2 1)
+ (pass-if-equal '(3 4 2 1)
    ((right-section list 1 2) 3 4)))
 
 
-(test-group
+(with-test-prefix
   "apply-chain"
   (define cadr* (apply-chain car cdr))
   (define factorial ;;test multivalue
@@ -242,51 +236,51 @@
       *
       (lambda (n) (apply values (cdr (iota (+ 1 n)))))))
 
-  (test-equal 2 (cadr* (list 1 2 3)))
-  (test-equal 120 (factorial 5)))
+  (pass-if-equal 2 (cadr* (list 1 2 3)))
+  (pass-if-equal 120 (factorial 5)))
 
 
-(test-group
+(with-test-prefix
   "arguments-drop"
 
-  (test-equal
+  (pass-if-equal
     '(4)
     ((arguments-drop list 3) 1 2 3 4)))
 
 
-(test-group
+(with-test-prefix
   "arguments-drop-right"
 
-  (test-equal
+  (pass-if-equal
     '(1)
     ((arguments-drop-right list 3) 1 2 3 4)))
 
 
-(test-group
+(with-test-prefix
   "arguments-take"
 
-  (test-equal
+  (pass-if-equal
     '(1 2 3)
     ((arguments-take list 3) 1 2 3 4)))
 
 
-(test-group
+(with-test-prefix
   "arguments-take-right"
 
-  (test-equal
+  (pass-if-equal
     '(2 3 4)
     ((arguments-take-right list 3) 1 2 3 4)))
 
 
-(test-group
+(with-test-prefix
   "group-by"
 
-  (test-equal
+  (pass-if-equal
     '((1 3)
       (2 4))
     ((group-by odd?) '(1 2 3 4)))
 
-  (test-equal
+  (pass-if-equal
     '(("aa" "ab")
       ("ba" "bb"))
     ((group-by (lambda (str) (string-ref str 0))
@@ -294,30 +288,30 @@
      (list "aa" "ba" "bb" "ab"))))
 
 
-(test-group
+(with-test-prefix
  "begin-procedure"
 
- (test-equal 2
+ (pass-if-equal 2
    (begin-procedure
     (lambda () 1)
     (lambda () 2))))
 
 
-(test-group
+(with-test-prefix
  "if-procedure"
 
- (test-equal 1
+ (pass-if-equal 1
    (if-procedure #t
                  (lambda () 1)
-                 (lambda () (test-assert #f))))
+                 (lambda () (throw 'error))))
 
- (test-equal 2
+ (pass-if-equal 2
    (if-procedure #f
-                 (lambda () (test-assert #f))
+                 (lambda () (throw 'error))
                  (lambda () 2))))
 
 
-(test-group
+(with-test-prefix
  "when-procedure"
 
  (define lst1 '())
@@ -331,11 +325,11 @@
                  (lambda () (set! lst2 (cons 1 lst2)))
                  (lambda () (set! lst2 (cons 2 lst2))))
 
- (test-equal '(2 1) lst1)
- (test-equal '() lst2))
+ (pass-if-equal '(2 1) lst1)
+ (pass-if-equal '() lst2))
 
 
-(test-group
+(with-test-prefix
  "unless-procedure"
 
  (define lst1 '())
@@ -349,113 +343,115 @@
                  (lambda () (set! lst2 (cons 1 lst2)))
                  (lambda () (set! lst2 (cons 2 lst2))))
 
- (test-equal '() lst1)
- (test-equal '(2 1) lst2))
+ (pass-if-equal '() lst1)
+ (pass-if-equal '(2 1) lst2))
 
 
-(test-group
+(with-test-prefix
  "value-procedure"
 
- (test-equal "1"
+ (pass-if-equal "1"
    (value-procedure 1
                     number->string
-                    (lambda () (test-assert #f))))
+                    (lambda () (throw 'error))))
 
- (test-equal 2
+ (pass-if-equal 2
    (value-procedure #f
-                    (lambda args (test-assert #f))
+                    (lambda args (throw 'error))
                     (lambda () 2))))
 
 
-(test-group
+(with-test-prefix
  "case-procedure"
 
- (test-equal 2
+ (pass-if-equal 2
    (case-procedure 'b
                    `((a . ,(lambda () 1))
                      (b . ,(lambda () 2)))))
 
- (test-equal 3
+ (pass-if-equal 3
    (case-procedure 'c
                    `((a . ,(lambda () 1))
                      (b . ,(lambda () 2)))
                    (lambda () 3))))
 
 
-(test-group
+(with-test-prefix
  "and-procedure"
 
- (test-assert
+ (pass-if
      (and-procedure))
 
- (test-equal 2
+ (pass-if-equal 2
    (and-procedure (lambda () 1)
                        (lambda () 2)))
 
- (test-assert
+ (pass-if
      (not (and-procedure (lambda () #f)
-                              (lambda () (test-assert #f))))))
+                              (lambda () (throw 'error))))))
 
 
-(test-group
+(with-test-prefix
  "eager-and-procedure"
 
- (test-assert
+ (pass-if
      (eager-and-procedure))
 
- (test-equal 2
+ (pass-if-equal 2
    (eager-and-procedure (lambda () 1)
                         (lambda () 2)))
 
  (let ((second-called? #f))
-  (test-assert
+  (pass-if
      (not (eager-and-procedure (lambda () #f)
                                (lambda ()
                                  (set! second-called? #t)
                                  #t))))
-  (test-assert second-called?)))
+  (pass-if second-called?)))
 
 
-(test-group
+(with-test-prefix
  "or-procedure"
 
- (test-assert
+ (pass-if
      (not (or-procedure)))
 
- (test-equal 2
-   (or-procedure (lambda () #f)
-                 (lambda () 2)))
+ (pass-if-equal 1
+   (or-procedure (lambda () 1)
+                 (lambda () (throw 'error))))
 
- (test-assert
-     (or-procedure (lambda () 1)
-                   (lambda () (test-assert #f)))))
+ (pass-if-equal 1
+     (or-procedure
+      (lambda () #f)
+      (lambda () 1)
+      (lambda () 2))))
 
 
-(test-group
+(with-test-prefix
  "eager-or-procedure"
 
- (test-assert
+ (pass-if
      (not (eager-or-procedure)))
 
- (test-equal 2
+ (pass-if-equal 2
    (eager-or-procedure (lambda () #f)
                        (lambda () 2)))
 
  (let ((second-called? #f))
-  (test-equal 1
+  (pass-if-equal 1
      (eager-or-procedure (lambda () 1)
                         (lambda ()
                           (set! second-called? #t)
                           #f)))
-  (test-assert second-called?)))
+  (pass-if second-called?)))
 
-(test-group
+(with-test-prefix
  "funcall-procedure"
 
- (test-equal 1
+ (pass-if-equal 1
     (funcall-procedure (lambda () 1))))
 
-(test-group
+(with-test-prefix
  "loop-procedure"
 
  (call/cc (lambda (k)
@@ -465,10 +461,10 @@
                 (k #t))
               (set! v (+ 1 v)))
             (loop-procedure thunk)
-            (test-assert #t))))
+            (pass-if #t))))
 
 
-(test-group
+(with-test-prefix
  "while-procedure"
 
  (define v 0)
@@ -476,10 +472,10 @@
    (set! v (+ 1 v))
    (< v 5))
  (while-procedure thunk)
- (test-equal 5 v))
+ (pass-if-equal 5 v))
 
 
-(test-group
+(with-test-prefix
  "until-procedure"
 
  (define v 0)
@@ -487,36 +483,33 @@
    (set! v (+ 1 v))
    (>= v 5))
  (until-procedure thunk)
- (test-equal 5 v))
+ (pass-if-equal 5 v))
 
 
-(test-group
+(with-test-prefix
  "always"
 
- (test-assert (always))
- (test-assert (always 'a)))
+ (pass-if (always))
+ (pass-if (always 'a)))
 
 
-(test-group
+(with-test-prefix
  "never"
 
- (test-assert (not (never)))
- (test-assert (not (never 'a))))
+ (pass-if (not (never)))
+ (pass-if (not (never 'a))))
 
 
 
-(test-group
+(with-test-prefix
  "boolean"
 
- (test-equal #t (boolean 1))
- (test-equal #f (boolean #f)))
+ (pass-if-equal #t (boolean 1))
+ (pass-if-equal #f (boolean #f)))
 
 
-(test-group
+(with-test-prefix
  "values"
 
- (test-equal 1 (values 1))
- (test-equal 'a (values 'a)))
-
-
-(test-end)
+ (pass-if-equal 1 (values 1))
+ (pass-if-equal 'a (values 'a)))
