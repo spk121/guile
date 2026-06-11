@@ -6,7 +6,8 @@
       (syntax-expression (module-ref (current-module) 'syntax-expression))
       (syntax-wrap (module-ref (current-module) 'syntax-wrap))
       (syntax-module (module-ref (current-module) 'syntax-module))
-      (syntax-sourcev (module-ref (current-module) 'syntax-sourcev)))
+      (syntax-sourcev (module-ref (current-module) 'syntax-sourcev))
+      (empty-wrap (module-ref (current-module) 'syntax-empty-wrap)))
   (letrec* ((make-void (lambda (src) (make-struct/simple (vector-ref %expanded-vtables 0) src)))
             (make-const (lambda (src exp) (make-struct/simple (vector-ref %expanded-vtables 1) src exp)))
             (make-primitive-ref (lambda (src name) (make-struct/simple (vector-ref %expanded-vtables 2) src name)))
@@ -284,7 +285,6 @@
             (set-ribcage-symnames! (lambda (ribcage x) (vector-set! ribcage 1 x)))
             (set-ribcage-marks! (lambda (ribcage x) (vector-set! ribcage 2 x)))
             (set-ribcage-labels! (lambda (ribcage x) (vector-set! ribcage 3 x)))
-            (empty-wrap '(()))
             (top-wrap '((top)))
             (the-anti-mark #f)
             (anti-mark (lambda (w) (make-wrap (cons the-anti-mark (wrap-marks w)) (cons 'shift (wrap-subst w)))))
@@ -1141,11 +1141,11 @@
                                 (source-wrap e w (wrap-subst w) mod)
                                 x))
                               (else (decorate-source x))))))
-                 (let* ((t-680b775fb37a463-c49 transformer-environment)
-                        (t-680b775fb37a463-c4a (lambda (k) (k e r w s rib mod))))
+                 (let* ((t-680b775fb37a463-1b3a transformer-environment)
+                        (t-680b775fb37a463-1b3b (lambda (k) (k e r w s rib mod))))
                    (with-fluid*
-                    t-680b775fb37a463-c49
-                    t-680b775fb37a463-c4a
+                    t-680b775fb37a463-1b3a
+                    t-680b775fb37a463-1b3b
                     (lambda () (rebuild-macro-output (p (source-wrap e (anti-mark w) s mod)) (new-mark))))))))
             (expand-body
              (lambda (body outer-form r w mod)
@@ -1938,11 +1938,11 @@
                                                 s
                                                 mod
                                                 get-formals
-                                                (map (lambda (tmp-680b775fb37a463-2
-                                                              tmp-680b775fb37a463-1
-                                                              tmp-680b775fb37a463)
-                                                       (cons tmp-680b775fb37a463
-                                                             (cons tmp-680b775fb37a463-1 tmp-680b775fb37a463-2)))
+                                                (map (lambda (tmp-680b775fb37a463-1f19
+                                                              tmp-680b775fb37a463-1f18
+                                                              tmp-680b775fb37a463-1f17)
+                                                       (cons tmp-680b775fb37a463-1f17
+                                                             (cons tmp-680b775fb37a463-1f18 tmp-680b775fb37a463-1f19)))
                                                      e2*
                                                      e1*
                                                      args*)))
@@ -2215,11 +2215,11 @@
                        (apply (lambda (args e1 e2)
                                 (build-it
                                  '()
-                                 (map (lambda (tmp-680b775fb37a463-128d
-                                               tmp-680b775fb37a463-128c
-                                               tmp-680b775fb37a463-128b)
-                                        (cons tmp-680b775fb37a463-128b
-                                              (cons tmp-680b775fb37a463-128c tmp-680b775fb37a463-128d)))
+                                 (map (lambda (tmp-680b775fb37a463-217e
+                                               tmp-680b775fb37a463-217d
+                                               tmp-680b775fb37a463-217c)
+                                        (cons tmp-680b775fb37a463-217c
+                                              (cons tmp-680b775fb37a463-217d tmp-680b775fb37a463-217e)))
                                       e2
                                       e1
                                       args)))
@@ -2229,11 +2229,9 @@
                              (apply (lambda (docstring args e1 e2)
                                       (build-it
                                        (list (cons 'documentation (syntax->datum docstring)))
-                                       (map (lambda (tmp-680b775fb37a463-12a3
-                                                     tmp-680b775fb37a463-12a2
-                                                     tmp-680b775fb37a463-12a1)
-                                              (cons tmp-680b775fb37a463-12a1
-                                                    (cons tmp-680b775fb37a463-12a2 tmp-680b775fb37a463-12a3)))
+                                       (map (lambda (tmp-680b775fb37a463-2 tmp-680b775fb37a463-1 tmp-680b775fb37a463)
+                                              (cons tmp-680b775fb37a463
+                                                    (cons tmp-680b775fb37a463-1 tmp-680b775fb37a463-2)))
                                             e2
                                             e1
                                             args)))
@@ -2251,11 +2249,11 @@
                        (apply (lambda (args e1 e2)
                                 (build-it
                                  '()
-                                 (map (lambda (tmp-680b775fb37a463-12c3
-                                               tmp-680b775fb37a463-12c2
-                                               tmp-680b775fb37a463-12c1)
-                                        (cons tmp-680b775fb37a463-12c1
-                                              (cons tmp-680b775fb37a463-12c2 tmp-680b775fb37a463-12c3)))
+                                 (map (lambda (tmp-680b775fb37a463-21b4
+                                               tmp-680b775fb37a463-21b3
+                                               tmp-680b775fb37a463-21b2)
+                                        (cons tmp-680b775fb37a463-21b2
+                                              (cons tmp-680b775fb37a463-21b3 tmp-680b775fb37a463-21b4)))
                                       e2
                                       e1
                                       args)))
@@ -2265,11 +2263,11 @@
                              (apply (lambda (docstring args e1 e2)
                                       (build-it
                                        (list (cons 'documentation (syntax->datum docstring)))
-                                       (map (lambda (tmp-680b775fb37a463-12d9
-                                                     tmp-680b775fb37a463-12d8
-                                                     tmp-680b775fb37a463-12d7)
-                                              (cons tmp-680b775fb37a463-12d7
-                                                    (cons tmp-680b775fb37a463-12d8 tmp-680b775fb37a463-12d9)))
+                                       (map (lambda (tmp-680b775fb37a463-21ca
+                                                     tmp-680b775fb37a463-21c9
+                                                     tmp-680b775fb37a463-21c8)
+                                              (cons tmp-680b775fb37a463-21c8
+                                                    (cons tmp-680b775fb37a463-21c9 tmp-680b775fb37a463-21ca)))
                                             e2
                                             e1
                                             args)))
@@ -3093,9 +3091,9 @@
                            #f
                            k
                            '()
-                           (map (lambda (tmp-680b775fb37a463-15b7 tmp-680b775fb37a463-15b6 tmp-680b775fb37a463-15b5)
-                                  (list (cons tmp-680b775fb37a463-15b5 tmp-680b775fb37a463-15b6)
-                                        tmp-680b775fb37a463-15b7))
+                           (map (lambda (tmp-680b775fb37a463-24a8 tmp-680b775fb37a463-24a7 tmp-680b775fb37a463-24a6)
+                                  (list (cons tmp-680b775fb37a463-24a6 tmp-680b775fb37a463-24a7)
+                                        tmp-680b775fb37a463-24a8))
                                 template
                                 pattern
                                 keyword)))
@@ -3110,11 +3108,11 @@
                                  #f
                                  k
                                  (list docstring)
-                                 (map (lambda (tmp-680b775fb37a463-15d0
-                                               tmp-680b775fb37a463-15cf
-                                               tmp-680b775fb37a463-15ce)
-                                        (list (cons tmp-680b775fb37a463-15ce tmp-680b775fb37a463-15cf)
-                                              tmp-680b775fb37a463-15d0))
+                                 (map (lambda (tmp-680b775fb37a463-24c1
+                                               tmp-680b775fb37a463-24c0
+                                               tmp-680b775fb37a463-24bf)
+                                        (list (cons tmp-680b775fb37a463-24bf tmp-680b775fb37a463-24c0)
+                                              tmp-680b775fb37a463-24c1))
                                       template
                                       pattern
                                       keyword)))
@@ -3126,11 +3124,11 @@
                                        dots
                                        k
                                        '()
-                                       (map (lambda (tmp-680b775fb37a463-15e9
-                                                     tmp-680b775fb37a463-15e8
-                                                     tmp-680b775fb37a463-15e7)
-                                              (list (cons tmp-680b775fb37a463-15e7 tmp-680b775fb37a463-15e8)
-                                                    tmp-680b775fb37a463-15e9))
+                                       (map (lambda (tmp-680b775fb37a463-24da
+                                                     tmp-680b775fb37a463-24d9
+                                                     tmp-680b775fb37a463-24d8)
+                                              (list (cons tmp-680b775fb37a463-24d8 tmp-680b775fb37a463-24d9)
+                                                    tmp-680b775fb37a463-24da))
                                             template
                                             pattern
                                             keyword)))
@@ -3146,11 +3144,11 @@
                                              dots
                                              k
                                              (list docstring)
-                                             (map (lambda (tmp-680b775fb37a463-2
-                                                           tmp-680b775fb37a463-1
-                                                           tmp-680b775fb37a463)
-                                                    (list (cons tmp-680b775fb37a463 tmp-680b775fb37a463-1)
-                                                          tmp-680b775fb37a463-2))
+                                             (map (lambda (tmp-680b775fb37a463-24f9
+                                                           tmp-680b775fb37a463-24f8
+                                                           tmp-680b775fb37a463-24f7)
+                                                    (list (cons tmp-680b775fb37a463-24f7 tmp-680b775fb37a463-24f8)
+                                                          tmp-680b775fb37a463-24f9))
                                                   template
                                                   pattern
                                                   keyword)))
@@ -3278,9 +3276,9 @@
                                                              (apply (lambda (p)
                                                                       (if (= lev 0)
                                                                           (quasilist*
-                                                                           (map (lambda (tmp-680b775fb37a463-16b5)
+                                                                           (map (lambda (tmp-680b775fb37a463-25a6)
                                                                                   (list "value"
-                                                                                        tmp-680b775fb37a463-16b5))
+                                                                                        tmp-680b775fb37a463-25a6))
                                                                                 p)
                                                                            (quasi q lev))
                                                                           (quasicons
@@ -3306,9 +3304,9 @@
                                                                    (apply (lambda (p)
                                                                             (if (= lev 0)
                                                                                 (quasiappend
-                                                                                 (map (lambda (tmp-680b775fb37a463-16ba)
+                                                                                 (map (lambda (tmp-680b775fb37a463-25ab)
                                                                                         (list "value"
-                                                                                              tmp-680b775fb37a463-16ba))
+                                                                                              tmp-680b775fb37a463-25ab))
                                                                                       p)
                                                                                  (quasi q lev))
                                                                                 (quasicons
@@ -3344,8 +3342,8 @@
                                            (apply (lambda (p)
                                                     (if (= lev 0)
                                                         (quasilist*
-                                                         (map (lambda (tmp-680b775fb37a463-16d0)
-                                                                (list "value" tmp-680b775fb37a463-16d0))
+                                                         (map (lambda (tmp-680b775fb37a463-25c1)
+                                                                (list "value" tmp-680b775fb37a463-25c1))
                                                               p)
                                                          (vquasi q lev))
                                                         (quasicons
@@ -3365,8 +3363,8 @@
                                                  (apply (lambda (p)
                                                           (if (= lev 0)
                                                               (quasiappend
-                                                               (map (lambda (tmp-680b775fb37a463-16d5)
-                                                                      (list "value" tmp-680b775fb37a463-16d5))
+                                                               (map (lambda (tmp-680b775fb37a463-25c6)
+                                                                      (list "value" tmp-680b775fb37a463-25c6))
                                                                     p)
                                                                (vquasi q lev))
                                                               (quasicons
@@ -3448,8 +3446,8 @@
                                        (let ((tmp-1 ls))
                                          (let ((tmp ($sc-dispatch tmp-1 'each-any)))
                                            (if tmp
-                                               (apply (lambda (t-680b775fb37a463-171e)
-                                                        (cons "vector" t-680b775fb37a463-171e))
+                                               (apply (lambda (t-680b775fb37a463-260f)
+                                                        (cons "vector" t-680b775fb37a463-260f))
                                                       tmp)
                                                (syntax-violation
                                                 #f
@@ -3459,8 +3457,8 @@
                               (let ((tmp-1 ($sc-dispatch tmp '(#(atom "quote") each-any))))
                                 (if tmp-1
                                     (apply (lambda (y)
-                                             (k (map (lambda (tmp-680b775fb37a463-172a)
-                                                       (list "quote" tmp-680b775fb37a463-172a))
+                                             (k (map (lambda (tmp-680b775fb37a463-261b)
+                                                       (list "quote" tmp-680b775fb37a463-261b))
                                                      y)))
                                            tmp-1)
                                     (let ((tmp-1 ($sc-dispatch tmp '(#(atom "list") . each-any))))
@@ -3471,8 +3469,8 @@
                                                 (apply (lambda (y z) (f z (lambda (ls) (k (append y ls))))) tmp-1)
                                                 (let ((else tmp))
                                                   (let ((tmp x))
-                                                    (let ((t-680b775fb37a463 tmp))
-                                                      (list "list->vector" t-680b775fb37a463)))))))))))))))))
+                                                    (let ((t-680b775fb37a463-262a tmp))
+                                                      (list "list->vector" t-680b775fb37a463-262a)))))))))))))))))
                (emit (lambda (x)
                        (let ((tmp x))
                          (let ((tmp-1 ($sc-dispatch tmp '(#(atom "quote") any))))
@@ -3502,14 +3500,14 @@
                                                           (let ((tmp-1 (list (emit (car x*)) (f (cdr x*)))))
                                                             (let ((tmp ($sc-dispatch tmp-1 '(any any))))
                                                               (if tmp
-                                                                  (apply (lambda (t-680b775fb37a463-175c
-                                                                                  t-680b775fb37a463-175b)
+                                                                  (apply (lambda (t-680b775fb37a463-264d
+                                                                                  t-680b775fb37a463-264c)
                                                                            (list (make-syntax
                                                                                   'cons
                                                                                   '((top))
                                                                                   '(hygiene guile))
-                                                                                 t-680b775fb37a463-175c
-                                                                                 t-680b775fb37a463-175b))
+                                                                                 t-680b775fb37a463-264d
+                                                                                 t-680b775fb37a463-264c))
                                                                          tmp)
                                                                   (syntax-violation
                                                                    #f

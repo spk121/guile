@@ -331,6 +331,11 @@ scm_equal_p (SCM x, SCM y)
       if (scm_is_array (x) && scm_is_array (y))
 	return scm_array_equal_p (x, y);
 
+      /* Syntaxes can be linear or compacted, which make their cell
+         types differ in their MSB bits.  */
+      if (scm_is_syntax (x) && scm_is_syntax (y))
+        goto syntax_equal_p;
+
       return SCM_BOOL_F;
     }
   switch (SCM_TYP7 (x))
@@ -374,6 +379,7 @@ scm_equal_p (SCM x, SCM y)
     case scm_tc7_wvect:
       return scm_i_vector_equal_p (x, y);
     case scm_tc7_syntax:
+    syntax_equal_p:
       if (scm_is_false (scm_equal_p (scm_syntax_wrap (x),
                                      scm_syntax_wrap (y))))
         return SCM_BOOL_F;

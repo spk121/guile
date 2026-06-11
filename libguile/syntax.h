@@ -22,6 +22,7 @@
 
 #include "libguile/scm.h"
 
+SCM_INTERNAL int scm_is_syntax (SCM obj);
 SCM_INTERNAL SCM scm_syntax_p (SCM obj);
 SCM_INTERNAL SCM scm_make_syntax (SCM exp, SCM wrap, SCM module, SCM source);
 SCM_INTERNAL SCM scm_syntax_expression (SCM obj);

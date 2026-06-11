@@ -75,7 +75,8 @@
       (syntax-expression (module-ref (current-module) 'syntax-expression))
       (syntax-wrap (module-ref (current-module) 'syntax-wrap))
       (syntax-module (module-ref (current-module) 'syntax-module))
-      (syntax-sourcev (module-ref (current-module) 'syntax-sourcev)))
+      (syntax-sourcev (module-ref (current-module) 'syntax-sourcev))
+      (empty-wrap (module-ref (current-module) 'syntax-empty-wrap)))
 
   (define-syntax define-expansion-constructors
     (lambda (x)
@@ -496,7 +497,6 @@
   (define (set-ribcage-marks! ribcage x) (vector-set! ribcage 2 x))
   (define (set-ribcage-labels! ribcage x) (vector-set! ribcage 3 x))
 
-  (define empty-wrap '(()))
   (define top-wrap '((top)))
 
   ;; Marks must be comparable with "eq?" and distinct from pairs and

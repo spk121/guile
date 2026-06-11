@@ -4804,7 +4804,8 @@ R7RS."
                      syntax-expression
                      syntax-wrap
                      syntax-module
-                     syntax-sourcev)))
+                     syntax-sourcev
+                     syntax-empty-wrap)))
 
 
 
