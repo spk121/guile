@@ -3450,15 +3450,17 @@ scm_c_put_latin1_chars (SCM port, const uint8_t *chars, size_t len)
   SCM position = SCM_PORT (port)->position;
   SCM saved_line = scm_port_position_line (position);
 
+  scm_port_buffer_reset (aux_buf);
   scm_port_clear_stream_start_for_bom_write (port, aux_buf);
 
   while (len)
     {
+      size_t count;
       size_t encoded = encode_latin1_chars (port, aux_buf, chars, len);
       assert(encoded <= len);
-      scm_c_write_bytes (port, aux_bv, 0,
-                         scm_to_size_t (scm_port_buffer_end (aux_buf)));
+      count = scm_to_size_t (scm_port_buffer_end (aux_buf));
       scm_port_buffer_reset (aux_buf);
+      scm_c_write_bytes (port, aux_bv, 0, count);
       chars += encoded;
       len -= encoded;
     }
@@ -3477,15 +3479,17 @@ scm_c_put_utf32_chars (SCM port, const uint32_t *chars, size_t len)
   SCM position = SCM_PORT (port)->position;
   SCM saved_line = scm_port_position_line (position);
 
+  scm_port_buffer_reset (aux_buf);
   scm_port_clear_stream_start_for_bom_write (port, aux_buf);
 
   while (len)
     {
+      size_t count;
       size_t encoded = encode_utf32_chars (port, aux_buf, chars, len);
       assert(encoded <= len);
-      scm_c_write_bytes (port, aux_bv, 0,
-                         scm_to_size_t (scm_port_buffer_end (aux_buf)));
+      count = scm_to_size_t (scm_port_buffer_end (aux_buf));
       scm_port_buffer_reset (aux_buf);
+      scm_c_write_bytes (port, aux_bv, 0, count);
       chars += encoded;
       len -= encoded;
     }

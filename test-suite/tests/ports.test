@@ -27,6 +27,7 @@
   #:use-module (rnrs bytevectors)
   #:use-module ((ice-9 binary-ports) #:select (open-bytevector-input-port
                                                open-bytevector-output-port
+                                               make-custom-binary-output-port
                                                put-bytevector
                                                get-bytevector-n
                                                get-bytevector-all
@@ -2095,6 +2096,44 @@
         (with-load-path (cons (getcwd) %load-path)
           (not (string-index (%search-load-path (basename (test-file)))
                              #\\))))))
+
+(with-test-prefix "abort during write"
+
+  ;; If a write throws after bytes have been encoded into an auxiliary
+  ;; buffer, a later write must not flush those stale bytes.  The first
+  ;; display/force-output buffers "a" and throws; the second write
+  ;; should therefore emit only "b".
+  (define (test encoding a b)
+    (call-with-output-string
+      (lambda (out)
+        (let* ((throw? #f)
+               (faulty-port
+                (make-custom-binary-output-port
+                 "test"
+                 (lambda (bv start count)
+                   (cond
+                    (throw?
+                     (put-bytevector out bv start count)
+                     count)
+                    (else
+                     (set! throw? #t)
+                     (throw 'error))))
+                 #f #f #f)))
+          (set-port-encoding! faulty-port encoding)
+          (false-if-exception
+           (begin
+             (display a faulty-port)
+             (force-output faulty-port)))
+          (display b faulty-port)
+          (force-output faulty-port)))))
+
+  (pass-if-equal "latin-1"
+      "b"
+    (test "ISO-8859-1" "a" "b"))
+
+  (pass-if-equal "utf-32"
+      "β"
+    (test "UTF-8" "α" "β")))
 
 (delete-file (test-file))
 
