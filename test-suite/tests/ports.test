@@ -31,7 +31,8 @@
                                                put-bytevector
                                                get-bytevector-n
                                                get-bytevector-all
-                                               unget-bytevector)))
+                                               unget-bytevector))
+  #:use-module ((ice-9 ports internal) #:select (port-poll)))
 
 (define (display-line . args)
   (for-each display args)
@@ -2134,6 +2135,36 @@
   (pass-if-equal "utf-32"
       "β"
     (test "UTF-8" "α" "β")))
+
+;;; This tests that a thread will run its asyncs while blocking on
+;;; `port-poll'.  This is a little difficult to setup in a reproducible
+;;; manner because we need to ensure that the thread has effectively
+;;; entered the poll(2) system call, otherwise it could just run the
+;;; asyncs before that.
+(when (provided? 'threads)
+  (let* ((fds (pipe))
+         (rd (car fds))
+         (wr (cdr fds))
+         (thread (call-with-new-thread
+                  (lambda ()
+                    (port-poll rd "r")
+                    (let ((result (get-bytevector-all rd)))
+                      (close rd)
+                      result)))))
+    ;; Wait a little until the our targeted thread is waiting on the
+    ;; read end of the pipe.  There's really no way to synchronize this
+    ;; properly so this test can fail sporadically on slow systems.
+    (usleep 10000)
+    (let ((magic-bytes #vu8(#xC #xA #xF #xE)))
+      (pass-if-equal "async ran during port-poll"
+          magic-bytes
+        (begin
+          (system-async-mark
+           (lambda ()
+             (put-bytevector wr magic-bytes)
+             (close wr))
+           thread)
+          (join-thread thread (+ 5 (current-time)) 'timeout))))))
 
 (delete-file (test-file))
 

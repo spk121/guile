@@ -30,6 +30,7 @@
 #include <assert.h>
 #include <errno.h>
 #include <fcntl.h>  /* for chsize on mingw */
+#include <full-read.h>
 #include <iconv.h>
 #include <localcharset.h>
 #include <poll.h>
@@ -1396,21 +1397,20 @@ static int
 port_poll (SCM port, short events, int timeout)
 #define FUNC_NAME "port-poll"
 {
-  struct pollfd pollfd[2];
-  int nfds = 0, rv = 0;
+  scm_thread *t = SCM_I_CURRENT_THREAD;
+  struct pollfd pollfd[3];
+  int nfds = 0, rv = 0, wakeup_idx;
 
   if (events & POLLIN)
     {
       pollfd[nfds].fd = port_read_wait_fd (port);
       pollfd[nfds].events = events & (POLLIN | POLLPRI);
-      pollfd[nfds].revents = 0;
       nfds++;
     }
   if (events & POLLOUT)
     {
       pollfd[nfds].fd = port_write_wait_fd (port);
       pollfd[nfds].events = events & (POLLOUT | POLLPRI);
-      pollfd[nfds].revents = 0;
       nfds++;
     }
 
@@ -1420,11 +1420,81 @@ port_poll (SCM port, short events, int timeout)
       nfds--;
     }
 
-  SCM_SYSCALL (rv = poll (pollfd, nfds, timeout));
-  if (rv < 0)
-    SCM_SYSERROR;
+  /* Poll the thread's sleep pipe alongside the port fds, so that asyncs
+     and interrupts targeting this thread (e.g. from 'system-async-mark'
+     in another thread) wake us up.  */
+  pollfd[nfds].fd = t->sleep_pipe[0];
+  pollfd[nfds].events = POLLIN;
+  wakeup_idx = nfds++;
 
-  return rv;
+  while (1)
+    {
+      int eagain_retry = 0;
+      int err;
+
+      /* Arm the sleep pipe.  If an async is already pending,
+         'scm_i_prepare_to_wait_on_fd' has finished the wait for us and
+         returns nonzero; run the asyncs and try again without
+         blocking.  */
+      if (scm_i_prepare_to_wait_on_fd (t, t->sleep_pipe[1]))
+        {
+          scm_async_tick ();
+          continue;
+        }
+
+      while (1)
+        {
+          SCM_SYSCALL (rv = poll (pollfd, nfds, timeout));
+          err = errno;
+          if (rv < 0)
+            {
+              switch (err)
+                {
+                  /* From poll(2): On some other UNIX systems, poll()
+                     can fail with the error EAGAIN if the system fails
+                     to allocate kernel-internal resources, rather than
+                     ENOMEM as Linux does.  POSIX permits this behavior.
+                     Portable programs may wish to check for EAGAIN and
+                     loop, just as with EINTR.  */
+                case EAGAIN:
+                  /* Run the asyncs and back-off for 10ms in case the
+                     memory exhaustion was transient and there were no
+                     asyncs to run.  */
+                  if (!eagain_retry)
+                    {
+                      scm_async_tick ();
+                      (void) poll (NULL, 0, 10);
+                      eagain_retry = 1;
+                      continue;
+                    }
+                  break;
+                }
+            }
+          break;
+        }
+
+      scm_i_wait_finished (t);
+
+      if (rv < 0)
+        {
+          errno = err;
+          SCM_SYSERROR;
+        }
+
+      /* If the sleep pipe woke us, drain it, run the pending asyncs,
+         and don't report the wakeup fd to the caller.  */
+      if (rv > 0 && (pollfd[wakeup_idx].revents & POLLIN))
+        {
+          char dummy;
+          full_read (t->sleep_pipe[0], &dummy, 1);
+          scm_async_tick ();
+          rv -= 1;
+        }
+
+      /* Either some of the ports are ready, or we hit the timeout.  */
+      if (rv != 0 || timeout >= 0)
+        return rv;
+    }
 }
 #undef FUNC_NAME
 
