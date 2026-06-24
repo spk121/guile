@@ -1,6 +1,6 @@
 @c -*-texinfo-*-
 @c This is part of the GNU Guile Reference Manual.
-@c Copyright (C)  1996, 1997, 2000-2004, 2009-2015, 2018, 2021
+@c Copyright (C)  1996, 1997, 2000-2004, 2009-2015, 2018, 2021, 2026
 @c   Free Software Foundation, Inc.
 @c See the file guile.texi for copying conditions.
 
@@ -119,7 +119,7 @@ same @var{letrec-syntax}.
 (letrec-syntax ((my-or
                  (syntax-rules ()
                    ((my-or)
-                    #t)
+                    #f)
                    ((my-or exp)
                     exp)
                    ((my-or exp rest ...)
@@ -341,7 +341,7 @@ Consider the definition of @code{my-or} from the previous section:
 (define-syntax my-or
   (syntax-rules ()
     ((my-or)
-     #t)
+     #f)
     ((my-or exp)
      exp)
     ((my-or exp rest ...)
