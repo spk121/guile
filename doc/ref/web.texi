@@ -1,6 +1,6 @@
 @c -*-texinfo-*-
 @c This is part of the GNU Guile Reference Manual.
-@c Copyright (C) 2010, 2011, 2012, 2013, 2015, 2018, 2019, 2020, 2023 Free Software Foundation, Inc.
+@c Copyright (C) 2010, 2011, 2012, 2013, 2015, 2018, 2019, 2020, 2023, 2026 Free Software Foundation, Inc.
 @c See the file guile.texi for copying conditions.
 
 @node Web
@@ -339,9 +339,9 @@ or @code{relative-ref?} (but not both).
 In case it's not clear from the above, the most general of these URI
 types is the URI-reference, with @code{build-uri-reference} as the most
 general constructor.  @code{build-uri} and @code{build-relative-ref}
-enforce enforce specific restrictions on the URI-reference.  The most
-generic URI parser is then @code{string->uri-reference}, and there is
-also a parser for when you know that you want a relative-ref.
+enforce specific restrictions on the URI-reference.  The most generic
+URI parser is then @code{string->uri-reference}, and there is also a
+parser for when you know that you want a relative-ref.
 
 Note that @code{uri?} will only return @code{#t} for URI objects that
 have schemes; that is, it rejects relative-refs.
