@@ -798,19 +798,21 @@ also be a list of types, in which case the alignment of a
 Guile also provides some convenience syntax to efficiently read and
 write C structs to and from bytevectors.
 
-@deffn {Scheme Syntax} read-c-struct bv offset @* ((field type) @dots{}) k
+@deffn {Scheme Syntax} read-c-struct bv offset @* ((field type) @dots{}) k [endianness]
 Read a C struct with fields of type @var{type}... from the bytevector
-@var{bv}, at offset @var{offset}.  Bind the fields to the identifiers
-@var{field}..., and return @code{(@var{k} @var{field} ...)}.
+@var{bv}, at offset @var{offset}, using @var{endianness} (default to
+native endianness).  Bind the fields to the identifiers @var{field}...,
+and return @code{(@var{k} @var{field} ...)}.
 
 Unless cross-compiling, the field types are evaluated at macro-expansion
 time.  This allows the resulting bytevector accessors and size/alignment
 computations to be completely inlined.
 @end deffn
 
-@deffn {Scheme Syntax} write-c-struct bv offset @* ((field type) @dots{})
-Write a C struct with fields @var{field}... of type @var{type}... to the bytevector
-@var{bv}, at offset @var{offset}.  Return zero values.
+@deffn {Scheme Syntax} write-c-struct bv offset @* ((field type) @dots{}) [endianness]
+Write a C struct with fields @var{field}... of type @var{type}... to the
+bytevector @var{bv}, at offset @var{offset}, using @var{endianness}
+(default to native endianness).  Return zero values.
 
 Like @code{write-c-struct} above, unless cross-compiling, the field
 types are evaluated at macro-expansion time.
@@ -845,8 +847,9 @@ There is also an older interface that is mostly equivalent to
 @code{read-c-struct} and @code{write-c-struct}, but which uses run-time
 dispatch, and operates on foreign pointers instead of bytevectors.
 
-@deffn {Scheme Procedure} parse-c-struct foreign types
-Parse a foreign pointer to a C struct, returning a list of values.
+@deffn {Scheme Procedure} parse-c-struct foreign types [endianness]
+Parse a foreign pointer to a C struct, using @var{endianness} (default
+to native endianness), returning a list of values.
 
 @code{types} should be a list of C types.
 @end deffn

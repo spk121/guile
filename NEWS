@@ -54,6 +54,13 @@ be removed in any release.
 
 * New interfaces and functionality
 
+** New `endianness' argument to {read,write,make,parse}-c-struct
+
+The procedures `make-c-struct' and `parse-c-struct', as well as the
+macros `read-c-struct' and `write-c-struct', from the `(system foreign)'
+module, now accept an optional argument `endianness', making it possible
+to decode/encode C data-structure that are not native to the host.
+
 ** New (srfi srfi-235) module
 
 This module implements "combinators" as specified in

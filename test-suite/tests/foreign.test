@@ -425,6 +425,130 @@
       (equal? data (parse-c-struct (make-c-struct layout data)
                                    layout))))
 
+  (with-test-prefix "nested structs with explicit endianness"
+
+    (pass-if-equal "read-c-struct"
+        '(#x1122 (#x3344))
+      (let ((bv (make-bytevector (sizeof (list uint16 (list uint16))) 0)))
+        (bytevector-u16-set! bv 0 #x1122 (endianness big))
+        (bytevector-u16-set! bv 2 #x3344 (endianness big))
+        (read-c-struct bv 0
+                       ((outer uint16)
+                        (inner (list uint16)))
+                       list
+                       (endianness big))))
+
+    (pass-if-equal "read-c-struct"
+        '(#x1122 (#x3344))
+      (let ((bv (make-bytevector (sizeof (list uint16 (list uint16))) 0)))
+        (bytevector-u16-set! bv 0 #x1122 (endianness little))
+        (bytevector-u16-set! bv 2 #x3344 (endianness little))
+        (read-c-struct bv 0
+          ((outer uint16)
+           (inner (list uint16)))
+          list
+          (endianness little))))
+
+    (let ((expected (make-bytevector (sizeof (list uint16 (list uint16))) 0)))
+      (bytevector-u16-set! expected 0 #x1122 (endianness big))
+      (bytevector-u16-set! expected 2 #x3344 (endianness big))
+      (pass-if-equal "write-c-struct"
+          expected
+          (let ((bv (make-bytevector (sizeof (list uint16 (list uint16))) 0)))
+            (write-c-struct bv 0
+                            ((#x1122 uint16)
+                             ((list #x3344) (list uint16)))
+                            (endianness big))
+            bv)))
+
+    (let ((expected (make-bytevector (sizeof (list uint16 (list uint16))) 0)))
+        (bytevector-u16-set! expected 0 #x1122 (endianness little))
+        (bytevector-u16-set! expected 2 #x3344 (endianness little))
+        (pass-if-equal "write-c-struct"
+            expected
+            (let ((bv (make-bytevector (sizeof (list uint16 (list uint16))) 0)))
+              (write-c-struct bv 0
+                              ((#x1122 uint16)
+                               ((list #x3344) (list uint16)))
+                              (endianness little))
+              bv)))
+
+    (let ((data '(#x1122 (#x3344))))
+      (pass-if-equal "parse-c-struct"
+          data
+        (let ((layout (list uint16 (list uint16))))
+          (parse-c-struct (make-c-struct layout data (endianness big))
+                          layout
+                          (endianness big)))))
+
+    (let ((data '(#x1122 (#x3344))))
+      (pass-if-equal "parse-c-struct"
+          data
+        (let ((layout (list uint16 (list uint16))))
+          (parse-c-struct (make-c-struct layout
+                                         data
+                                         (endianness little))
+                          layout
+                          (endianness little)))))
+
+    (let* ((layout (list uint16 (list uint16)))
+           (expected (make-bytevector (sizeof layout) 0)))
+      (bytevector-u16-set! expected 0 #x1122 (endianness big))
+      (bytevector-u16-set! expected 2 #x3344 (endianness big))
+      (pass-if-equal "make-c-struct"
+          expected
+        (pointer->bytevector
+         (make-c-struct layout '(#x1122 (#x3344)) (endianness big))
+         (sizeof layout))))
+
+    (let* ((layout (list uint16 (list uint16)))
+           (expected (make-bytevector (sizeof layout) 0)))
+      (bytevector-u16-set! expected 0 #x1122 (endianness little))
+      (bytevector-u16-set! expected 2 #x3344 (endianness little))
+      (pass-if-equal "make-c-struct"
+          expected
+        (pointer->bytevector
+         (make-c-struct layout '(#x1122 (#x3344)) (endianness little))
+         (sizeof layout)))))
+
+  (with-test-prefix "complex structs with explicit endianness"
+
+    (let* ((layout (list complex-float complex-double))
+           (data '(1+2i 3+4i))
+           (expected (make-bytevector (sizeof layout) 0)))
+      (bytevector-ieee-single-set! expected 0 1.0 (endianness big))
+      (bytevector-ieee-single-set! expected 4 2.0 (endianness big))
+      (bytevector-ieee-double-set! expected 8 3.0 (endianness big))
+      (bytevector-ieee-double-set! expected 16 4.0 (endianness big))
+      (pass-if-equal "make-c-struct"
+          expected
+        (pointer->bytevector
+         (make-c-struct layout data (endianness big))
+         (sizeof layout)))
+      (pass-if-equal "parse-c-struct"
+          data
+        (parse-c-struct (bytevector->pointer expected)
+                        layout
+                        (endianness big))))
+
+    (let* ((layout (list complex-float complex-double))
+           (data '(1+2i 3+4i))
+           (expected (make-bytevector (sizeof layout) 0)))
+      (bytevector-ieee-single-set! expected 0 1.0 (endianness little))
+      (bytevector-ieee-single-set! expected 4 2.0 (endianness little))
+      (bytevector-ieee-double-set! expected 8 3.0 (endianness little))
+      (bytevector-ieee-double-set! expected 16 4.0 (endianness little))
+      (pass-if-equal "make-c-struct"
+          expected
+        (pointer->bytevector
+         (make-c-struct layout data (endianness little))
+         (sizeof layout)))
+      (pass-if-equal "parse-c-struct"
+          data
+        (parse-c-struct (bytevector->pointer expected)
+                        layout
+                        (endianness little)))))
+
   (with-test-prefix "https://codeberg.org/guile/guile/issues/128"
 
     (pass-if-equal "simple point"
