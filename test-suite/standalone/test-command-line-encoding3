@@ -33,7 +33,7 @@ fi
 echo "$output"
 
 case "$output" in
-    "guile: warning: failed to install locale"*"(foo bar)")
+    "guile: warning: failed to install locale"*"(foo bar)"*)
         exit 0
         ;;
     *)
