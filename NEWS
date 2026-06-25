@@ -9,6 +9,10 @@ Changes in 3.0.12 (since 3.0.11)
 
 * Notable changes
 
+** Better reader errors reporting
+
+- read-error of improper lists in literal vectors.
+
 ** More aggressive constant folding for numeric primitives
    (<https://codeberg.org/guile/guile/issues/137>)
 

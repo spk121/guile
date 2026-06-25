@@ -1,6 +1,6 @@
 ;;;; reader.test --- Reader test.    -*- coding: iso-8859-1; mode: scheme -*-
 ;;;;
-;;;; Copyright (C) 1999, 2001-2003, 2007-2011, 2013-2015, 2020-2022
+;;;; Copyright (C) 1999, 2001-2003, 2007-2011, 2013-2015, 2020-2022, 2026
 ;;;;   Free Software Foundation, Inc.
 ;;;;
 ;;;; Jim Blandy <jimb@red-bean.com>
@@ -47,6 +47,8 @@
   (cons 'read-error "no expression after #;"))
 (define exception:mismatched-paren
   (cons 'read-error "mismatched close paren"))
+(define exception:bad-literal-vector
+  (cons 'read-error "bad literal vector.*$"))
 
 
 (define (read-string s)
@@ -567,6 +569,30 @@
        (lambda (port)
          (set-port-filename! port "sample.scm")
          (read-syntax port))))))
+
+(with-test-prefix "read-sharp"
+
+  (define (run-tests reader-name reader)
+
+    (with-test-prefix reader-name
+
+      ;; Even though the syntax is an improper list, the underlying
+      ;; datum is a proper list.  We support this even when using
+      ;; read-syntax.
+      (pass-if-equal "#(1 2 . (3))"
+          #(1 2 3)
+        (call-with-input-string "#(1 2 . (3))"
+          reader))
+
+      ;; However, when the syntax is an improper list and so is the
+      ;; datum, then it is an error.
+      (pass-if-exception "#(1 2 . (3 . 4))"
+          exception:bad-literal-vector
+        (call-with-input-string "#(1 2 . (3 . 4))"
+          reader))))
+
+  (run-tests "read" read)
+  (run-tests "read-syntax" (lambda (port) (syntax->datum (read-syntax port)))))
 
 ;;; Local Variables:
 ;;; eval: (put 'with-read-options 'scheme-indent-function 1)

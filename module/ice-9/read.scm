@@ -1,5 +1,5 @@
 ;;; Scheme reader
-;;; Copyright (C) 1995-1997,1999-2001,2003-2004,2006-2012,2014-2021
+;;; Copyright (C) 1995-1997,1999-2001,2003-2004,2006-2012,2014-2021,2026
 ;;;   Free Software Foundation, Inc.
 ;;;
 ;;; This library is free software: you can redistribute it and/or modify
@@ -226,12 +226,15 @@
   ;; We are only ever interested in whether an object is a char or not.
   (define (eof-object? x) (not (char? x)))
 
-  (define (input-error msg args)
+  (define* (input-error msg args
+                        #:optional
+                        (linum (1+ (port-line port)))
+                        (column (1+ (port-column port))))
     (scm-error 'read-error #f
                (format #f "~A:~S:~S: ~A"
                        (or filename "#<unknown port>")
-                       (1+ (port-line port))
-                       (1+ (port-column port))
+                       linum
+                       column
                        msg)
                args #f))
 
@@ -502,7 +505,55 @@
             (error "unknown character name ~a" tok))))))))
 
   (define (read-vector)
-    (list->vector (map strip-annotation (read-parenthesized #\)))))
+
+    ;; Save linum before reading parenthesized expression.
+    (define linum-then (1+ (port-line port)))
+
+    ;; Save column before reading parenthesized expression.  Subtract 2
+    ;; for the '#(' characters that must precede reading vector
+    ;; literals.
+    (define column-then (- (port-column port) 2))
+
+    (define maybe-list (read-parenthesized #\)))
+
+    (define (%read-vector l elements count)
+      (cond
+       ((null? l)
+        (let ((v (make-vector count)))
+          (let loop ((k 0)
+                     (elements elements))
+            (cond
+             ((= k count)
+              v)
+             (else
+              (vector-set! v (- count k 1) (car elements))
+              (loop (1+ k) (cdr elements)))))))
+       ((pair? l)
+        (%read-vector (cdr l)
+                      (cons (strip-annotation (car l)) elements)
+                      (1+ count)))
+       (else
+        ;; Here we need to handle a edge case.
+        ;;
+        ;; Indeed, read-parenthesized of the following:
+        ;;
+        ;;  (1 2 . (3 4))
+        ;;
+        ;; yield an improper list at the syntax level, as expected.  But
+        ;; the actual underlying datum is a proper list.  This is not a
+        ;; problem when the reader is `read', but only when the reader
+        ;; is `read-syntax'.
+        (let ((rest (strip-annotation l)))
+          (if (or (null? rest) (pair? rest))
+              (%read-vector rest elements count)
+              (input-error "bad literal vector `#(~{~a ~}. ~a)'.  Did you mean `#~a'?"
+                           (list (reverse elements)
+                                 rest
+                                 (reverse (cons rest elements)))
+                           linum-then
+                           column-then))))))
+
+    (%read-vector maybe-list '() 0))
 
   (define (read-srfi-4-vector ch)
     (read-array ch))
