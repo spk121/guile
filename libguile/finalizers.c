@@ -363,7 +363,7 @@ async_gc_finalizer (void *ptr, void *data)
 
   callback ();
 
-  scm_i_set_finalizer (ptr, async_gc_finalizer, data);
+  scm_i_register_async_gc_callback (callback);
 }
 
 /* Arrange to call CALLBACK asynchronously after each GC.  The callback
@@ -374,6 +374,11 @@ async_gc_finalizer (void *ptr, void *data)
    fresh object and put the callback in the object.  We know that this
    object should get collected the next time GC is run, so we attach a
    finalizer to it to trigger the callback.
+
+   Note however that this is not a hard rule.  Because the GC is
+   conservative, it is entirely possible that the allocated object is
+   punned by something in the memory.  This is even more true when
+   compiling without optimization.
 
    Once the callback runs, we re-attach a finalizer to that fresh object
    to prepare for the next GC, and the process repeats indefinitely.
