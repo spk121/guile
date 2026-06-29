@@ -4554,7 +4554,7 @@ compile_tag_fixnum_slow (scm_jit_state *j, uint32_t dst, uint32_t a)
 }
 
 static void
-compile_srsh (scm_jit_state *j, uint8_t dst, uint8_t a, uint8_t b)
+compile_srsh (scm_jit_state *j, uint32_t dst, uint32_t a, uint32_t b)
 {
 #if SIZEOF_UINTPTR_T >= 8
   emit_sp_ref_s64 (j, T0, a);
@@ -4593,12 +4593,12 @@ compile_srsh (scm_jit_state *j, uint8_t dst, uint8_t a, uint8_t b)
 #endif
 }
 static void
-compile_srsh_slow (scm_jit_state *j, uint8_t dst, uint8_t a, uint8_t b)
+compile_srsh_slow (scm_jit_state *j, uint32_t dst, uint32_t a, uint32_t b)
 {
 }
 
 static void
-compile_srsh_immediate (scm_jit_state *j, uint8_t dst, uint8_t a, uint8_t b)
+compile_srsh_immediate (scm_jit_state *j, uint32_t dst, uint32_t a, uint8_t b)
 {
   b &= 63;
 
@@ -4637,7 +4637,7 @@ compile_srsh_immediate (scm_jit_state *j, uint8_t dst, uint8_t a, uint8_t b)
 #endif
 }
 static void
-compile_srsh_immediate_slow (scm_jit_state *j, uint8_t dst, uint8_t a, uint8_t b)
+compile_srsh_immediate_slow (scm_jit_state *j, uint32_t dst, uint32_t a, uint8_t b)
 {
 }
 
@@ -4897,7 +4897,7 @@ compile_imm_s64_less_slow (scm_jit_state *j, uint32_t a, int16_t b)
 }
 
 static void
-compile_u8_ref (scm_jit_state *j, uint8_t dst, uint8_t ptr, uint8_t idx)
+compile_u8_ref (scm_jit_state *j, uint32_t dst, uint32_t ptr, uint32_t idx)
 {
   emit_sp_ref_ptr (j, T0, ptr);
   emit_sp_ref_sz (j, T1, idx);
@@ -4911,12 +4911,12 @@ compile_u8_ref (scm_jit_state *j, uint8_t dst, uint8_t ptr, uint8_t idx)
 #endif
 }
 static void
-compile_u8_ref_slow (scm_jit_state *j, uint8_t dst, uint8_t ptr, uint8_t idx)
+compile_u8_ref_slow (scm_jit_state *j, uint32_t dst, uint32_t ptr, uint32_t idx)
 {
 }
 
 static void
-compile_u16_ref (scm_jit_state *j, uint8_t dst, uint8_t ptr, uint8_t idx)
+compile_u16_ref (scm_jit_state *j, uint32_t dst, uint32_t ptr, uint32_t idx)
 {
   emit_sp_ref_ptr (j, T0, ptr);
   emit_sp_ref_sz (j, T1, idx);
@@ -4930,12 +4930,12 @@ compile_u16_ref (scm_jit_state *j, uint8_t dst, uint8_t ptr, uint8_t idx)
 #endif
 }
 static void
-compile_u16_ref_slow (scm_jit_state *j, uint8_t dst, uint8_t ptr, uint8_t idx)
+compile_u16_ref_slow (scm_jit_state *j, uint32_t dst, uint32_t ptr, uint32_t idx)
 {
 }
 
 static void
-compile_u32_ref (scm_jit_state *j, uint8_t dst, uint8_t ptr, uint8_t idx)
+compile_u32_ref (scm_jit_state *j, uint32_t dst, uint32_t ptr, uint32_t idx)
 {
   emit_sp_ref_ptr (j, T0, ptr);
   emit_sp_ref_sz (j, T1, idx);
@@ -4950,12 +4950,12 @@ compile_u32_ref (scm_jit_state *j, uint8_t dst, uint8_t ptr, uint8_t idx)
 #endif
 }
 static void
-compile_u32_ref_slow (scm_jit_state *j, uint8_t dst, uint8_t ptr, uint8_t idx)
+compile_u32_ref_slow (scm_jit_state *j, uint32_t dst, uint32_t ptr, uint32_t idx)
 {
 }
 
 static void
-compile_u64_ref (scm_jit_state *j, uint8_t dst, uint8_t ptr, uint8_t idx)
+compile_u64_ref (scm_jit_state *j, uint32_t dst, uint32_t ptr, uint32_t idx)
 {
   emit_sp_ref_ptr (j, T0, ptr);
   emit_sp_ref_sz (j, T1, idx);
@@ -4978,12 +4978,12 @@ compile_u64_ref (scm_jit_state *j, uint8_t dst, uint8_t ptr, uint8_t idx)
 #endif
 }
 static void
-compile_u64_ref_slow (scm_jit_state *j, uint8_t dst, uint8_t ptr, uint8_t idx)
+compile_u64_ref_slow (scm_jit_state *j, uint32_t dst, uint32_t ptr, uint32_t idx)
 {
 }
 
 static void
-compile_u8_set (scm_jit_state *j, uint8_t ptr, uint8_t idx, uint8_t v)
+compile_u8_set (scm_jit_state *j, uint32_t ptr, uint32_t idx, uint32_t v)
 {
   emit_sp_ref_ptr (j, T0, ptr);
   emit_sp_ref_sz (j, T1, idx);
@@ -4995,12 +4995,12 @@ compile_u8_set (scm_jit_state *j, uint8_t ptr, uint8_t idx, uint8_t v)
   jit_stxr_c (j->jit, T0, T1, T2);
 }
 static void
-compile_u8_set_slow (scm_jit_state *j, uint8_t ptr, uint8_t idx, uint8_t v)
+compile_u8_set_slow (scm_jit_state *j, uint32_t ptr, uint32_t idx, uint32_t v)
 {
 }
 
 static void
-compile_u16_set (scm_jit_state *j, uint8_t ptr, uint8_t idx, uint8_t v)
+compile_u16_set (scm_jit_state *j, uint32_t ptr, uint32_t idx, uint32_t v)
 {
   emit_sp_ref_ptr (j, T0, ptr);
   emit_sp_ref_sz (j, T1, idx);
@@ -5012,12 +5012,12 @@ compile_u16_set (scm_jit_state *j, uint8_t ptr, uint8_t idx, uint8_t v)
   jit_stxr_s (j->jit, T0, T1, T2);
 }
 static void
-compile_u16_set_slow (scm_jit_state *j, uint8_t ptr, uint8_t idx, uint8_t v)
+compile_u16_set_slow (scm_jit_state *j, uint32_t ptr, uint32_t idx, uint32_t v)
 {
 }
 
 static void
-compile_u32_set (scm_jit_state *j, uint8_t ptr, uint8_t idx, uint8_t v)
+compile_u32_set (scm_jit_state *j, uint32_t ptr, uint32_t idx, uint32_t v)
 {
   emit_sp_ref_ptr (j, T0, ptr);
   emit_sp_ref_sz (j, T1, idx);
@@ -5030,12 +5030,12 @@ compile_u32_set (scm_jit_state *j, uint8_t ptr, uint8_t idx, uint8_t v)
 #endif
 }
 static void
-compile_u32_set_slow (scm_jit_state *j, uint8_t ptr, uint8_t idx, uint8_t v)
+compile_u32_set_slow (scm_jit_state *j, uint32_t ptr, uint32_t idx, uint32_t v)
 {
 }
 
 static void
-compile_u64_set (scm_jit_state *j, uint8_t ptr, uint8_t idx, uint8_t v)
+compile_u64_set (scm_jit_state *j, uint32_t ptr, uint32_t idx, uint32_t v)
 {
   emit_sp_ref_ptr (j, T0, ptr);
   emit_sp_ref_sz (j, T1, idx);
@@ -5058,12 +5058,12 @@ compile_u64_set (scm_jit_state *j, uint8_t ptr, uint8_t idx, uint8_t v)
 #endif
 }
 static void
-compile_u64_set_slow (scm_jit_state *j, uint8_t ptr, uint8_t idx, uint8_t v)
+compile_u64_set_slow (scm_jit_state *j, uint32_t ptr, uint32_t idx, uint32_t v)
 {
 }
 
 static void
-compile_s8_ref (scm_jit_state *j, uint8_t dst, uint8_t ptr, uint8_t idx)
+compile_s8_ref (scm_jit_state *j, uint32_t dst, uint32_t ptr, uint32_t idx)
 {
   emit_sp_ref_ptr (j, T0, ptr);
   emit_sp_ref_sz (j, T1, idx);
@@ -5077,12 +5077,12 @@ compile_s8_ref (scm_jit_state *j, uint8_t dst, uint8_t ptr, uint8_t idx)
 #endif
 }
 static void
-compile_s8_ref_slow (scm_jit_state *j, uint8_t dst, uint8_t ptr, uint8_t idx)
+compile_s8_ref_slow (scm_jit_state *j, uint32_t dst, uint32_t ptr, uint32_t idx)
 {
 }
 
 static void
-compile_s16_ref (scm_jit_state *j, uint8_t dst, uint8_t ptr, uint8_t idx)
+compile_s16_ref (scm_jit_state *j, uint32_t dst, uint32_t ptr, uint32_t idx)
 {
   emit_sp_ref_ptr (j, T0, ptr);
   emit_sp_ref_sz (j, T1, idx);
@@ -5096,12 +5096,12 @@ compile_s16_ref (scm_jit_state *j, uint8_t dst, uint8_t ptr, uint8_t idx)
 #endif
 }
 static void
-compile_s16_ref_slow (scm_jit_state *j, uint8_t dst, uint8_t ptr, uint8_t idx)
+compile_s16_ref_slow (scm_jit_state *j, uint32_t dst, uint32_t ptr, uint32_t idx)
 {
 }
 
 static void
-compile_s32_ref (scm_jit_state *j, uint8_t dst, uint8_t ptr, uint8_t idx)
+compile_s32_ref (scm_jit_state *j, uint32_t dst, uint32_t ptr, uint32_t idx)
 {
   emit_sp_ref_ptr (j, T0, ptr);
   emit_sp_ref_sz (j, T1, idx);
@@ -5115,62 +5115,62 @@ compile_s32_ref (scm_jit_state *j, uint8_t dst, uint8_t ptr, uint8_t idx)
 #endif
 }
 static void
-compile_s32_ref_slow (scm_jit_state *j, uint8_t dst, uint8_t ptr, uint8_t idx)
+compile_s32_ref_slow (scm_jit_state *j, uint32_t dst, uint32_t ptr, uint32_t idx)
 {
 }
 
 static void
-compile_s64_ref (scm_jit_state *j, uint8_t dst, uint8_t ptr, uint8_t idx)
+compile_s64_ref (scm_jit_state *j, uint32_t dst, uint32_t ptr, uint32_t idx)
 {
   compile_u64_ref (j, dst, ptr, idx);
 }
 static void
-compile_s64_ref_slow (scm_jit_state *j, uint8_t dst, uint8_t ptr, uint8_t idx)
+compile_s64_ref_slow (scm_jit_state *j, uint32_t dst, uint32_t ptr, uint32_t idx)
 {
 }
 
 static void
-compile_s8_set (scm_jit_state *j, uint8_t ptr, uint8_t idx, uint8_t v)
+compile_s8_set (scm_jit_state *j, uint32_t ptr, uint32_t idx, uint32_t v)
 {
   compile_u8_set (j, ptr, idx, v);
 }
 static void
-compile_s8_set_slow (scm_jit_state *j, uint8_t ptr, uint8_t idx, uint8_t v)
+compile_s8_set_slow (scm_jit_state *j, uint32_t ptr, uint32_t idx, uint32_t v)
 {
 }
 
 static void
-compile_s16_set (scm_jit_state *j, uint8_t ptr, uint8_t idx, uint8_t v)
+compile_s16_set (scm_jit_state *j, uint32_t ptr, uint32_t idx, uint32_t v)
 {
   compile_u16_set (j, ptr, idx, v);
 }
 static void
-compile_s16_set_slow (scm_jit_state *j, uint8_t ptr, uint8_t idx, uint8_t v)
+compile_s16_set_slow (scm_jit_state *j, uint32_t ptr, uint32_t idx, uint32_t v)
 {
 }
 
 static void
-compile_s32_set (scm_jit_state *j, uint8_t ptr, uint8_t idx, uint8_t v)
+compile_s32_set (scm_jit_state *j, uint32_t ptr, uint32_t idx, uint32_t v)
 {
   compile_u32_set (j, ptr, idx, v);
 }
 static void
-compile_s32_set_slow (scm_jit_state *j, uint8_t ptr, uint8_t idx, uint8_t v)
+compile_s32_set_slow (scm_jit_state *j, uint32_t ptr, uint32_t idx, uint32_t v)
 {
 }
 
 static void
-compile_s64_set (scm_jit_state *j, uint8_t ptr, uint8_t idx, uint8_t v)
+compile_s64_set (scm_jit_state *j, uint32_t ptr, uint32_t idx, uint32_t v)
 {
   compile_u64_set (j, ptr, idx, v);
 }
 static void
-compile_s64_set_slow (scm_jit_state *j, uint8_t ptr, uint8_t idx, uint8_t v)
+compile_s64_set_slow (scm_jit_state *j, uint32_t ptr, uint32_t idx, uint32_t v)
 {
 }
 
 static void
-compile_f32_ref (scm_jit_state *j, uint8_t dst, uint8_t ptr, uint8_t idx)
+compile_f32_ref (scm_jit_state *j, uint32_t dst, uint32_t ptr, uint32_t idx)
 {
   emit_sp_ref_ptr (j, T0, ptr);
   emit_sp_ref_sz (j, T1, idx);
@@ -5180,12 +5180,12 @@ compile_f32_ref (scm_jit_state *j, uint8_t dst, uint8_t ptr, uint8_t idx)
   emit_sp_set_f64 (j, dst, JIT_F0);
 }
 static void
-compile_f32_ref_slow (scm_jit_state *j, uint8_t dst, uint8_t ptr, uint8_t idx)
+compile_f32_ref_slow (scm_jit_state *j, uint32_t dst, uint32_t ptr, uint32_t idx)
 {
 }
 
 static void
-compile_f64_ref (scm_jit_state *j, uint8_t dst, uint8_t ptr, uint8_t idx)
+compile_f64_ref (scm_jit_state *j, uint32_t dst, uint32_t ptr, uint32_t idx)
 {
   emit_sp_ref_ptr (j, T0, ptr);
   emit_sp_ref_sz (j, T1, idx);
@@ -5194,12 +5194,12 @@ compile_f64_ref (scm_jit_state *j, uint8_t dst, uint8_t ptr, uint8_t idx)
   emit_sp_set_f64 (j, dst, JIT_F0);
 }
 static void
-compile_f64_ref_slow (scm_jit_state *j, uint8_t dst, uint8_t ptr, uint8_t idx)
+compile_f64_ref_slow (scm_jit_state *j, uint32_t dst, uint32_t ptr, uint32_t idx)
 {
 }
 
 static void
-compile_f32_set (scm_jit_state *j, uint8_t ptr, uint8_t idx, uint8_t v)
+compile_f32_set (scm_jit_state *j, uint32_t ptr, uint32_t idx, uint32_t v)
 {
   emit_sp_ref_ptr (j, T0, ptr);
   emit_sp_ref_sz (j, T1, idx);
@@ -5209,12 +5209,12 @@ compile_f32_set (scm_jit_state *j, uint8_t ptr, uint8_t idx, uint8_t v)
   jit_stxr_f (j->jit, T0, T1, JIT_F0);
 }
 static void
-compile_f32_set_slow (scm_jit_state *j, uint8_t ptr, uint8_t idx, uint8_t v)
+compile_f32_set_slow (scm_jit_state *j, uint32_t ptr, uint32_t idx, uint32_t v)
 {
 }
 
 static void
-compile_f64_set (scm_jit_state *j, uint8_t ptr, uint8_t idx, uint8_t v)
+compile_f64_set (scm_jit_state *j, uint32_t ptr, uint32_t idx, uint32_t v)
 {
   emit_sp_ref_ptr (j, T0, ptr);
   emit_sp_ref_sz (j, T1, idx);
@@ -5222,7 +5222,7 @@ compile_f64_set (scm_jit_state *j, uint8_t ptr, uint8_t idx, uint8_t v)
   jit_stxr_d (j->jit, T0, T1, JIT_F0);
 }
 static void
-compile_f64_set_slow (scm_jit_state *j, uint8_t ptr, uint8_t idx, uint8_t v)
+compile_f64_set_slow (scm_jit_state *j, uint32_t ptr, uint32_t idx, uint32_t v)
 {
 }
 
