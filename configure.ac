@@ -1154,6 +1154,9 @@ AC_CHECK_FUNCS([GC_pthread_exit GC_pthread_cancel GC_pthread_sigmask])
 # Functions from GC 7.3.
 AC_CHECK_FUNCS([GC_move_disappearing_link GC_is_heap_ptr])
 
+# Functions from GC 7.4.
+AC_CHECK_FUNCS([GC_register_long_link])
+
 # See if there's an auxiliary stack, as in ia64.
 AC_CHECK_MEMBER([struct GC_stack_base.reg_base],
   [SCM_I_GSC_HAVE_AUXILIARY_STACK=1], [SCM_I_GSC_HAVE_AUXILIARY_STACK=0],

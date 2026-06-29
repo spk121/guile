@@ -165,15 +165,6 @@ entry_distance (unsigned long hash, unsigned long k, unsigned long size)
     return size - origin + k;
 }
 
-#ifndef HAVE_GC_MOVE_DISAPPEARING_LINK
-static void
-GC_move_disappearing_link (void **from, void **to)
-{
-  GC_unregister_disappearing_link (from);
-  SCM_I_REGISTER_DISAPPEARING_LINK (to, *to);
-}
-#endif
-
 static void
 move_weak_entry (scm_t_weak_entry *from, scm_t_weak_entry *to)
 {
@@ -186,7 +177,7 @@ move_weak_entry (scm_t_weak_entry *from, scm_t_weak_entry *to)
       to->key = copy.key;
 
       if (copy.key && SCM_HEAP_OBJECT_P (SCM_PACK (copy.key)))
-        GC_move_disappearing_link ((void **) &from->key, (void **) &to->key);
+        SCM_I_MOVE_LINK ((void **) &from->key, (void **) &to->key);
     }
   else
     {
@@ -420,8 +411,8 @@ resize_set (scm_t_weak_set *set)
       new_entries[new_k].key = copy.key;
 
       if (SCM_HEAP_OBJECT_P (SCM_PACK (copy.key)))
-        SCM_I_REGISTER_DISAPPEARING_LINK ((void **) &new_entries[new_k].key,
-                                          (void *) new_entries[new_k].key);
+        SCM_I_REGISTER_LINK ((void **) &new_entries[new_k].key,
+                             (void *) new_entries[new_k].key);
     }
 }
 
@@ -582,8 +573,8 @@ weak_set_add_x (scm_t_weak_set *set, unsigned long hash,
   entries[k].key = SCM_UNPACK (obj);
 
   if (SCM_HEAP_OBJECT_P (obj))
-    SCM_I_REGISTER_DISAPPEARING_LINK ((void **) &entries[k].key,
-                                      (void *) SCM2PTR (obj));
+    SCM_I_REGISTER_LINK ((void **) &entries[k].key,
+                         (void *) SCM2PTR (obj));
 
   return obj;
 }
@@ -634,7 +625,7 @@ weak_set_remove_x (scm_t_weak_set *set, unsigned long hash,
               entries[k].key = 0;
 
               if (SCM_HEAP_OBJECT_P (SCM_PACK (copy.key)))
-                GC_unregister_disappearing_link ((void **) &entries[k].key);
+                SCM_I_UNREGISTER_LINK ((void **) &entries[k].key);
 
               if (--set->n_items < set->lower)
                 resize_set (set);
