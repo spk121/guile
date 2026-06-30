@@ -76,6 +76,7 @@ scm_inline_gc_alloc (void **freelist, size_t idx, scm_inline_gc_kind kind)
   if (SCM_UNLIKELY (!head))
     {
       size_t bytes = scm_inline_gc_freelist_object_size (idx);
+      scm_gc_thread_ensure_allocation_limit (bytes);
       GC_generic_malloc_many (bytes, kind, freelist);
       head = *freelist;
       if (SCM_UNLIKELY (!head))
@@ -90,6 +91,8 @@ scm_inline_gc_alloc (void **freelist, size_t idx, scm_inline_gc_kind kind)
 static inline void *
 scm_inline_gc_malloc_pointerless (scm_thread *thread, size_t bytes)
 {
+  scm_gc_thread_ensure_allocation_limit (bytes);
+
   size_t idx = scm_inline_gc_bytes_to_freelist_index (bytes);
 
   if (SCM_UNLIKELY (idx >= SCM_INLINE_GC_FREELIST_COUNT))
@@ -102,6 +105,8 @@ scm_inline_gc_malloc_pointerless (scm_thread *thread, size_t bytes)
 static inline void *
 scm_inline_gc_malloc (scm_thread *thread, size_t bytes)
 {
+  scm_gc_thread_ensure_allocation_limit (bytes);
+
   size_t idx = scm_inline_gc_bytes_to_freelist_index (bytes);
 
   if (SCM_UNLIKELY (idx >= SCM_INLINE_GC_FREELIST_COUNT))

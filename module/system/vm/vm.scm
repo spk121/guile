@@ -21,6 +21,7 @@
 (define-module (system vm vm)
   #:export (call-with-vm
             call-with-stack-overflow-handler
+            call-with-heap-allocation-limit
             vm-trace-level set-vm-trace-level!
             vm-engine set-vm-engine! set-default-vm-engine!
             vm-add-apply-hook! vm-add-return-hook!

@@ -65,7 +65,43 @@
   (pass-if "0 recurse"
     (call-with-allocation-limit 0 recur-loop (lambda () #t)))
   (pass-if "1e6 recurse"
-    (call-with-allocation-limit #e1e6 recur-loop (lambda () #t))))
+    (call-with-allocation-limit #e1e6 recur-loop (lambda () #t)))
+  (let-syntax ((pass-if-huge-allocation
+                (syntax-rules ()
+                  ((_ name allocation)
+                   (let ((OOM (list 'OOM)))
+                     (pass-if-equal name
+                         OOM
+                       ;; We disable the GC during this test because the
+                       ;; old way of tracking allocation limit was base
+                       ;; on after-GC hook.  In other words, if the GC
+                       ;; was enabled, then the test could be passing or
+                       ;; maybe not depending on the state of the GC at
+                       ;; that time.
+                       ;;
+                       ;; Thus to make this more reproducible, we
+                       ;; disable the GC.  But before that, we
+                       ;; explicitly call the GC to hopefuly have enough
+                       ;; space for making the actual allocation.
+                       ;;
+                       ;; This does not affect the new allocation limit
+                       ;; tracking.  This is purely for making this test
+                       ;; fail with older Guile as an anti-regression
+                       ;; measure.
+                       (dynamic-wind
+                         (lambda () (gc) (gc-disable))
+                         (lambda ()
+                           (call-with-allocation-limit
+                            #e1e4
+                            (lambda () allocation #f) ;we don't return the
+                                                 ;allocation to avoid
+                                                 ;printing huge
+                                                 ;structures.
+                            (const OOM)))
+                         gc-enable)))))))
+    (pass-if-huge-allocation "huge list" (make-list #e1e5))
+    (pass-if-huge-allocation "huge vector" (make-vector #e1e5))))
+
 
 (define-syntax-rule (pass-if-unbound foo)
   (pass-if-exception (format #f "~a unavailable" 'foo)

@@ -2314,7 +2314,7 @@ compile_allocate_words_immediate (scm_jit_state *j, uint32_t dst, uint32_t nword
     {
       jit_gpr_t t = T0;
       emit_store_current_ip (j, t);
-      emit_call_1 (j, GC_malloc, jit_operand_imm (JIT_OPERAND_ABI_WORD, bytes));
+      emit_call_1 (j, scm_gc_malloc_fast, jit_operand_imm (JIT_OPERAND_ABI_WORD, bytes));
       emit_retval (j, t);
       emit_reload_sp (j);
       emit_sp_set_scm (j, dst, t);
@@ -2383,7 +2383,7 @@ compile_allocate_pointerless_words_immediate (scm_jit_state *j, uint32_t dst, ui
     {
       jit_gpr_t t = T0;
       emit_store_current_ip (j, t);
-      emit_call_1 (j, GC_malloc_atomic, jit_operand_imm (JIT_OPERAND_ABI_WORD, bytes));
+      emit_call_1 (j, scm_gc_malloc_pointerless_fast, jit_operand_imm (JIT_OPERAND_ABI_WORD, bytes));
       emit_retval (j, t);
       emit_reload_sp (j);
       emit_sp_set_scm (j, dst, t);

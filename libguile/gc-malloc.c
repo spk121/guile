@@ -43,6 +43,7 @@
 #include "stime.h"
 #include "strings.h"
 #include "struct.h"
+#include "threads.h"
 #include "vectors.h"
 
 #include "gc.h"
@@ -64,9 +65,103 @@
 
 
 
+/* Stack of allocation limits.
+
+   bytes_left: Bytes available for that limit before raising a OOM
+   exception.
+
+   next: Pointer to outer limits.
+
+  When an allocation is made, if the stack is not empty, then it is
+  iterate over and the bytes_left of each limit is substracted with the
+  request allocation size.  If a limit bytes_left is negative, a OOM
+  exception is raised.  */
+struct allocation_limit
+{
+  SCM bytes_left;
+  struct allocation_limit *next;
+};
+
+#ifdef SCM_HAVE_THREAD_STORAGE_CLASS
+
+static SCM_THREAD_LOCAL struct allocation_limit *current_allocation_limit;
+
+static inline struct allocation_limit *
+load_current_allocation_limit (void)
+{
+  return current_allocation_limit;
+}
+
+static inline void
+store_current_allocation_limit (struct allocation_limit *limit)
+{
+  current_allocation_limit = limit;
+}
+
+#else
+
+static scm_i_pthread_key_t allocation_limit_key;
+
+static scm_i_pthread_once_t init_allocation_limit_key_once = SCM_I_PTHREAD_ONCE_INIT;
+
+static void
+init_allocation_limit_key (void)
+{
+  scm_i_pthread_key_create (&allocation_limit_key, NULL);
+}
+
+
+static inline
+void ensure_allocation_limit_thread_key (void)
+{
+  scm_i_pthread_once (&init_allocation_limit_key_once, init_allocation_limit_key);
+}
+
+static inline struct allocation_limit *
+load_current_allocation_limit (void)
+{
+  ensure_allocation_limit_thread_key ();
+
+  return scm_i_pthread_getspecific (allocation_limit_key);
+}
+
+static inline void
+store_current_allocation_limit (struct allocation_limit *limit)
+{
+  ensure_allocation_limit_thread_key ();
+
+  scm_i_pthread_setspecific (allocation_limit_key, limit);
+}
+
+#endif  /* SCM_HAVE_THREAD_STORAGE_CLASS */
+
+
+void
+scm_gc_thread_ensure_allocation_limit (uint64_t size)
+{
+  struct allocation_limit *limit = load_current_allocation_limit ();
+
+  if (SCM_LIKELY (limit == NULL))
+    return;
+
+  do
+    {
+      SCM left = scm_difference (limit->bytes_left, SCM_I_MAKINUM (size));
+
+      if (SCM_UNLIKELY (scm_is_true (scm_negative_p (left))))
+        scm_report_out_of_memory ();
+
+      limit->bytes_left = left;
+      limit = limit->next;
+    }
+  while (limit);
+}
+
 static void*
 do_realloc (void *from, size_t new_size)
 {
+  scm_gc_thread_ensure_allocation_limit (new_size);
+
   scm_gc_register_allocation (new_size);
   return realloc (from, new_size);
 }
@@ -81,6 +176,8 @@ do_calloc (size_t n, size_t size)
 static void*
 do_gc_malloc (size_t size, const char *what)
 {
+  scm_gc_thread_ensure_allocation_limit (size);
+
   /* Ensure nonzero size to be compatible with always-nonzero return of
      glibc malloc.  */
   return GC_MALLOC (size ? size : sizeof (void *));
@@ -89,12 +186,16 @@ do_gc_malloc (size_t size, const char *what)
 static void*
 do_gc_malloc_atomic (size_t size, const char *what)
 {
+  scm_gc_thread_ensure_allocation_limit (size);
+
   return GC_MALLOC_ATOMIC (size ? size : sizeof (void *));
 }
 
 static void*
 do_gc_realloc (void *from, size_t size, const char *what)
 {
+  scm_gc_thread_ensure_allocation_limit (size);
+
   return GC_REALLOC (from, size ? size : sizeof (void *));
 }
 
@@ -211,9 +312,21 @@ scm_gc_malloc_pointerless (size_t size, const char *what)
 }
 
 void *
+scm_gc_malloc_pointerless_fast (size_t size)
+{
+  return do_gc_malloc_atomic (size, NULL);
+}
+
+void *
 scm_gc_malloc (size_t size, const char *what)
 {
   return do_gc_malloc (size, what);
+}
+
+void *
+scm_gc_malloc_fast (size_t size)
+{
+  return do_gc_malloc (size, NULL);
 }
 
 void *
@@ -248,4 +361,35 @@ char *
 scm_gc_strdup (const char *str, const char *what)
 {
   return scm_gc_strndup (str, strlen (str), what);
+}
+
+SCM
+scm_gc_make_allocation_limit (SCM bytes_limit)
+{
+  struct allocation_limit *limit = GC_MALLOC (sizeof (*limit));
+
+  limit->bytes_left = bytes_limit;
+  limit->next = NULL;
+
+  return SCM_PACK_POINTER (limit);
+}
+
+void
+scm_gc_thread_push_allocation_limit (SCM limit)
+{
+  struct allocation_limit *new_limit = (struct allocation_limit *)SCM_UNPACK_POINTER (limit);
+  struct allocation_limit *old_limit = load_current_allocation_limit ();
+
+  new_limit->next = old_limit;
+
+  store_current_allocation_limit (new_limit);
+}
+
+SCM scm_gc_thread_pop_allocation_limit ()
+{
+  struct allocation_limit *limit = load_current_allocation_limit ();
+
+  store_current_allocation_limit (limit->next);
+
+  return SCM_PACK_POINTER (limit);
 }

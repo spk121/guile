@@ -136,16 +136,22 @@ SCM_API char *scm_gc_strdup (const char *str, const char *what)
 SCM_API char *scm_gc_strndup (const char *str, size_t n, const char *what)
   SCM_MALLOC;
 
+/* Like the none fast variant, but do not pass a `what' parameter.  This
+   is intended to be used by the JIT to avoid allocating a register for
+   `what'.  */
+SCM_INTERNAL void *scm_gc_malloc_pointerless_fast (size_t size)
+  SCM_MALLOC;
+SCM_INTERNAL void *scm_gc_malloc_fast (size_t size)
+  SCM_MALLOC;
+
 #define scm_gc_typed_calloc(t) ((t *) scm_gc_calloc (sizeof (t), #t))
 
 #ifdef BUILDING_LIBGUILE
 #include "libguile/bdw-gc.h"
-#define SCM_GC_MALLOC(size) GC_MALLOC (size)
-#define SCM_GC_MALLOC_POINTERLESS(size) GC_MALLOC_ATOMIC (size)
-#else
+#endif
+
 #define SCM_GC_MALLOC(size) scm_gc_malloc (size, NULL)
 #define SCM_GC_MALLOC_POINTERLESS(size) scm_gc_malloc_pointerless (size, NULL)
-#endif
 
 
 SCM_INLINE SCM scm_cell (scm_t_bits car, scm_t_bits cdr);
@@ -286,5 +292,10 @@ SCM_INTERNAL void scm_gc_after_nonlocal_exit (void);
 SCM_INTERNAL void scm_storage_prehistory (void);
 SCM_INTERNAL void scm_init_gc_protect_object (void);
 SCM_INTERNAL void scm_init_gc (void);
+
+SCM_INTERNAL SCM scm_gc_make_allocation_limit (SCM bytes_limit);
+SCM_INTERNAL void scm_gc_thread_push_allocation_limit (SCM limit);
+SCM_INTERNAL SCM scm_gc_thread_pop_allocation_limit (void);
+SCM_INTERNAL void scm_gc_thread_ensure_allocation_limit (uint64_t bytes);
 
 #endif  /* SCM_GC_H */

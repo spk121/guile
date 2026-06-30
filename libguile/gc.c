@@ -581,6 +581,8 @@ static scm_i_pthread_mutex_t bytes_until_gc_lock = SCM_I_PTHREAD_MUTEX_INITIALIZ
 void
 scm_gc_register_allocation (size_t size)
 {
+  scm_gc_thread_ensure_allocation_limit (size);
+
   scm_i_pthread_mutex_lock (&bytes_until_gc_lock);
   if (size > bytes_until_gc)
     {

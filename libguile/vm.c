@@ -1895,6 +1895,45 @@ SCM_DEFINE (scm_call_with_stack_overflow_handler,
 }
 #undef FUNC_NAME
 
+static void
+push_allocation_limit (SCM limit)
+{
+  scm_gc_thread_push_allocation_limit (limit);
+}
+
+static void
+pop_allocation_limit (void *nil)
+{
+  (void) nil;
+  scm_gc_thread_pop_allocation_limit ();
+}
+
+SCM_DEFINE_STATIC (scm_call_with_heap_allocation_limit,
+            "call-with-heap-allocation-limit", 2, 0, 0,
+	    (SCM limit, SCM thunk),
+            "Call @var{thunk} in an environment in which the heap limit has\n"
+            "been reduced to @var{limit} additional bytes.  If the limit is\n"
+            "reached, a out of memory exception is raised.")
+#define FUNC_NAME s_scm_call_with_heap_allocation_limit
+{
+  SCM ret = SCM_UNDEFINED;
+  SCM lim = scm_gc_make_allocation_limit (limit);
+
+  scm_dynwind_begin (SCM_F_DYNWIND_REWINDABLE);
+
+  scm_dynwind_rewind_handler_with_scm (push_allocation_limit, lim,
+                                       SCM_F_WIND_EXPLICITLY);
+  scm_dynwind_unwind_handler (pop_allocation_limit, NULL,
+                              SCM_F_WIND_EXPLICITLY);
+
+  ret = scm_call_0 (thunk);
+
+  scm_dynwind_end ();
+
+  return ret;
+}
+#undef FUNC_NAME
+
 
 /*
  * Initialize
