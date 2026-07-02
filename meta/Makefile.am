@@ -80,7 +80,6 @@ substitute =									\
 	 -e "s|[@]sitedir[@]|$(sitedir)|g"					\
 	 -e "s|[@]guile[@]|$$guile|g"						\
 	 -e "s|[@]guild[@]|$$guild|g"						\
-	 -e "s|[@]top_builddir_absolute[@]|$(top_builddir_absolute)|g"		\
 	 -e "s|[@]installed_guile[@]|$$installed_guile|g"
 
 # Substitutions for dependencies that appear in 'guile-3.0.pc'.
