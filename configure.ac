@@ -101,6 +101,19 @@ case "$target_cpu" in
     *) AC_MSG_RESULT([no]) ;;
 esac
 
+AC_MSG_CHECKING([whether the compiler supports -flto=auto])
+old_CFLAGS="$CFLAGS"
+LTO_CFLAGS="-flto=auto"
+CFLAGS="$CFLAGS $LTO_CFLAGS"
+AC_LINK_IFELSE([AC_LANG_PROGRAM([int foo;], [])],, [LTO_CFLAGS=])
+CFLAGS="$old_CFLAGS"
+if test -n "$LTO_CFLAGS"; then
+  AC_MSG_RESULT([yes])
+else
+  AC_MSG_RESULT([no])
+fi
+
+if ! test "$LTO_CFLAGS" = -flto=auto; then
 AC_MSG_CHECKING([whether the compiler supports -flto])
 old_CFLAGS="$CFLAGS"
 LTO_CFLAGS="-flto"
@@ -112,17 +125,16 @@ if test -n "$LTO_CFLAGS"; then
 else
   AC_MSG_RESULT([no])
 fi
+fi
 
 # https://lintian.debian.org/tags/no-code-sections.html
 if test "$LTO_CFLAGS"; then
-  if ! test "$LTO_CFLAGS" = -flto; then # currently expected below
-    AC_MSG_ERROR([LTO_CFLAGS wasn't just -flto])
-  fi
   AC_MSG_CHECKING([whether the compiler supports -ffat-lto-objects])
   old_CFLAGS="$CFLAGS"
-  LTO_CFLAGS="-flto -ffat-lto-objects"
+  old_LTO_CFLAGS="$LTO_CFLAGS"
+  LTO_CFLAGS="$LTO_CFLAGS -ffat-lto-objects"
   CFLAGS="$CFLAGS $LTO_CFLAGS"
-  AC_LINK_IFELSE([AC_LANG_PROGRAM([int foo;], [])],, [LTO_CFLAGS=-flto])
+  AC_LINK_IFELSE([AC_LANG_PROGRAM([int foo;], [])],, [LTO_CFLAGS="$old_LTO_CFLAGS"])
   CFLAGS="$old_CFLAGS"
   if test -n "$LTO_CFLAGS"; then
     AC_MSG_RESULT([yes])
