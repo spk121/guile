@@ -235,28 +235,28 @@ symbol_lookup_predicate_fn (SCM sym, void *closure)
   return 0;
 }
  
+static inline SCM
+make_interned_symbol (SCM str, scm_t_hash str_hash)
+{
+  SCM symbol = scm_i_make_symbol (str, 0, str_hash);
+
+  /* Might return a different symbol, if another one was interned at
+     the same time.  */
+  return scm_c_weak_set_add_x (symbols, str_hash,
+                               symbol_lookup_predicate_fn,
+                               SCM_UNPACK_POINTER (symbol), symbol);
+}
+
 static SCM
 scm_i_str2symbol (SCM str)
 {
-  SCM symbol;
   scm_t_hash raw_hash = scm_i_string_hash (str);
+  SCM symbol = lookup_interned_symbol (str, raw_hash);
 
-  symbol = lookup_interned_symbol (str, raw_hash);
   if (scm_is_true (symbol))
     return symbol;
-  else
-    {
-      /* The symbol was not found, create it.  */
-      symbol = scm_i_make_symbol (str, 0, raw_hash);
-
-      /* Might return a different symbol, if another one was interned at
-         the same time.  */
-      return scm_c_weak_set_add_x (symbols, raw_hash,
-                                   symbol_lookup_predicate_fn,
-                                   SCM_UNPACK_POINTER (symbol), symbol);
-    }
+  return make_interned_symbol (str, raw_hash);
 }
-
 
 static SCM
 scm_i_str2uninterned_symbol (SCM str)
@@ -416,21 +416,14 @@ scm_from_latin1_symbol (const char *sym)
 SCM
 scm_from_latin1_symboln (const char *sym, size_t len)
 {
-  scm_t_hash hash;
-  SCM ret;
-
   if (len == (size_t) -1)
     len = strlen (sym);
-  hash = scm_i_latin1_string_hash (sym, len);
+  const scm_t_hash hash = scm_i_latin1_string_hash (sym, len);
 
-  ret = lookup_interned_latin1_symbol (sym, len, hash);
-  if (scm_is_false (ret))
-    {
-      SCM str = scm_from_latin1_stringn (sym, len);
-      ret = scm_i_str2symbol (str);
-    }
-
-  return ret;
+  SCM ret = lookup_interned_latin1_symbol (sym, len, hash);
+  if (scm_is_true (ret))
+    return ret;
+  return make_interned_symbol (scm_from_latin1_stringn (sym, len), hash);
 }
 
 SCM
@@ -442,21 +435,14 @@ scm_from_utf8_symbol (const char *sym)
 SCM
 scm_from_utf8_symboln (const char *sym, size_t len)
 {
-  scm_t_hash hash;
-  SCM ret;
-
   if (len == (size_t) -1)
     len = strlen (sym);
-  hash = scm_i_utf8_string_hash (sym, len);
+  const scm_t_hash hash = scm_i_utf8_string_hash (sym, len);
 
-  ret = lookup_interned_utf8_symbol (sym, len, hash);
-  if (scm_is_false (ret))
-    {
-      SCM str = scm_from_utf8_stringn (sym, len);
-      ret = scm_i_str2symbol (str);
-    }
-
-  return ret;
+  SCM ret = lookup_interned_utf8_symbol (sym, len, hash);
+  if (scm_is_true (ret))
+    return ret;
+  return make_interned_symbol (scm_from_utf8_stringn (sym, len), hash);
 }
 
 void
