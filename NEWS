@@ -75,6 +75,8 @@ as with many SRFI-13 functions.
 
 * Bug fixes
 
+** Display and write of inspect meta-command were not working
+
 ** Add missing implementation of program-arities in (system vm program)
   (https://codeberg.org/guile/guile/issues/55)
 
