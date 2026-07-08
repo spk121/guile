@@ -2482,7 +2482,11 @@
                (let* ((tmp e) (tmp-1 ($sc-dispatch tmp '(_ any any))))
                  (if tmp-1
                      (apply (lambda (test then)
-                              (build-conditional s (expand test r w mod) (expand then r w mod) (build-void no-source)))
+                              (build-conditional
+                               s
+                               (expand test r w mod)
+                               (expand (list (make-syntax 'let '((top)) '(hygiene guile)) '() then) r w mod)
+                               (build-void no-source)))
                             tmp-1)
                      (let ((tmp-1 ($sc-dispatch tmp '(_ any any any))))
                        (if tmp-1
@@ -2490,8 +2494,8 @@
                                     (build-conditional
                                      s
                                      (expand test r w mod)
-                                     (expand then r w mod)
-                                     (expand else r w mod)))
+                                     (expand (list (make-syntax 'let '((top)) '(hygiene guile)) '() then) r w mod)
+                                     (expand (list (make-syntax 'let '((top)) '(hygiene guile)) '() else) r w mod)))
                                   tmp-1)
                            (syntax-violation #f "source expression failed to match any pattern" tmp)))))))
             (expand-syntax-case

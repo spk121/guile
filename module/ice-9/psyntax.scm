@@ -2628,14 +2628,14 @@
        (build-conditional
         s
         (expand #'test r w mod)
-        (expand #'then r w mod)
+        (expand #'(let () then) r w mod)
         (build-void no-source)))
       ((_ test then else)
        (build-conditional
         s
         (expand #'test r w mod)
-        (expand #'then r w mod)
-        (expand #'else r w mod)))))
+        (expand #'(let () then) r w mod)
+        (expand #'(let () else) r w mod)))))
 
   (define expand-syntax-case
     (let ()

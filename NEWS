@@ -9,6 +9,20 @@ Changes in 3.0.12 (since 3.0.11)
 
 * Notable changes
 
+** "Letify" conditional branches during expansion
+
+The expander now `letify' arms of a conditional.
+
+For example, this used to be illegal:
+
+ `(if x (begin (define y 1) y) (begin (define z 2) z))'
+
+but now it expands to:
+
+  `(if x (let () (define y 1) y) (let () (define z 2) z))'
+
+which is legal.
+
 ** Quote characters in read symbols are now deprecated
 
 Warnings will be emitted by the reader when encountering symbols like:

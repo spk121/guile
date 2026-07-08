@@ -1,6 +1,6 @@
 ;;;; syncase.test --- test suite for (ice-9 syncase)            -*- scheme -*-
 ;;;;
-;;;; 	Copyright (C) 2001, 2006, 2009, 2010, 2011, 2013, 2015 Free Software Foundation, Inc.
+;;;; 	Copyright (C) 2001, 2006, 2009, 2010, 2011, 2013, 2015, 2026 Free Software Foundation, Inc.
 ;;;; 
 ;;;; This library is free software; you can redistribute it and/or
 ;;;; modify it under the terms of the GNU Lesser General Public
@@ -322,3 +322,9 @@
                   (define* (b) (set! a a)))))))
         (define-foo a c)))
     #t))
+
+(pass-if-equal "define in conditional arms"
+    '(if x (let () (define y 1) y) (let () (define z 2) z))
+  (decompile
+   (macroexpand '(if x (begin (define y 1) y) (begin (define z 2) z)))
+   #:from 'tree-il #:to 'scheme))
