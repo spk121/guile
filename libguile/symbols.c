@@ -23,6 +23,7 @@
 #  include <config.h>
 #endif
 
+#include <assert.h>
 #include <string.h>
 #include <unistr.h>
 
@@ -334,11 +335,6 @@ SCM_DEFINE (scm_string_ci_to_symbol, "string-ci->symbol", 1, 0, 0,
 }
 #undef FUNC_NAME
 
-/* The default prefix for `gensym'd symbols.  */
-static SCM default_gensym_prefix;
-
-#define MAX_PREFIX_LENGTH 30
-
 SCM_DEFINE (scm_gensym, "gensym", 0, 1, 0,
             (SCM prefix),
 	    "Create a new symbol with a name constructed from a prefix and\n"
@@ -348,24 +344,26 @@ SCM_DEFINE (scm_gensym, "gensym", 0, 1, 0,
 	    "resetting the counter.")
 #define FUNC_NAME s_scm_gensym
 {
-  static int gensym_counter = 0;
-  
-  SCM suffix, name;
-  int n, n_digits;
-  char buf[SCM_INTBUFLEN];
-
-  if (SCM_UNBNDP (prefix))
-    prefix = default_gensym_prefix;
+  static uintmax_t gensym_counter = 0;
 
   /* mutex in case another thread looks and incs at the exact same moment */
+  assert (gensym_counter != UINTMAX_MAX);
   scm_i_scm_pthread_mutex_lock (&scm_i_misc_mutex);
-  n = gensym_counter++;
+  const uintmax_t n = gensym_counter++;
   scm_i_pthread_mutex_unlock (&scm_i_misc_mutex);
 
-  n_digits = scm_iint2str (n, 10, buf);
-  suffix = scm_from_latin1_stringn (buf, n_digits);
-  name = scm_string_append (scm_list_2 (prefix, suffix));
-  return scm_string_to_symbol (name);
+  if (SCM_UNBNDP (prefix))
+    {
+      char sym[SCM_INTBUFLEN + 2] = " g";
+      size_t written = 2;
+      written += scm_iuint2str (n, 10, sym + written);
+      return scm_from_latin1_symboln (sym, written);
+    }
+
+  char suffix_buf[SCM_INTBUFLEN];
+  const size_t written = scm_iuint2str (n, 10, suffix_buf);
+  SCM suffix = scm_from_latin1_stringn (suffix_buf, written);
+  return scm_string_to_symbol (scm_string_append (scm_list_2 (prefix, suffix)));
 }
 #undef FUNC_NAME
 
@@ -456,6 +454,4 @@ void
 scm_init_symbols ()
 {
 #include "symbols.x"
-
-  default_gensym_prefix = scm_from_latin1_string (" g");
 }

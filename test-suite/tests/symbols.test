@@ -17,8 +17,9 @@
 ;;;; Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
 
 (define-module (test-suite test-symbols)
-  #:use-module (test-suite lib)
-  #:use-module (ice-9 documentation))
+  #:use-module (ice-9 documentation)
+  #:use-module ((ice-9 regex) #:select (regexp-match? string-match))
+  #:use-module (test-suite lib))
 
 
 ;;;
@@ -143,14 +144,19 @@
   (pass-if "documented?"
     (documented? gensym))
 
-  (pass-if "produces a symbol"
-    (symbol? (gensym)))
+  (let ((sym (gensym)))
+    (pass-if "produces a symbol" (symbol? sym))
+    (pass-if "has expected format"
+      (regexp-match? (string-match "^ g[0-9]+$" (symbol->string sym)))))
 
   (pass-if "produces a fresh symbol"
     (not (eq? (gensym) (gensym))))
 
-  (pass-if "accepts a string prefix"
-    (symbol? (gensym "foo")))
+  (with-test-prefix "accepts a string prefix"
+    (let ((sym (gensym "foo")))
+      (pass-if (symbol? (gensym "foo")))
+      (pass-if (regexp-match? (string-match "^foo[0-9]+$"
+                                            (symbol->string sym))))))
 
   (pass-if-exception "does not accept a symbol prefix"
     exception:wrong-type-arg
