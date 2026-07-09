@@ -173,14 +173,13 @@
                       (record-constructor
                        (make-record-constructor-descriptor
                         record-name #,parent-cd #,protocol)))
-                    (define dummy
+                    (define predicate-name
                       (let ()
-                        (register-record-type 
+                        (register-record-type
                          (quote record-name)
-                         record-name (make-record-constructor-descriptor 
+                         record-name (make-record-constructor-descriptor
                                       record-name #,parent-cd #,protocol))
-                        'dummy))
-                    (define predicate-name (record-predicate record-name))
+                        (record-predicate record-name)))
                     #,@field-accessors
                     #,@field-mutators))]
              [((fields record-fields ...) . rest)
