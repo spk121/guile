@@ -17,8 +17,10 @@
 ;;;; Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
 
 (define-module (test-suite test-modules)
-  #:use-module (srfi srfi-1)
+  #:use-module ((ice-9 regex) #:select (regexp-match? string-match))
   #:use-module ((ice-9 streams) #:prefix s:)  ; for test purposes
+  #:use-module (srfi srfi-1)
+  #:use-module ((system foreign) #:select (sizeof uintptr_t))
   #:use-module (test-suite lib))
 
 
@@ -32,6 +34,38 @@
 ;;;
 
 (with-test-prefix "foundations"
+
+  (with-test-prefix "module-gensym"
+    ;; These must not change during a stable series.
+    (define (mod-sym-ok? expected actual)
+      (let* ((exp-parts (string-split (symbol->string expected) #\-))
+             (act-parts (string-split (symbol->string actual) #\-)))
+        (pass-if-equal 3 (length exp-parts))
+        (pass-if-equal 3 (length act-parts))
+        (pass-if-equal (first exp-parts) (first act-parts))
+        (pass-if-equal (second exp-parts) (second act-parts))
+        (pass-if (regexp-match? (string-match "^[0-9a-f]+$"
+                                              (third act-parts))))))
+    (define (symstrs . strs)
+      (string->symbol (apply string-append strs)))
+    ;; Exact final integer value isn't relevant.
+    (let* ((hash-size (sizeof uintptr_t))
+           (test-mod-hash
+            (case hash-size
+              ((4) "ecddb6d")
+              ((8) "6cee7e7f7f8b323")
+              (else (error "Unexpected uintptr_t size:" hash-size))))
+           (guile-hash
+            (case hash-size
+              ((4) "e838bff")
+              ((8) "680b775fb37a463")
+              (else (error "Unexpected uintptr_t size:" hash-size)))))
+      (mod-sym-ok? (symstrs " mg-" test-mod-hash "-0")
+                   (module-gensym))
+      (mod-sym-ok? (symstrs "x-" test-mod-hash "-0")
+                   (module-gensym "x"))
+      (mod-sym-ok? (symstrs "x-" guile-hash "-0")
+                   (module-gensym "x" (resolve-module '(guile))))))
 
   (pass-if "modules don't remain anonymous"
     ;; This is a requirement for `psyntax': it stores module names and relies

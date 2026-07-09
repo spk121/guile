@@ -3206,20 +3206,28 @@ interfaces are added to the imports list."
                (nested-define-module! (resolve-module '() #f) name mod)))
             (accessor mod))))))
 
-(define* (module-gensym #:optional (id " mg") (m (current-module)))
-  "Return a fresh symbol in the context of module M, based on ID (a
+(define module-gensym
+  (let ()
+    (define (uid m)
+      (number->string (module-generate-unique-id! m) 16))
+    (define (mid m)
+      (number->string (hash (module-name m) most-positive-fixnum) 16))
+    (case-lambda
+     "Return a fresh symbol in the context of module M, based on ID (a
 string or symbol).  As long as M is a valid module, this procedure is
 deterministic."
-  (define (->string number)
-    (number->string number 16))
-
-  (if m
-      (string->symbol
-       (string-append id "-"
-                      (->string (hash (module-name m) most-positive-fixnum))
-                      "-"
-                      (->string (module-generate-unique-id! m))))
-      (gensym id)))
+     ;; Note that (current-module) cannot be false at this point; see
+     ;; set-current-module above.
+     (()
+      (let ((m (current-module)))
+        (string->symbol (string-append " mg-" (mid m) "-" (uid m)))))
+     ((id)
+      (let ((m (current-module)))
+        (string->symbol (string-append id "-" (mid m) "-" (uid m)))))
+     ((id m)
+      (if m
+          (string->symbol (string-append id "-" (mid m) "-" (uid m)))
+          (gensym id))))))
 
 (define (make-modules-in module name)
   (or (nested-ref-module module name)
