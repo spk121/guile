@@ -4782,7 +4782,9 @@ R7RS."
 ;;; modules, removing them from the (guile) module.
 ;;;
 
-(define-module (system syntax internal))
+(save-module-excursion
+ (lambda ()
+   (define-module (system syntax internal))))
 
 (let ()
   (define (steal-bindings! from to ids)
