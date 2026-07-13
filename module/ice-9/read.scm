@@ -518,11 +518,11 @@ WARNING: Consider using extended symbols notation: #{~A}#\n"
                        (lp (cdr alist))))))
           (cond
            ((= len 1) ch)
-           ((and (= len 2) (eqv? (string-ref tok 1) dotted-circle))
+           ((and (= len 2) (eqv? (string-ref tok 0) dotted-circle))
             ;; Ignore dotted circles, which may be used to keep
             ;; combining characters from combining with the backslash in
             ;; #\charname.
-            ch)
+            (string-ref tok 1))
            ((and (<= (char->integer #\0) (char->integer ch) (char->integer #\7))
                  (string->number tok 8))
             ;; Specifying a codepoint as an octal value.

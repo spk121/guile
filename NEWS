@@ -107,6 +107,11 @@ as with many SRFI-13 functions.
 
 * Bug fixes
 
+** Fix dotted-circle combining character literals
+
+The Scheme reader wrongly assume the offset of the dotted-circle in the
+read token.  This bug was not present in the C reader.
+
 ** Fix CPS lowering of string-ref on shared-strings
    (<https://codeberg.org/guile/guile/issues/231)
 

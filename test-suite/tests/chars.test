@@ -320,4 +320,22 @@
       (let ((x (integer->char #x0353))) ; COMBINING X BELOW
         (string=?
          (with-output-to-string (lambda () (write x)))
-         "#\\◌͓")))))
+         "#\\◌͓")))
+
+    (pass-if "combining accent literal is read correctly"
+      (let ((accent (integer->char #x030f)))
+        (char=?
+         accent
+         (call-with-input-string
+             (string #\# #\\ #\x030f)    ; COMBINING DOUBLE GRAVE ACCENT
+           read))))
+
+    (pass-if "combining accent over dotted circle is read correctly"
+      (let ((accent (integer->char #x030f)))
+        (char=?
+         accent
+         (call-with-input-string
+             (string #\# #\\
+                     #\◌                ; DOTTED CIRCLE
+                     #\x030f)           ; COMBINING DOUBLE GRAVE ACCENT
+           read))))))
