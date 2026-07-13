@@ -320,8 +320,10 @@ fail.  This only affects test reporting, not test execution."
   "Returns the property value associated with the @var{pname} property name.
 If there is no value associated with @var{pname} return @var{default}, or
 @code{#f} if @var{default} is not specified."
-  (or (assoc-ref (test-runner-result-alist runner) pname)
-      default))
+  (match (assoc pname (test-runner-result-alist runner))
+    ((key . value)
+     value)
+    (#f default)))
 
 (define (test-result-set! runner pname value)
   "Sets the property value associated with the @var{pname} property name to
@@ -417,10 +419,12 @@ instead."
   "Do nothing."
   #f)
 
+(define nothing (list 'nothing))
+
 (define (test-on-test-end-simple runner)
   "Log that test is done."
   (define (maybe-print-prop prop pretty? code)
-    (let* ((default (list))
+    (let* ((default nothing)
            (val (test-result-ref runner prop default)))
       (unless (eq? val default)
         (format #t "~a: ~@?~&" prop code val))))
