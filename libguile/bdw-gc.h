@@ -62,14 +62,14 @@
    is, it was not resurrected by a finalizer.
    */
 #ifdef HAVE_GC_REGISTER_LONG_LINK
-#  define SCM_I_REGISTER_LINK(link, obj)                        \
+#  define SCM_I_REGISTER_DISAPPEARING_LINK(link, obj)           \
   ((SCM_I_IS_POINTER_TO_THE_HEAP (obj))                         \
    ? GC_REGISTER_LONG_LINK ((link), (obj))                      \
    : 0)
-#  define SCM_I_MOVE_LINK GC_move_long_link
-#  define SCM_I_UNREGISTER_LINK GC_unregister_long_link
+#  define SCM_I_MOVE_DISAPPEARING_LINK GC_move_long_link
+#  define SCM_I_UNREGISTER_DISAPPEARING_LINK GC_unregister_long_link
 #else
-#  define SCM_I_REGISTER_LINK(link, obj)                        \
+#  define SCM_I_REGISTER_DISAPPEARING_LINK(link, obj)           \
   ((SCM_I_IS_POINTER_TO_THE_HEAP (obj))                         \
    ? GC_GENERAL_REGISTER_DISAPPEARING_LINK ((link), (obj))      \
    : 0)
@@ -81,8 +81,8 @@ GC_move_disappearing_link (void **from, void **to)
   SCM_I_REGISTER_DISAPPEARING_LINK (to, *to);
 }
 #  endif
-#  define SCM_I_MOVE_LINK GC_move_disappearing_link
-#  define SCM_I_UNREGISTER_LINK GC_unregister_disappearing_link
+#  define SCM_I_MOVE_DISAPPEARING_LINK GC_move_disappearing_link
+#  define SCM_I_UNREGISTER_DISAPPEARING_LINK GC_unregister_disappearing_link
 #endif
 
 #endif /* SCM_BDW_GC_H */
