@@ -2159,12 +2159,18 @@ scm_ungetc (scm_t_wchar c, SCM port)
 void 
 scm_ungets (const char *s, int n, SCM port)
 {
+  // For-xy-release: change n to size_t?
+
   /* This is simple minded and inefficient, but unreading strings is
    * probably not a common operation, and remember that line and
    * column numbers have to be handled...
    *
    * Please feel free to write an optimized version!
    */
+
+  if (n < 0)
+    scm_out_of_range ("scm_ungets", scm_from_int (n));
+
   while (n--)
     scm_ungetc (s[n], port);
 }
