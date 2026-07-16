@@ -15,6 +15,10 @@ This document describes the typical release process.
 
 - ~M-x debbugs-gnu~ or http://bugs.gnu.org/guile
 
+** If the release allows breaking changes (increments X or Y in X.Y.Z)
+
+- Examine ~git grep For-xy-release:~.
+
 ** Optionally, Update Gnulib
 
 The commit log's first line should be "Update Gnulib to X", where X is

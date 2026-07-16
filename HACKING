@@ -298,3 +298,14 @@ The follwing syllables also have a technical meaning:
   str   - this denotes a zero terminated C string
 
   mem   - a C string with an explicit count
+
+Backward incompatible changes ========================================
+
+When you notice a backward incompatible change we might like to make
+(currently only in a release that increments the X.Y.Z X or Y version),
+you can annotate it with a "For-xy-release" comment so that it'll be
+easy to find and evaluate when we're preparing for such a release, e.g.:
+
+  // For-xy-release: change n to size_t
+
+  ;; For-xy-releae: round sleep result correctly
