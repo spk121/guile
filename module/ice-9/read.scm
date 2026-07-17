@@ -295,7 +295,7 @@
 
   (define (warn-about-quoted-symbol sym linum-then column-then)
     (format (current-warning-port)
-            "WARNING: ~A:~S:~S: Quote characer (') is deprecated in symbols: ~A
+            "WARNING: ~A:~S:~S: Quote character (') is deprecated in symbols: ~A
 WARNING: Consider using extended symbols notation: #{~A}#\n"
             filename (1+ linum-then) (1- column-then)
             sym sym))
