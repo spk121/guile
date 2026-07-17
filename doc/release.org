@@ -3,13 +3,17 @@
 #+STARTUP: content
 #+EMAIL: ludo@gnu.org
 
-This document describes the typical release process for Guile 3.0.
+This document describes the typical release process.
 
-* Preparing & uploading the tarball
+* Preparing
 
-** M-x debbugs-gnu
+** Consider issues/bugs for an idea of things to fix.
 
-… or http://bugs.gnu.org/guile, for an idea of things to fix.
+- https://codeberg.org/guile/guile/milestones
+
+- https://codeberg.org/guile/guile/issues
+
+- ~M-x debbugs-gnu~ or http://bugs.gnu.org/guile
 
 ** Optionally, Update Gnulib
 
@@ -52,6 +56,8 @@ top-level such as:
   - You can also send a link to the latest tarball to [[https://lists.gnu.org/mailman/listinfo/platform-testers][platform-testers]].
     This will allow readers to test on possibly weird platforms and
     report any bugs.
+
+* Releasing
 
 ** Update `GUILE-VERSION'
 
@@ -115,7 +121,7 @@ expected:
 
 You're almost done!
 
-* Announcements
+* Announcing
 
 First, re-read the GNU Maintainers Guide on this topic (info "(maintain)
 Announcements").
@@ -164,7 +170,7 @@ Send to these places, preferably in the morning on a working day (UTC):
 
 
 
-Copyright © 2011, 2012, 2013, 2017, 2018, 2025 Free Software Foundation, Inc.
+Copyright © 2011, 2012, 2013, 2017, 2018, 2025-2026 Free Software Foundation, Inc.
 
   Copying and distribution of this file, with or without modification,
   are permitted in any medium without royalty provided the copyright
