@@ -820,10 +820,10 @@
                    ($throw src 'raise-range-error out-of-range (val))))
       (let$ body (in-range sval))
       (letk k ($kargs () () ,body))
-      (letk k' ($kargs () ()
+      (letk k* ($kargs () ()
                  ($branch k kbad src 's64-imm-< lo (sval))))
       (build-term
-        ($branch k' kbad src 'imm-s64-< hi (sval)))))
+        ($branch k* kbad src 'imm-s64-< hi (sval)))))
   (define (integer-unboxer lo hi)
     (lambda (cps src val have-val)
       (cond
@@ -1081,10 +1081,10 @@
 
 (define (convert-shift cps k src op param obj idx)
   (with-cps cps
-    (letv idx')
-    (letk k' ($kargs ('idx) (idx')
-               ($continue k src ($primcall op param (obj idx')))))
-    (build-term ($continue k' src ($primcall 'scm->u64 #f (idx))))))
+    (letv idx2)
+    (letk k* ($kargs ('idx) (idx2)
+               ($continue k src ($primcall op param (obj idx2)))))
+    (build-term ($continue k* src ($primcall 'scm->u64 #f (idx))))))
 
 (define-primcall-converter rsh convert-shift)
 (define-primcall-converter lsh convert-shift)
