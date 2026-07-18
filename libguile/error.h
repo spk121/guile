@@ -56,6 +56,8 @@ SCM_API void scm_syserror (const char *subr) SCM_NORETURN;
 SCM_API void scm_syserror_msg (const char *subr, const char *message,
 			       SCM args, int eno) SCM_NORETURN;
 SCM_API void scm_num_overflow (const char *subr) SCM_NORETURN;
+SCM_INTERNAL void scm_i_num_overflow_msg (const char *subr, const char *msg)
+     SCM_NORETURN;
 SCM_API void scm_out_of_range (const char *subr, SCM bad_value)
      SCM_NORETURN;
 SCM_API void scm_out_of_range_pos (const char *subr, SCM bad_value, SCM pos)
@@ -123,5 +125,12 @@ SCM_INTERNAL void scm_init_error (void);
 #define SCM_WRONG_TYPE_ARG(pos, obj) \
   do { scm_wrong_type_arg (FUNC_NAME, pos, obj); } while (0)
 
+
+
+#define SCM_I_CHECK_ADD(x, y, dest, subr, msg)           \
+  ({                                                     \
+    if (SCM_UNLIKELY (!INT_ADD_OK ((x), (y), (dest))))   \
+      scm_i_num_overflow_msg ((subr), (msg));            \
+  })
 
 #endif  /* SCM_ERROR_H */

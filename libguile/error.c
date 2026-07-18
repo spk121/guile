@@ -185,14 +185,17 @@ scm_syserror_msg (const char *subr, const char *message, SCM args, int eno)
 }
 
 SCM_GLOBAL_SYMBOL (scm_num_overflow_key, "numerical-overflow");
+
+void
+scm_i_num_overflow_msg (const char *subr, const char *msg)
+{
+  scm_error (scm_num_overflow_key, subr, msg, SCM_BOOL_F, SCM_BOOL_F);
+}
+
 void
 scm_num_overflow (const char *subr)
 {
-  scm_error (scm_num_overflow_key,
-	     subr,
-	     "Numerical overflow",
-	     SCM_BOOL_F,
-	     SCM_BOOL_F);
+  scm_i_num_overflow_msg (subr, "Numerical overflow");
 }
 
 SCM_GLOBAL_SYMBOL (scm_out_of_range_key, "out-of-range");

@@ -1262,10 +1262,13 @@
 
   (with-test-prefix "output"
 
-    (pass-if "x"
+    (define (column-for-display s)
       (let ((port (open-output-string)))
-        (display "x" port)
-        (= 1 (port-column port))))
+        (display "é" port)
+        (port-column port)))
+
+    (pass-if-equal "x" 1 (column-for-display "x"))
+    (pass-if-equal "é" 1 (column-for-display "é"))
 
     (pass-if "\\a"
       (let ((port (open-output-string)))
