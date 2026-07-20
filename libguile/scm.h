@@ -788,6 +788,39 @@ enum scm_tc8_tags
 #define SCM_LIKELY(_expr)    SCM_EXPECT ((_expr), 1)
 #define SCM_UNLIKELY(_expr)  SCM_EXPECT ((_expr), 0)
 
+/* Use SCM_UNREACHABLE() to hint the compiler that a code path can not
+   be reached.  Use it with care, since if the path is indeed reachable,
+   it is undefined behavior.  */
+#if defined(__GNUC__) && defined(__has_builtin) && __has_builtin(__builtin_unreachable)
+#  define SCM_UNREACHABLE() __builtin_unreachable ()
+#else
+#  define SCM_UNREACHABLE() do { } while (0)
+#endif
+
+/* Use SCM_ASSUME(EXPR) to tell the compiler to assume that EXPR is
+   true.  This is useful to help the compiler make assumptions.  Use
+   with care since if an assumption is not held, the behavior is undefined.
+
+   If NDEBUG is defined, then Guile abort if EXPR is not true.  */
+#ifndef NDEBUG
+#  define SCM_ASSUME(_expr)                     \
+  if (!(_expr))                                 \
+    SCM_UNREACHABLE()
+#else
+#  include <stdio.h>
+#  include <stdlib.h>
+#  define SCM_ASSUME(_expr)                                             \
+  do {                                                                  \
+    if (!(_expr))                                                       \
+      {                                                                 \
+        fprintf (stderr, "%s:%d: assumption failed\n",                  \
+                 __FILE__, __LINE__);                                   \
+        abort();                                                        \
+      }                                                                 \
+  } while (0)
+#endif  /* NDEBUG */
+
+
 /* The SCM_ALIGNED macro, when defined, can be used to instruct the
    compiler to honor the given alignment constraint.  Sun Studio
    supports alignment since Sun Studio 12.  */

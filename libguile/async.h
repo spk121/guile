@@ -59,6 +59,8 @@ SCM_INTERNAL int scm_i_prepare_to_wait_on_cond (scm_thread *,
 SCM_INTERNAL void scm_i_async_push (scm_thread *t, SCM proc);
 SCM_INTERNAL SCM scm_i_async_pop (scm_thread *t);
 
+SCM_INTERNAL void scm_async_tick_with_thread (scm_thread *t);
+
 SCM_INTERNAL void scm_init_async (void);
 
 #endif  /* SCM_ASYNC_H */

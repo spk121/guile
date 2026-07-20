@@ -291,13 +291,19 @@ SCM_PRIMITIVE_GENERIC (scm_i_equal_p, "equal?", 0, 2, 1,
 }
 #undef FUNC_NAME
 
-SCM
-scm_equal_p (SCM x, SCM y)
-#define FUNC_NAME s_scm_i_equal_p
+static SCM do_scm_equal_p (scm_thread *t, SCM x, SCM y)
 {
+  /* SCM_CHECK_STACK will call SCM_I_CURRENT_THREAD to validate that the
+     C stack has not exceed a limit.  The compiler might not be able to
+     infer that t == SCM_I_CURRENT_THREAD, but we know this to be true,
+     since SCM_I_CURRENT_THREAD is invariant.
+
+     On Linux, this removes uncessary calls to `__tls_get_addr'.  */
+  SCM_ASSUME (t == SCM_I_CURRENT_THREAD);
+
   SCM_CHECK_STACK;
  tailrecurse:
-  SCM_TICK;
+  scm_async_tick_with_thread (t);
   if (scm_is_eq (x, y))
     return SCM_BOOL_T;
   if (SCM_IMP (x))
@@ -306,7 +312,7 @@ scm_equal_p (SCM x, SCM y)
     return SCM_BOOL_F;
   if (scm_is_pair (x) && scm_is_pair (y))
     {
-      if (scm_is_false (scm_equal_p (SCM_CAR (x), SCM_CAR (y))))
+      if (scm_is_false (do_scm_equal_p (t, SCM_CAR (x), SCM_CAR (y))))
 	return SCM_BOOL_F;
       x = SCM_CDR(x);
       y = SCM_CDR(y);
@@ -380,11 +386,13 @@ scm_equal_p (SCM x, SCM y)
       return scm_i_vector_equal_p (x, y);
     case scm_tc7_syntax:
     syntax_equal_p:
-      if (scm_is_false (scm_equal_p (scm_syntax_wrap (x),
-                                     scm_syntax_wrap (y))))
+      if (scm_is_false (do_scm_equal_p (t,
+                                        scm_syntax_wrap (x),
+                                        scm_syntax_wrap (y))))
         return SCM_BOOL_F;
-      if (scm_is_false (scm_equal_p (scm_syntax_module (x),
-                                     scm_syntax_module (y))))
+      if (scm_is_false (do_scm_equal_p (t,
+                                        scm_syntax_module (x),
+                                        scm_syntax_module (y))))
         return SCM_BOOL_F;
       x = scm_syntax_expression (x);
       y = scm_syntax_expression (y);
@@ -395,12 +403,21 @@ scm_equal_p (SCM x, SCM y)
      here, as we can hit this case for any two objects of the same type that we
      think are distinct, like different symbols. */
   return SCM_BOOL_F;
-  
+
  generic_equal:
   if (SCM_UNPACK (g_scm_i_equal_p))
     return scm_call_2 (g_scm_i_equal_p, x, y);
   else
     return SCM_BOOL_F;
+}
+
+SCM
+scm_equal_p (SCM x, SCM y)
+#define FUNC_NAME s_scm_i_equal_p
+{
+  scm_thread *thread = SCM_I_CURRENT_THREAD;
+
+  return do_scm_equal_p (thread, x, y);
 }
 #undef FUNC_NAME
 

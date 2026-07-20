@@ -145,8 +145,12 @@ scm_i_async_pop (scm_thread *t)
 void
 scm_async_tick (void)
 {
-  scm_thread *t = SCM_I_CURRENT_THREAD;
+  scm_async_tick_with_thread (SCM_I_CURRENT_THREAD);
+}
 
+void
+scm_async_tick_with_thread (scm_thread *t)
+{
   if (t->block_asyncs)
     return;
 
