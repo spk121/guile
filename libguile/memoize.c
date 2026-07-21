@@ -823,13 +823,13 @@ SCM_DEFINE (scm_memoized_typecode, "memoized-typecode", 1, 0, 0,
 	    "Return the memoized typecode corresponding to the symbol @var{sym}.")
 #define FUNC_NAME s_scm_memoized_typecode
 {
-  int i;
-
   SCM_VALIDATE_SYMBOL (1, sym);
 
-  for (i = 0; i < sizeof(memoized_tags)/sizeof(const char*); i++)
-    if (strcmp (scm_i_symbol_chars (sym), memoized_tags[i]) == 0)
-      return scm_from_int32 (i);
+  const uint8_t *sym_s = (uint8_t *) scm_i_symbol_chars (sym);
+  const size_t sym_n = scm_i_symbol_length (sym);
+  for (size_t i = 0; i < sizeof(memoized_tags) / sizeof(const char*); i++)
+    if (scm_i_strmemcmp (memoized_tags[i], sym_s, sym_n) == 0)
+      return scm_from_size_t (i);
 
   return SCM_BOOL_F;
 }
