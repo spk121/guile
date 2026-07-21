@@ -2247,31 +2247,31 @@ SCM_DEFINE (scm_mknod, "mknod", 4, 0, 0,
 	    "The return value is unspecified.")
 #define FUNC_NAME s_scm_mknod
 {
-  int val;
-  const char *p;
-  int ctype = 0;
-
   SCM_VALIDATE_STRING (1, path);
   SCM_VALIDATE_SYMBOL (2, type);
 
-  p = scm_i_symbol_chars (type);
-  if (strcmp (p, "regular") == 0)
+  // scm_i_symbol_chars() throws if not Latin-1 so length is byte count
+  int ctype;
+  int val;
+  const uint8_t *type_s = (uint8_t *) scm_i_symbol_chars (type);
+  const size_t type_bn  = scm_i_symbol_length (type);
+  if (scm_i_strmemcmp ("regular", type_s, type_bn) == 0)
     ctype = S_IFREG;
-  else if (strcmp (p, "directory") == 0)
+  else if (scm_i_strmemcmp ("directory", type_s, type_bn) == 0)
     ctype = S_IFDIR;
 #ifdef S_IFLNK
   /* systems without symlinks probably don't have S_IFLNK defined */
-  else if (strcmp (p, "symlink") == 0)
+  else if (scm_i_strmemcmp ("symlink", type_s, type_bn) == 0)
     ctype = S_IFLNK;
 #endif
-  else if (strcmp (p, "block-special") == 0)
+  else if (scm_i_strmemcmp ("block-special", type_s, type_bn) == 0)
     ctype = S_IFBLK;
-  else if (strcmp (p, "char-special") == 0)
+  else if (scm_i_strmemcmp ("char-special", type_s, type_bn) == 0)
     ctype = S_IFCHR;
-  else if (strcmp (p, "fifo") == 0)
+  else if (scm_i_strmemcmp ("fifo", type_s, type_bn) == 0)
     ctype = S_IFIFO;
 #ifdef S_IFSOCK
-  else if (strcmp (p, "socket") == 0)
+  else if (scm_i_strmemcmp ("socket", type_s, type_bn) == 0)
     ctype = S_IFSOCK;
 #endif
   else
