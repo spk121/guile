@@ -155,6 +155,12 @@ symbols resembling numbers with large exponents like "9f470".
 
 Previously it would just attempt the call with a NULL service.
 
+** `scm_from_latin1_symboln' correctly handles symbols with embedded #\nul
+
+Previously it might not notice the difference between two symbols of the
+same length with the same characters before the null, e.g. #{happy\x0;one}
+and #{happy\x0;few}.
+
 * Documentation updates
 
 ** Document the legacy `dynamic-*' API

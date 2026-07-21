@@ -130,7 +130,7 @@ latin1_lookup_predicate_fn (SCM sym, void *closure)
   return scm_i_symbol_hash (sym) == data->string_hash
     && scm_i_is_narrow_symbol (sym)
     && scm_i_symbol_length (sym) == data->len
-    && strncmp (scm_i_symbol_chars (sym), data->str, data->len) == 0;
+    && memcmp (scm_i_symbol_chars (sym), data->str, data->len) == 0;
 }
 
 static SCM
