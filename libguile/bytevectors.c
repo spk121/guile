@@ -930,39 +930,26 @@ SCM_DEFINE (scm_u8_list_to_bytevector, "u8-list->bytevector", 1, 0, 0,
 	    "Turn @var{lst}, a list of octets, into a bytevector.")
 #define FUNC_NAME s_scm_u8_list_to_bytevector
 {
-  SCM bv, item;
-  size_t c_len, i;
-  uint8_t *c_bv;
-
+  size_t c_len;
   SCM_VALIDATE_LIST_COPYLEN (1, lst, c_len);
 
-  bv = make_bytevector (c_len, SCM_ARRAY_ELEMENT_TYPE_VU8);
-  c_bv = (uint8_t *) SCM_BYTEVECTOR_CONTENTS (bv);
+  SCM bv = make_bytevector (c_len, SCM_ARRAY_ELEMENT_TYPE_VU8);
+  uint8_t *c_bv = (uint8_t *) SCM_BYTEVECTOR_CONTENTS (bv);
 
-  for (i = 0; i < c_len; lst = SCM_CDR (lst), i++)
+  for (size_t i = 0; i < c_len; lst = SCM_CDR (lst), i++)
     {
-      item = SCM_CAR (lst);
+      SCM item = SCM_CAR (lst);
+      if (SCM_UNLIKELY (!SCM_I_INUMP (item)))
+        scm_wrong_type_arg_msg (FUNC_NAME, SCM_ARG1, item, "invalid list item");
 
-      if (SCM_LIKELY (SCM_I_INUMP (item)))
-	{
-	  scm_t_signed_bits c_item;
+      scm_t_signed_bits c_item = SCM_I_INUM (item);
+      if (SCM_UNLIKELY ((c_item < 0) || (c_item > 255)))
+        scm_wrong_type_arg_msg (FUNC_NAME, SCM_ARG1, item, "value not 0-255");
 
-	  c_item = SCM_I_INUM (item);
-	  if (SCM_LIKELY ((c_item >= 0) && (c_item < 256)))
-	    c_bv[i] = (uint8_t) c_item;
-	  else
-	    goto type_error;
-	}
-      else
-	goto type_error;
+      c_bv[i] = (uint8_t) c_item;
     }
 
   return bv;
-
- type_error:
-  scm_wrong_type_arg (FUNC_NAME, 1, item);
-
-  return SCM_BOOL_F;
 }
 #undef FUNC_NAME
 
