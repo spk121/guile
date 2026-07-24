@@ -1,6 +1,6 @@
 @c -*-texinfo-*-
 @c This is part of the GNU Guile Reference Manual.
-@c Copyright (C)  1996, 1997, 2000-2004, 2006-2017, 2019-2020, 2022-2023
+@c Copyright (C)  1996, 1997, 2000-2004, 2006-2017, 2019-2020, 2022-2023, 2026
 @c   Free Software Foundation, Inc.
 @c See the file guile.texi for copying conditions.
 
@@ -9574,7 +9574,7 @@ no matching entry the return is @code{#f}.
 
 @code{assq} compares keys with @code{eq?}, @code{assv} uses
 @code{eqv?} and @code{assoc} uses @code{equal?}.  See also SRFI-1
-which has an extended @code{assoc} (@ref{SRFI-1 Association Lists}).
+which has an extended @code{assoc} (@pxref{SRFI-1 Association Lists}).
 @end deffn
 
 @deffn {Scheme Procedure} assq-ref alist key
@@ -9742,15 +9742,17 @@ The following example shows how alists may be used in practice.
 @end lisp
 
 Other ways to create an alist are
+@findex acons
 @lisp
-(define capitals (@ref{x-acons,@code{acons}} "New York" "Albany"
+(define capitals (acons "New York" "Albany"
                         (acons "Oregon" "Salem"
                                (acons "Florida"  "Miami" '()))))
 @end lisp
 or
+@findex alist-copy
 @lisp
 (use-modules (srfi srfi-1)) ; for alist-copy
-(define capitals (@ref{x-alist-copy,@code{alist-copy}}
+(define capitals (alist-copy
                    '(("New York" . "Albany")
                      ("Oregon"   . "Salem")
                      ("Florida"  . "Miami"))))
