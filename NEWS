@@ -148,6 +148,9 @@ symbols resembling numbers with large exponents like "9f470".
 ** Integer division operators of flonum don't accept non-integer valued operands
    (<https://codeberg.org/guile/guile/issues/157>)
 
+** `u8-list->bytevector' now guards against concurrent list modification
+   Previously that could cause a crash.
+
 * Documentation updates
 
 ** Document the legacy `dynamic-*' API

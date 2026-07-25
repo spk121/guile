@@ -938,6 +938,10 @@ SCM_DEFINE (scm_u8_list_to_bytevector, "u8-list->bytevector", 1, 0, 0,
 
   for (size_t i = 0; i < c_len; lst = SCM_CDR (lst), i++)
     {
+      if (SCM_UNLIKELY(!scm_is_pair (lst)))
+        scm_wrong_type_arg_msg (FUNC_NAME, SCM_ARG1, lst,
+                                "improper list (was concurrently modified)");
+
       SCM item = SCM_CAR (lst);
       if (SCM_UNLIKELY (!SCM_I_INUMP (item)))
         scm_wrong_type_arg_msg (FUNC_NAME, SCM_ARG1, item, "invalid list item");
@@ -948,6 +952,10 @@ SCM_DEFINE (scm_u8_list_to_bytevector, "u8-list->bytevector", 1, 0, 0,
 
       c_bv[i] = (uint8_t) c_item;
     }
+
+  if (SCM_UNLIKELY (!scm_is_null (lst)))
+    scm_wrong_type_arg_msg (FUNC_NAME, SCM_ARG1, lst,
+                            "no null terminator (was concurrently modified)");
 
   return bv;
 }
