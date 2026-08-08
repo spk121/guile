@@ -218,6 +218,11 @@ Previously they might return the wrong answer, for example producing
 "abcabca" for (xsubstring "abcdefg" 0 7 3 6) when the correct answer is
 "defdefd".
 
+** `scm_take_locale_stringn' now always frees the pointer
+
+Previously it, and by extension `scm_take_locale_string' would not free
+the pointer if decoding failed.
+
 * Documentation updates
 
 ** Document the legacy `dynamic-*' API

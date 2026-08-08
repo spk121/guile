@@ -1740,11 +1740,10 @@ scm_from_port_stringn (const char *str, size_t len, SCM port)
 SCM
 scm_take_locale_stringn (char *str, size_t len)
 {
-  SCM res;
-
-  res = scm_from_locale_stringn (str, len);
-  free (str);
-
+  scm_dynwind_begin (0);
+  scm_dynwind_free (str);
+  SCM res = scm_from_locale_stringn (str, len);
+  scm_dynwind_end ();
   return res;
 }
 
