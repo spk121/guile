@@ -37,6 +37,7 @@
 
 #include "chars.h"
 #include "deprecation.h"
+#include "dynwind.h"
 #include "error.h"
 #include "generalized-vectors.h"
 #include "gsubr.h"
@@ -2454,11 +2455,14 @@ scm_i_allocate_string_pointers (SCM list)
   /* The list might have been modified in another thread, so
      we check LIST before each access.
    */
+  char *c_str = 0;
+  scm_dynwind_begin (0);
+  scm_dynwind_deref_free (&c_str);
   for (i = 0; i < list_len && scm_is_pair (list); i++)
     {
       SCM str = SCM_CAR (list);
       size_t len;  /* String length in bytes */
-      char *c_str = scm_to_locale_stringn (str, &len);
+      c_str = scm_to_locale_stringn (str, &len);
 
       /* OPTIMIZE-ME: Right now, scm_to_locale_stringn always uses
 	 scm_malloc to allocate the returned string, which must be
@@ -2470,9 +2474,11 @@ scm_i_allocate_string_pointers (SCM list)
       memcpy (result[i], c_str, len);
       result[i][len] = '\0';
       free (c_str);
+      c_str = 0;
 
       list = SCM_CDR (list);
     }
+  scm_dynwind_end ();
 
   return result;
 }
