@@ -1876,16 +1876,17 @@
   (let* ((haystack short-random-string)
          (hay-len (string-length haystack)))
     (do ((i 0 (1+ i))
-         (needle (random-string 1 4) (random-string 1 2)))
+         (needle (random-string 1 4) (random-string 1 4)))
         ((= i 10))
       ;; Include random starts/ends.  Already tested needle-start =
       ;; needle-len above
-      (let* ((hay-start (random (string-length needle)))
-             (hay-end (max 1 (+ (random (- hay-len hay-start)) hay-start)))
+      (let* ((hay-start (random hay-len))
+             (hay-end (max hay-start (+ hay-start (random (- hay-len hay-start)))))
              (needle-len (string-length needle))
              (needle-start (random needle-len))
-             (needle-end (max 1 (+ (random (- needle-len needle-start))
-                                   needle-start))))
+             (needle-end (max needle-start
+                              (+ needle-start
+                                 (random (- needle-len needle-start))))))
         (pass-if-equal (f-expected haystack needle)
             (f haystack needle))
         (pass-if-equal (f-expected haystack needle hay-start hay-end
