@@ -52,6 +52,11 @@ Any Guile provided module whose name's final symbol is `internal' or has
 `internal'' module, meaning that it may change backward incompatibly or
 be removed in any release.
 
+* Bug fixes
+
+** O(n²) behavior on the SRFI-41 streams constructed by deeply nested of `stream-append'
+   (<https://codeberg.org/guile/guile/issues/238>)
+
 * New interfaces and functionality
 
 ** New `endianness' argument to {read,write,make,parse}-c-struct

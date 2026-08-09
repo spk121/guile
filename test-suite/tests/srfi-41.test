@@ -241,6 +241,8 @@
                      (stream-append "four"))
   (pass-if "with one stream"
            (stream-equal? (stream-append strm123) strm123))
+  (pass-if "with one stream freshly allocated"
+    (not (eq? (stream-append strm123) strm123)))
   (pass-if "with two streams"
            (stream-equal? (stream-append strm123 strm123) (stream 1 2 3 1 2 3)))
   (pass-if "with three streams"
