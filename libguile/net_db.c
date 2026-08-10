@@ -607,12 +607,6 @@ SCM_DEFINE (scm_getaddrinfo, "getaddrinfo", 1, 5, 0,
   struct addrinfo c_hints, *c_result;
   SCM result = SCM_EOL;
 
-  if (scm_is_true (name))
-    SCM_VALIDATE_STRING (SCM_ARG1, name);
-
-  if (!SCM_UNBNDP (service) && scm_is_true (service))
-    SCM_VALIDATE_STRING (SCM_ARG2, service);
-
   scm_dynwind_begin (0);
 
   if (scm_is_string (name))
@@ -620,16 +614,25 @@ SCM_DEFINE (scm_getaddrinfo, "getaddrinfo", 1, 5, 0,
       c_name = scm_to_locale_string (name);
       scm_dynwind_free (c_name);
     }
+  else if (scm_is_false (name))
+    {
+      if (!scm_is_string (service))
+        scm_wrong_type_arg_msg (FUNC_NAME, SCM_ARG2, service,
+                                "string when name is #f");
+      c_name = NULL;
+    }
   else
-    c_name = NULL;
+    scm_wrong_type_arg_msg (FUNC_NAME, SCM_ARG1, name, "string or #f");
 
   if (scm_is_string (service))
     {
       c_service = scm_to_locale_string (service);
       scm_dynwind_free (c_service);
     }
-  else
+  else if (scm_is_false (service) || SCM_UNBNDP (service))
     c_service = NULL;
+  else
+    scm_wrong_type_arg_msg (FUNC_NAME, SCM_ARG2, service, "string or #f");
 
   memset (&c_hints, 0, sizeof (c_hints));
   if (!SCM_UNBNDP (hint_flags))

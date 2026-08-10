@@ -2762,7 +2762,7 @@ reentrant.
 The @code{getaddrinfo} procedure maps host and service names to socket addresses
 and associated information in a protocol-independent way.
 
-@deffn {Scheme Procedure} getaddrinfo name service [hint_flags [hint_family [hint_socktype [hint_protocol]]]]
+@deffn {Scheme Procedure} getaddrinfo name [service [hint_flags [hint_family [hint_socktype [hint_protocol]]]]]
 @deffnx {C Function} scm_getaddrinfo (name, service, hint_flags, hint_family, hint_socktype, hint_protocol)
 Return a list of @code{addrinfo} structures containing
 a socket address and associated information for host @var{name}
