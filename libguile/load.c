@@ -1246,11 +1246,11 @@ SCM_DEFINE (scm_primitive_load_path, "primitive-load-path", 0, 0, 1,
 	scm_error_num_args_subr (FUNC_NAME);
 
       filename = SCM_CAR (args);
-      SCM_VALIDATE_STRING (SCM_ARG1, filename);
 
       exception_on_not_found = len > 1 ? SCM_CADR (args) : SCM_UNDEFINED;
       depth = len > 2 ? SCM_CADDR (args) : scm_from_int (0);
     }
+  SCM_VALIDATE_STRING (SCM_ARG1, filename);
 
   if (SCM_UNBNDP (exception_on_not_found))
     exception_on_not_found = SCM_BOOL_T;
