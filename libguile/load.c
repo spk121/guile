@@ -974,9 +974,9 @@ SCM_DEFINE (scm_search_path, "search-path", 2, 0, 1,
 	    "concatenated with each extension.")
 #define FUNC_NAME s_scm_search_path
 {
-  SCM extensions, require_exts;
-  struct stat stat_buf;
+  SCM_VALIDATE_STRING (SCM_ARG2, filename);
 
+  SCM extensions, require_exts;
   if (SCM_UNBNDP (rest) || scm_is_null (rest))
     {
       /* Called either by Scheme code that didn't provide the optional
@@ -1016,6 +1016,7 @@ SCM_DEFINE (scm_search_path, "search-path", 2, 0, 1,
   if (SCM_UNBNDP (require_exts))
     require_exts = SCM_BOOL_F;
 
+  struct stat stat_buf;
   return search_path (path, filename, extensions, require_exts, &stat_buf);
 }
 #undef FUNC_NAME
