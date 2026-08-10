@@ -500,16 +500,15 @@ stringbuf_cat_locale_string (struct stringbuf *buf, SCM str)
 }
 
 static void
-stringbuf_cat (struct stringbuf *buf, char *str)
+stringbuf_cat (struct stringbuf *buf, const char *str, size_t len)
 {
   size_t max_len = buf->buf_len - (buf->ptr - buf->buf) - 1;
-  size_t len = strlen (str);
   if (len > max_len)
     {
       /* buffer is too small, double its size and try again. 
        */
       stringbuf_grow (buf);
-      stringbuf_cat (buf, str);
+      stringbuf_cat (buf, str, len);
     }
   else
     {
@@ -771,9 +770,10 @@ load_thunk_from_path (SCM filename, SCM source_file_name,
       
       if (buf.ptr > buf.buf
           && !is_file_name_separator (SCM_MAKE_CHAR (buf.ptr[-1])))
-	stringbuf_cat (&buf, FILE_NAME_SEPARATOR_STRING);
+	stringbuf_cat (&buf, FILE_NAME_SEPARATOR_STRING,
+                       strlen (FILE_NAME_SEPARATOR_STRING));
 
-      stringbuf_cat (&buf, filename_chars);
+      stringbuf_cat (&buf, filename_chars, filename_len);
       sans_ext_len = buf.ptr - buf.buf;
 
       /* Try every extension. */
@@ -925,9 +925,10 @@ search_path (SCM path, SCM filename, SCM extensions, SCM require_exts,
       
       if (buf.ptr > buf.buf
           && !is_file_name_separator (SCM_MAKE_CHAR (buf.ptr[-1])))
-	stringbuf_cat (&buf, FILE_NAME_SEPARATOR_STRING);
+	stringbuf_cat (&buf, FILE_NAME_SEPARATOR_STRING,
+                       strlen (FILE_NAME_SEPARATOR_STRING));
 
-      stringbuf_cat (&buf, filename_chars);
+      stringbuf_cat (&buf, filename_chars, filename_len);
       sans_ext_len = buf.ptr - buf.buf;
 
       /* Try every extension. */
