@@ -63,6 +63,7 @@
 #include "dynwind.h"
 #include "feature.h"
 #include "gsubr.h"
+#include "intprops.h"
 #include "list.h"
 #include "modules.h"
 #include "numbers.h"
@@ -660,11 +661,17 @@ SCM_DEFINE (scm_strftime, "strftime", 2, 0, 0,
   SCM result;
 
   SCM_VALIDATE_STRING (1, format);
+
+  scm_dynwind_begin (0);
   bdtime2c (stime, &t, SCM_ARG2, FUNC_NAME);
+#if HAVE_STRUCT_TM_TM_ZONE
+  scm_dynwind_free ((char *) t.tm_zone);
+#endif
 
   /* Convert the format string to the locale encoding, as the underlying
      'strftime' C function expects.  */
   char *fmt = scm_to_locale_string (format);
+  scm_dynwind_deref_free (&fmt);
 
   /* Ugly hack: strftime can return 0 if its buffer is too small,
      but some valid time strings (e.g. "%p") can sometimes produce
@@ -681,6 +688,8 @@ SCM_DEFINE (scm_strftime, "strftime", 2, 0, 0,
   scm_remember_upto_here_1 (format);
 
   tbuf = scm_malloc (size);
+  scm_dynwind_deref_free (&tbuf);
+
   {
 #if !defined (HAVE_STRUCT_TM_TM_ZONE)
     /* it seems the only way to tell non-GNU versions of strftime what
@@ -715,9 +724,9 @@ SCM_DEFINE (scm_strftime, "strftime", 2, 0, 0,
        supported by glibc.  */
     while ((len = nstrftime (tbuf, size, fmt, &t, 0, 0)) == 0)
       {
-	free (tbuf);
-	size *= 2;
-	tbuf = scm_malloc (size);
+        if (!INT_MULTIPLY_OK (size, 2, &size))
+            scm_num_overflow (FUNC_NAME);
+	tbuf = scm_realloc (tbuf, size);
       }
 
 #if !defined (HAVE_STRUCT_TM_TM_ZONE)
@@ -730,11 +739,7 @@ SCM_DEFINE (scm_strftime, "strftime", 2, 0, 0,
     }
 
   result = scm_from_locale_string (tbuf + 1);
-  free (tbuf);
-  free (fmt);
-#if HAVE_STRUCT_TM_TM_ZONE
-  free ((char *) t.tm_zone);
-#endif
+  scm_dynwind_end ();
   return result;
 }
 #undef FUNC_NAME
