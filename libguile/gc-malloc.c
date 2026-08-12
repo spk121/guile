@@ -160,8 +160,6 @@ scm_gc_thread_ensure_allocation_limit (uint64_t size)
 static void*
 do_realloc (void *from, size_t new_size)
 {
-  scm_gc_thread_ensure_allocation_limit (new_size);
-
   scm_gc_register_allocation (new_size);
   return realloc (from, new_size);
 }
