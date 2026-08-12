@@ -2178,14 +2178,10 @@ the C implementations as the default ones.  One day when Guile's
 compiler is better, we can close this gap and have only one port
 operation implementation again.
 
-Note that Guile does not currently include an implementation of the
-facility to suspend the current thread and schedule other threads in the
-meantime.  Before adding such a thing, we want to make sure that we're
-providing the right primitives that can be used to build schedulers and
-other user-space concurrency patterns, and that the patterns that we
-settle on are the right patterns.  In the meantime, have a look at 8sync
-(@url{https://gnu.org/software/8sync}) for a prototype of an
-asynchronous I/O and concurrency facility.
+Have a look at @url{https://codeberg.org/guile/fibers, Fibers} for a
+popular library for Guile that implements green threads which it calls
+@emph{fibers}, and provides a scheduler for them, allowing you to
+perform asynchronous operations, including I/O.
 
 @deffn {Scheme Procedure} install-suspendable-ports!
 Replace the core ports implementation with suspendable ports, as
