@@ -1820,6 +1820,42 @@ context is exited, whether normally or non-locally.
 @code{scm_dynwind_unwind_handler (free, mem, SCM_F_WIND_EXPLICITLY)}.
 @end deftypefn
 
+@deftypefn {C Function} void scm_dynwind_deref_free (void *mem)
+Arrange for the pointer that @var{mem} points to (i.e. @code{*mem}) to
+be freed automatically whenever the current context is exited, whether
+normally or non-locally.  This can be useful, for example, when guarding
+a loop that may repeatedly resize a pointer (say a buffer).  @code{*mem}
+must be set to @code{NULL} if the pointer is explicitly freed in order
+to avoid undefined behavior when the @code{*mem} is freed a second time
+while unwinding.
+
+For example:
+
+@example
+scm_dynwind_begin (0);
+...
+
+char *buf = scm_malloc (size);
+scm_dynwind_deref_free (&buf);
+buf = scm_malloc (size);
+while ((len = nstrftime (buf, size, fmt, &t, 0, 0)) == 0)
+  @{
+    if (!INT_MULTIPLY_OK (size, 2, &size))
+      scm_num_overflow (FUNC_NAME);
+    buf = scm_realloc (buf, size);
+  @}
+...
+
+/* Release memory early for some reason. */
+free (buf);
+buf = NULL;
+...
+
+scm_dynwind_end ();
+@end example
+
+@end deftypefn
+
 
 @node Fluids and Dynamic States
 @subsection Fluids and Dynamic States

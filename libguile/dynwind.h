@@ -54,6 +54,7 @@ SCM_API void scm_dynwind_rewind_handler_with_scm (void (*func) (SCM), SCM data,
 						  scm_t_wind_flags);
 
 SCM_API void scm_dynwind_free (void *mem);
+SCM_API void scm_dynwind_deref_free (void *mem);
 
 
 #endif  /* SCM_DYNWIND_H */

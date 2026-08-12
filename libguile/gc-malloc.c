@@ -194,6 +194,8 @@ do_gc_realloc (void *from, size_t size, const char *what)
 {
   scm_gc_thread_ensure_allocation_limit (size);
 
+  // Some uses of scm_dynwind_deref_free depend on this leaving from
+  // allocated on failure, i.e. don't use GC_REALLOCF here.
   return GC_REALLOC (from, size ? size : sizeof (void *));
 }
 

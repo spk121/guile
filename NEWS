@@ -88,6 +88,8 @@ The start and end arguments are now optional for `substring',
 optional, defaulting to zero and the length of the string respectively,
 as with many SRFI-13 functions.
 
+** `scm_dynwind_deref_free' has been added to free a pointer indirectly
+
 * Bug fixes
 
 ** Display and write of inspect meta-command were not working

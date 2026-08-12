@@ -116,6 +116,19 @@ scm_dynwind_free (void *mem)
   scm_dynwind_unwind_handler (free, mem, SCM_F_WIND_EXPLICITLY);
 }
 
+static void
+deref_free (void **data)
+{
+  free (*data);
+}
+
+void
+scm_dynwind_deref_free (void *mem)
+{
+  scm_dynwind_unwind_handler ((void (*)(void *)) deref_free, mem,
+                              SCM_F_WIND_EXPLICITLY);
+}
+
 void
 scm_swap_bindings (SCM vars, SCM vals)
 {
