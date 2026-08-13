@@ -5313,7 +5313,7 @@ S-expression comments by default.
 * SRFI-64 Abstract::
 * SRFI-64 Rationale::
 * SRFI-64 Writing Basic Test Suites::
-* SRFI-64 Conditonal Test Suites and Other Advanced Features::
+* SRFI-64 Conditional Test Suites and Other Advanced Features::
 * SRFI-64 Test Runner::
 * SRFI-64 Test Results::
 * SRFI-64 Writing a New Test Runner::
@@ -5695,8 +5695,8 @@ For example:
 @end lisp
 @end deffn
 
-@node SRFI-64 Conditonal Test Suites and Other Advanced Features
-@subsubsection SRFI-64 Conditonal Test Suites and Other Advanced Features
+@node SRFI-64 Conditional Test Suites and Other Advanced Features
+@subsubsection SRFI-64 Conditional Test Suites and Other Advanced Features
 
 The following describes features for controlling which tests to execute,
 or specifying that some tests are @emph{expected} to fail.
@@ -6091,7 +6091,7 @@ name in the matching @code{test-begin}.
 The @var{on-final-function} takes one parameter (a test-runner) and
 typically displays a summary (count) of the tests.  The
 @var{on-final-function} is called after called the
-@var{on-group-end-function} correspondiong to the outermost
+@var{on-group-end-function} corresponding to the outermost
 @code{test-end}.  The default value is @code{test-on-final-simple} which
 writes to the standard output port the number of tests of the various
 kinds.
@@ -7112,8 +7112,6 @@ the opposite direction of @code{chain}, so @code{(nest (a _) (b _) c)}
 expands to @code{(a (b c))}.
 
 @deffn {Scheme Syntax} chain initial-value [placeholder [ellipsis]] step @dots{}
-Converts earch @var{part} into a sequence of small integers and returns
-a bytevector of the corresponding bytes as follows:
 
 @var{initial-value} is an expression.
 
@@ -7489,12 +7487,12 @@ produces a datum as if that bytevector had been written out in
 full. That is, @code{#u8"A"} is exactly equivalent to @code{#u8(65)}.
 
 
-@node SRFI-207 Contructors
+@node SRFI-207 Constructors
 @subsubsection Constructors
 @cindex bytestring constructors
 
 @deffn {Scheme Procedure} bytestring part @dots{}
-Converts earch @var{part} into a sequence of small integers and returns
+Converts each @var{part} into a sequence of small integers and returns
 a bytevector of the corresponding bytes as follows:
 @itemize
 @item
@@ -7551,7 +7549,7 @@ the bytes of the bytevector that would be the result of calling
 @cindex bytestring conversion
 
 @deffn {Scheme Procedure} bytevector->hex-string bytevector
-@deffnx {Scheme Procedure} hex-string->bytevecto string
+@deffnx {Scheme Procedure} hex-string->bytevector string
 Converts between a bytevector and a string containing pairs of
 hexadecimal digits.  If @var{string} is not pairs of hexadecimal digits,
 an error satisfying @code{bytestring-error?} is raised
@@ -7563,7 +7561,7 @@ an error satisfying @code{bytestring-error?} is raised
 @end deffn
 
 @deffn {Scheme Procedure} bytevector->base64 bytevector [digits]
-@deffnx {Scheme Procedure} base64->bytevecto string [digits]
+@deffnx {Scheme Procedure} base64->bytevector string [digits]
 Converts between a bytevector and its base-64 encoding as a string. The
 64 digits are represented by the characters 0-9, A-Z, a-z, and the
 symbols + and /. However, there are different variants of base-64
@@ -8148,7 +8146,7 @@ The following procedures are understood to be defined in this section:
 
 @deffn (Scheme procedure) begin-procedure thunk @dots{}
 
-Inovke @emph{thunks} in order, and return what the last thunk returns,
+Invoke @emph{thunks} in order, and return what the last thunk returns,
 or an unspecified value if there are no thunks.
 
 @example
@@ -8271,12 +8269,12 @@ thunks, then @code{#f} is returned.
 
 @deffn (Scheme procedure) funcall-procedure thunk
 
-Inovke @emph{thunk} once, and return what it returns.  Note that the
+Invoke @emph{thunk} once, and return what it returns.  Note that the
 name @code{funcall} is derived from Common Lisp.
 
 @code{(loop-procedure}@ @emph{thunk}@code{)}
 
-Inovke @emph{thunk} repeatedly.  Does not return unless via
+Invoke @emph{thunk} repeatedly.  Does not return unless via
 @code{call/cc}.
 
 @example
@@ -8286,7 +8284,7 @@ Inovke @emph{thunk} repeatedly.  Does not return unless via
 
 @deffn (Scheme procedure) while-procedure@ thunk
 
-Inovke @emph{thunk} repeatedly until it returns false.  Return an
+Invoke @emph{thunk} repeatedly until it returns false.  Return an
 unspecified value.
 
 @example
@@ -8301,7 +8299,7 @@ unspecified value.
 
 @deffn (Scheme procedure until-procedure thunk
 
-Inovke @emph{thunk} repeatedly until it returns true.  Return an
+Invoke @emph{thunk} repeatedly until it returns true.  Return an
 unspecified value.
 
 @example
