@@ -18,6 +18,7 @@
 ;;;; Street, Fifth Floor, Boston, MA 02110-1301 USA
 
 (define-module (test-suite lib)
+  #:use-module (ice-9 exceptions)
   #:use-module (ice-9 regex)
   #:use-module (ice-9 match)
   #:autoload   (srfi srfi-1)  (append-map)
@@ -391,18 +392,24 @@
       (lambda ()
         (catch expected-key
           (lambda () (thunk) #f)
-          (lambda (key proc message . rest)
-            ;; Match the message against the expected pattern.  If that
-            ;; doesn't work, in the case of `misc-error' and
-            ;; `syntax-error' we treat the message as a format string,
-            ;; and format it.  This is pretty terrible but it's
-            ;; historical.
-            (or (and (string-match expected-pattern message) #t)
-                (and (memq expected-key '(misc-error syntax-error))
-                     (list? rest)
-                     (let ((out (apply simple-format #f message (car rest))))
-                       (and (string-match expected-pattern out) #t)))
-                (apply throw key proc message rest)))))))))
+          (case-lambda
+            ((key proc message . rest)
+             ;; Match the message against the expected pattern.  If that
+             ;; doesn't work, in the case of `misc-error' and
+             ;; `syntax-error' we treat the message as a format string,
+             ;; and format it.  This is pretty terrible but it's
+             ;; historical.
+             (or (and (string-match expected-pattern message) #t)
+                 (and (memq expected-key '(misc-error syntax-error))
+                      (list? rest)
+                      (let ((out (apply simple-format #f message (car rest))))
+                        (and (string-match expected-pattern out) #t)))
+                 (apply throw key proc message rest)))
+            ((key exn)
+             (or (and (exception-with-message? exn)
+                      (string-match expected-pattern (exception-message exn))
+                      #t)
+                 (raise-exception exn))))))))))
 
 ;;; A short form for tests that expect a certain exception to be thrown.
 (define-syntax pass-if-exception
