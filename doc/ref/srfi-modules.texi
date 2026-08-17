@@ -74,6 +74,7 @@ get the relevant SRFI documents from the SRFI home page
 * SRFI-235::                    Combinators.
 * SRFI-244::                    Multiple-value Definitions
 * SRFI-253::                    Data (Type-)Checking
+* SRFI-273::                    Extensions to Data (Type-)Checking
 @end menu
 
 
@@ -8451,6 +8452,106 @@ For examples of use for the provided procedures and macros, see the
 document} and
 @url{https://github.com/scheme-requests-for-implementation/srfi-253/blob/master/example.scm,
 SRFI repository}.
+
+@node SRFI-273
+@subsection SRFI-273 - Extensions to Data (Type-)Checking
+@cindex SRFI-273
+
+@uref{http://srfi.schemers.org/srfi-273/srfi-273.html, SRFI-273} extends
+over SRFI-253 and provides several additional forms for checked code. In
+particular:
+
+@itemize
+@item SRFI-273 extends SRFI-253 @code{define-checked} et al.
+forms with additional return value checks.
+@item SRFI-273 also introduces forms like @code{define-check},
+@code{declare-checked}, @code{define-values-checked} missing from
+SRFI-253.
+@item SRFI-273 introduces new auxiliary syntax for implementation-specific
+type passthroughs, @code{check-impl?}, to be used in SRFI-253 and
+SRFI-273 syntaxes. This is implemented as a procedure in Guile version
+of SRFI-273 and relies on GOOPS classes as implementation ``types.''
+@end itemize
+
+Note that original SRFI-273 syntax implementation is part of a distinct
+@code{(srfi srfi-273)} module that should be imported separately from
+@code{(srfi srfi-253)}.
+
+@deffn {Scheme Syntax} define-check name predicate
+This form defines a new @var{name}-d checking predicate based on the
+provided @var{predicate}. This @var{name} can then be used in SRFI-253
+or SRFI-273 syntaxes as a valid check equivalent to @var{predicate}.
+
+@example
+(use-modules (srfi srfi-253))
+(use-modules (srfi srfi-273))
+
+(define-check any? (lambda _ #t))
+(define-check email? string?)
+(define-check positive-integer? (lambda (x) (and (integer? x) (positive? x))))
+
+(check-arg email? "srfi-273@@example.com") ;; terminates normally
+(check-arg positive-integer? -3) ;; error
+@end example
+@end deffn
+
+@deffn {Scheme Syntax} declare-checked name predicate
+@deffnx {Scheme Syntax} declare-checked (name args @dots{}) [=> (predicates @dots{})]
+This syntax declares checks for a given value (in the first form) before
+/ after the value itself was bound to a @var{name}. Or argument / return
+checks for a procedure defined separately (in the second form.) In the
+case of the procedure check declaration, argument checks are specified
+as either @code{(arg pred?)} (list of 2 elements) or @code{arg} (a
+single symbol,) like in @code{define-checked}. Return value type checks,
+introduced by @code{=>} symbol, are syntactically optional. They specify
+the checks for procedure return value(s) when provided, as passed to
+SRFI-253 @code{values-checked}.
+
+The return value is unspecified.
+
+@example
+(use-modules (srfi srfi-273))
+
+;; Declare checks for pre-existing standard procedures
+(declare-checked (negative? (x real?)) => (boolean?))
+
+;; Declare the contract for a function before it is defined
+(declare-checked (numbered-string (str string?) (idx integer?)) => (string?))
+(define (numbered-string str idx)
+  (string-append str (number->string idx)))
+@end example
+@end deffn
+
+@deffn {Scheme Syntax} define-values-checked (vars @dots{}) (checks @dots{}) form
+Same as @code{define-values}, but makes sure the values returned by
+@var{form} abide by @var{checks}.
+
+@example
+(use-modules (srfi srfi-273))
+
+(define-values-checked (quot rem) (integer? integer?)
+  (truncate/ 1 2))
+@end example
+@end deffn
+
+@deffn {Scheme Procedure} check-impl? class
+This form, when used in either of SRFI-253 or SRFI-273 primitives as a
+checking predicate, passes the @var{class} to GOOPS as a class to check
+the value against (with @code{is-a?}.) This is an escape hatch to cover
+types / checks not having standard predicates but having GOOPS classes.
+
+@code{check-impl?} works in SRFI-253 @code{check-arg}, despite SRFI-273
+not guaranteeing that.
+
+@example
+(use-modules (srfi srfi-253))
+(use-modules (srfi srfi-273))
+(use-modules (oop goops))
+
+(check-arg (check-impl? <string>) "hello")
+(check-arg (check-impl? <string>) -1) ;; error
+@end example
+@end deffn
 
 @c srfi-modules.texi ends here
 

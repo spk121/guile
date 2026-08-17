@@ -30,6 +30,7 @@
 ;;; Code:
 
 (define-module (srfi srfi-253)
+  #:autoload (oop goops) (is-a?)
   #:use-module (rnrs base)
   #:use-module (srfi srfi-16)
   #:use-module (srfi srfi-9)
@@ -38,7 +39,8 @@
             check-case
             lambda-checked define-checked
             case-lambda-checked
-            define-record-type-checked))
+            define-record-type-checked
+            check-impl?))
 
 ;; assume will assert its first argument and then evaluate
 ;; unconditionally to #t; assume ignore the rest of its arguments.
@@ -46,6 +48,10 @@
   (syntax-rules ()
     ((_ expr rest ...)
      (begin (assert expr) #t))))
+
+(define (check-impl? class)
+  (lambda (val)
+    (is-a? val class)))
 
 ;; check-arg uses optional caller argument in SRFI, but it is not used
 ;; due to assume single-expression nature.

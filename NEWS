@@ -259,10 +259,13 @@ Guile now provides syntax 'define-values' under the module (srfi
 srfi-244). This syntax existed for a long time in the core of Guile,
 now it is also exported via srfi-244 to help writing portable code.
 
-** Guile now supports SRFI-253 (Data (Type-)Checking)
+** Guile now supports SRFI-253 and SRFI-273
 
-Guile now provides SRFI-253 value/type checking operations under the
-module (srfi srfi-253).
+Guile now provides SRFI-253 (Data (Type-)Checking) value/type checking
+operations under the module (srfi srfi-253).
+
+Guile also now provides SRFI-273 (Extensions to Data (Type-)Checking)
+under the (srfi srfi-273) module.
 
 ** PEG parser
 
