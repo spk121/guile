@@ -65,7 +65,7 @@ libguile/scmconfig.h:
 libguile/guile-procedures.txt:
 	$(MAKE) -C libguile guile-procedures.txt
 
-EXTRA_DIST = LICENSE HACKING GUILE-VERSION			\
+EXTRA_DIST = LICENSE HACKING GUILE-VERSION DCO			\
 	     am/maintainer-dirs					\
 	     am/guilec						\
 	     am/ChangeLog-2008					\
