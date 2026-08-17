@@ -22,10 +22,6 @@
   #:use-module (system base pmatch)
   #:use-module (ice-9 match)
   #:use-module (ice-9 threads)
-  #:use-module ((rnrs arithmetic fixnums)
-                #:select (fixnum?))
-  #:use-module ((rnrs arithmetic flonums)
-                #:select (flonum?))
   #:use-module (rnrs bytevectors)
   #:use-module (system base syntax)
   #:use-module (language tree-il)
@@ -52,7 +48,8 @@
     eq? eqv? equal?
     memq memv
     = < > <= >= zero? positive? negative?
-    fixnum? flonum?
+    (fixnum? (rnrs arithmetic fixnums))
+    (flonum? (rnrs arithmetic flonums))
     + * - / 1- 1+ quotient remainder modulo exact->inexact
     exact-integer-sqrt gcd lcm modulo-expt
     euclidean-quotient euclidean-remainder euclidean/
@@ -151,11 +148,18 @@
     bytevector-ieee-double-native-ref bytevector-ieee-double-native-set!
     f32vector-ref f32vector-set! f64vector-ref f64vector-set!))
 
-(define (add-interesting-primitive! name)
+(define (%add-interesting-primitive! name module)
   (hashq-set! *interesting-primitive-vars*
-              (or (module-variable (current-module) name)
-                  (error "unbound interesting primitive" name))
-              name))
+                 (or (module-variable module name)
+                     (error "unbound interesting primitive" name module))
+                 name))
+
+(define add-interesting-primitive!
+  (match-lambda
+    ((name module-name)
+     (%add-interesting-primitive! name (resolve-interface module-name)))
+    (name
+     (%add-interesting-primitive! name (current-module)))))
 
 (define *interesting-primitive-vars* (make-hash-table))
 
