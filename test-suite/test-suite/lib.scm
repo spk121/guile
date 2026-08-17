@@ -80,58 +80,22 @@
 
 ;;;; CORE FUNCTIONS
 ;;;;
-;;;; The function (run-test name expected-result thunk) is the heart of the
-;;;; testing environment.  The first parameter NAME is a unique name for the
-;;;; test to be executed (for an explanation of this parameter see below under
-;;;; TEST NAMES).  The second parameter EXPECTED-RESULT is a boolean value
-;;;; that indicates whether the corresponding test is expected to pass.  If
-;;;; EXPECTED-RESULT is #t the test is expected to pass, if EXPECTED-RESULT is
-;;;; #f the test is expected to fail.  Finally, THUNK is the function that
-;;;; actually performs the test.  For example:
+;;;; The function (run-test name expected-result thunk) is the heart of
+;;;; the testing environment, and a number of convenience macros are
+;;;; provided to test various cases:
 ;;;;
-;;;;    (run-test "integer addition" #t (lambda () (= 2 (+ 1 1))))
-;;;;
-;;;; To report success, THUNK should either return #t or throw 'pass.  To
-;;;; report failure, THUNK should either return #f or throw 'fail.  If THUNK
-;;;; returns a non boolean value or throws 'unresolved, this indicates that
-;;;; the test did not perform as expected.  For example the property that was
-;;;; to be tested could not be tested because something else went wrong.
-;;;; THUNK may also throw 'untested to indicate that the test was deliberately
-;;;; not performed, for example because the test case is not complete yet.
-;;;; Finally, if THUNK throws 'unsupported, this indicates that this test
-;;;; requires some feature that is not available in the configured testing
-;;;; environment.  All other exceptions thrown by THUNK are considered as
-;;;; errors.
-;;;;
-;;;;
-;;;; Convenience macros for tests expected to pass or fail
-;;;;
-;;;; * (pass-if name body) is a short form for
-;;;;   (run-test name #t (lambda () body))
-;;;; * (expect-fail name body) is a short form for
-;;;;   (run-test name #f (lambda () body))
+;;;;   expect-fail
+;;;;   expect-fail-exception
+;;;;   pass-if
+;;;;   pass-if-equal
+;;;;   pass-if-exception
 ;;;;
 ;;;; For example:
 ;;;;
+;;;;    (run-test "integer addition" #t (lambda () (= 2 (+ 1 1))))
 ;;;;    (pass-if "integer addition" (= 2 (+ 1 1)))
-;;;;
-;;;;
-;;;; Convenience macros to test for exceptions
-;;;;
-;;;; The following macros take exception parameters which are pairs
-;;;; (type . message), where type is a symbol that denotes an exception type
-;;;; like 'wrong-type-arg or 'out-of-range, and message is a string holding a
-;;;; regular expression that describes the error message for the exception
-;;;; like "Argument .* out of range".
-;;;;
-;;;; * (pass-if-exception name exception body) will pass if the execution of
-;;;;   body causes the given exception to be thrown.  If no exception is
-;;;;   thrown, the test fails.  If some other exception is thrown, it is an
-;;;;   error.
-;;;; * (expect-fail-exception name exception body) will pass unexpectedly if
-;;;;   the execution of body causes the given exception to be thrown.  If no
-;;;;   exception is thrown, the test fails expectedly.  If some other
-;;;;   exception is thrown, it is an error.
+;;;;    (pass-if-exception "invalid index" exception:out-of-range
+;;;;      (vector-ref (vector) 0))
 
 
 ;;;; TEST NAMES
@@ -319,6 +283,26 @@
 (define run-test
   (let ((test-running #f))
     (lambda (name expect-pass thunk)
+      "Call @var{thunk} with no arguments as a test.  @var{name} names the test
+being executed (for an explanation of this parameter see the top
+of (test-suite lib) under \"TEST NAMES\").  @var{expect-pass} is a
+boolean value indicating whether or not the test is expected to pass.
+
+To report success, @var{thunk} should either return @code{#t} or throw
+@code{'pass}.  To report failure, @var{thunk} should either return
+@code{#f} or throw @code{'fail}.  Returning any other value or throwing
+@code{'unresolved} indicates that the test did not perform as expected.
+Perhaps the property that was to be tested could not be tested because
+something else went wrong.  Throwing @code{'untested} indicates that the
+test was deliberately not performed, for example because the test case
+is not complete yet.  Finally, throwing @code{'unsupported} indicates
+that the test requires some feature that is not available in the
+configured testing environment.  All other exceptions thrown by
+@var{thunk} are considered errors.
+
+Return the test status symbol, 'pass, 'fail, 'unresolved, etc. key.
+@code{run-test}'s return value should be considered an internal detail
+and subject to change."
       (if test-running
           (error "Nested calls to run-test are not permitted."))
       (let ((test-name (full-name name))
@@ -362,6 +346,9 @@
 ;;; A short form for tests that are expected to pass, taken from Greg.
 (define-syntax pass-if
   (syntax-rules ()
+    "Run the test represented by @var{body} via @code{run-test}.  Pass the
+test and return a true value only if the body returns @code{#t} or
+throws @{pass}.  See @code{run-test} for additional details."
     ((_ body)
      (pass-if 'body body))
     ((_ name body ...)
@@ -371,7 +358,10 @@
 
 (define-syntax pass-if-equal
   (syntax-rules ()
-    "Succeed if and only if BODY's return value is equal? to EXPECTED."
+    "Run the test represented by @var{body} via @code{run-test}.  Pass the
+test and return a true value only if the body returns a value that is
+@code{equal?} to @var{expected} or throws @{pass}.  See @code{run-test}
+for additional details."
     ((_ expected body) (pass-if-equal 'body expected body))
     ((_ name expected body ...)
      (case (run-test name #t (lambda ()
@@ -387,6 +377,9 @@
 ;;; A short form for tests that are expected to fail, taken from Greg.
 (define-syntax expect-fail
   (syntax-rules ()
+    "Run the test represented by @var{body} via @code{run-test}, expecting
+failure.  Pass the test only if the body does not return @code{#t} or
+throw @code{'pass}.  See @code{run-test} for additional details."
     ((_ body)
      (expect-fail 'body body))
     ((_ name body ...)
@@ -426,6 +419,20 @@
 ;;; A short form for tests that expect a certain exception to be thrown.
 (define-syntax pass-if-exception
   (syntax-rules ()
+    "Run the test represented by @var{body rest ...} via @code{run-test}.
+Pass the test and return a true value only if the @var{expected}
+exception is thrown.  Treat any other exception being thrown as an
+error.  See @code{run-test} for additional details.
+
+@var{expected} must be a pair like @code{(type . message)}, where
+@code{type} is a symbol that denotes an @code{exception-kind} like
+@code{'wrong-type-arg} or @code{'out-of-range}, and @code{message} is a
+is a string holding a regular expression that describes the error
+message for the exception like \"Argument .* out of range\".  As a
+special case, if the exception is either @code{'(misc-error fmt arg
+...)} or @code{'(syntax-error fmt arg ...)} and fmt doesn't match the
+regular expression, the regular expression will also be tested against
+@code{(simple-format fmt arg ...)}."
     ((_ name exception body rest ...)
      (case (run-test-exception name exception #t (λ () body rest ...))
        ((pass) #t)
@@ -434,6 +441,15 @@
 ;;; A short form for tests expected to fail to throw a certain exception.
 (define-syntax expect-fail-exception
   (syntax-rules ()
+    "Run the test represented by @var{body rest ...} via @code{run-test}.
+Treat the result as an expected failure if the @var{expected} exception
+is not thrown and an unexpected success if it is.  Treat any other
+exception thrown as an error.  Handle the @code{expected} parameter
+exactly the same way @{pass-if-exception} does.  See @code{run-test} for
+additional details.
+
+Return a true value for expected failures, and @code{#f} otherwise.
+"
     ((_ name exception body rest ...)
      (case (run-test-exception name exception #f (λ () body rest ...))
        ((xfail) #t)
