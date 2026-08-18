@@ -678,3 +678,27 @@
     (pass-if-optimized (asinh 13))
     (pass-if-optimized (acosh 14))
     (pass-if-optimized (atanh 15))))
+
+
+;;; See <https://codeberg.org/guile/guile/issues/231>.
+;;;
+;;; Ensure that string-ref will correctly get the stringbuf from
+;;; immediate string and shared strings.
+(with-test-prefix "string-ref"
+
+  (define-syntax-rule (string-ref* str* idx*)
+    ((compile '(lambda (str idx) (string-ref str idx))
+              #:optimization-level 2)
+     str* idx*))
+
+  (pass-if-equal "literal"
+      #\b
+    (string-ref* "abc" 1))
+
+  (pass-if-equal "substring"
+      #\c
+    (string-ref* (substring "abc" 1) 1))
+
+  (pass-if-equal "substring/shared"
+      #\c
+    (string-ref* (substring/shared "abc" 1) 1)))

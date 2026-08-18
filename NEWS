@@ -104,6 +104,9 @@ as with many SRFI-13 functions.
 
 * Bug fixes
 
+** Fix CPS lowering of string-ref on shared-strings
+   (<https://codeberg.org/guile/guile/issues/231)
+
 ** Display and write of inspect meta-command were not working
 
 ** Add missing implementation of program-arities in (system vm program)
