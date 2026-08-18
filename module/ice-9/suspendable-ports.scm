@@ -744,7 +744,8 @@
         (let ((err (getsockopt port SOL_SOCKET SO_ERROR)))
           (unless (zero? err)
             (scm-error 'system-error "connect" "~A"
-                       (list (strerror err)) #f)))))))
+                       (list (strerror err)) #f))))
+      #t)))
 
 (define saved-port-bindings #f)
 (define port-bindings
