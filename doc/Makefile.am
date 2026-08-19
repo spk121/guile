@@ -22,7 +22,9 @@
 
 AUTOMAKE_OPTIONS = gnu
 
+if HAVE_MAKEINFO
 SUBDIRS = ref r5rs
+endif
 
 guile_generated_mans = guild.1 guile.1 guile-config.1 guile-snarf.1
 
