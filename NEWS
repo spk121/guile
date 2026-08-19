@@ -54,6 +54,14 @@ be removed in any release.
 
 * New interfaces and functionality
 
+** Guile now supports SRFI-253 and SRFI-273
+
+Guile now provides SRFI-253 (Data (Type-)Checking) value/type checking
+operations under the module (srfi srfi-253).
+
+Guile also now provides SRFI-273 (Extensions to Data (Type-)Checking)
+under the (srfi srfi-273) module.
+
 ** New `endianness' argument to {read,write,make,parse}-c-struct
 
 The procedures `make-c-struct' and `parse-c-struct', as well as the
@@ -258,14 +266,6 @@ nest-reverse.
 Guile now provides syntax 'define-values' under the module (srfi
 srfi-244). This syntax existed for a long time in the core of Guile,
 now it is also exported via srfi-244 to help writing portable code.
-
-** Guile now supports SRFI-253 and SRFI-273
-
-Guile now provides SRFI-253 (Data (Type-)Checking) value/type checking
-operations under the module (srfi srfi-253).
-
-Guile also now provides SRFI-273 (Extensions to Data (Type-)Checking)
-under the (srfi srfi-273) module.
 
 ** PEG parser
 
