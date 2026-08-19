@@ -107,6 +107,9 @@ as with many SRFI-13 functions.
 
 * Bug fixes
 
+** Fix warning when using raise from (rnrs exceptions)
+   (https://codeberg.org/guile/guile/issues/232)
+
 ** Fix dotted-circle combining character literals
 
 The Scheme reader wrongly assume the offset of the dotted-circle in the
