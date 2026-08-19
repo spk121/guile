@@ -2511,6 +2511,30 @@ name extensions listed in %load-extensions."
                                      (apply string-append slots))))
                  ((_ . rest) (lp #'rest (cons "pw" slots))))))
 
+           ;; For every field, set corresponding bit to 1 if the field
+           ;; is not specified with either #:no-setter or
+           ;; #:no-accessors.
+           (define (make-mutable-bits)
+             (let lp ((bits 0)
+                      (k 0)
+                      (fields fields))
+               (cond
+                ((null? fields)
+                 bits)
+                (else
+                 (let ((head (car fields))
+                       (tail (cdr fields)))
+                   (lp
+                    (logior bits
+                            (ash
+                             (syntax-case head ()
+                               ((field #:no-accessors) 0)
+                               ((field #:no-setter) 0)
+                               (_ 1))
+                             k))
+                    (1+ k)
+                    tail))))))
+
            (let ((rtd (make-id type-name type-name '-type)))
              (constructor rtd type-name fields
                           #`(begin
@@ -2523,7 +2547,8 @@ name extensions listed in %load-extensions."
                                  '#,(field-list fields)
                                  #f ; constructor; set later
                                  '() ; properties
-                                 #())) ; parents
+                                 #() ; parent
+                                 #,(make-mutable-bits))) ; mutable bits
                               (set-struct-vtable-name! #,rtd '#,type-name)))))
 
          (syntax-case x ()

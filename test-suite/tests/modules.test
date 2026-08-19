@@ -497,3 +497,40 @@
                (use-modules (test-circular-imports a))
                from-a)
             (current-module)))))
+
+(with-test-prefix "module record-modifier"
+
+  (define exception:field-is-immutable
+    (cons 'misc-error "field is immutable"))
+
+  (define (module-field-modifier name)
+    (record-modifier module-type name))
+
+  (define-syntax-rule (pass-if-modifier name)
+    (pass-if (quote name)
+      (procedure? (module-field-modifier (quote name)))))
+
+  (define-syntax-rule (pass-if-no-modifier name)
+    (pass-if-exception (quote name)
+        exception:field-is-immutable
+      (module-field-modifier (quote name))))
+
+  (pass-if-modifier obarray)
+  (pass-if-modifier uses)
+  (pass-if-modifier binder)
+  (pass-if-modifier declarative?)
+  (pass-if-modifier transformer)
+  (pass-if-modifier name)
+  (pass-if-modifier kind)
+  (pass-if-modifier duplicates-handlers)
+  (pass-if-no-modifier import-obarray)
+  (pass-if-modifier observers)
+  (pass-if-no-modifier weak-observers)
+  (pass-if-modifier version)
+  (pass-if-modifier submodules)
+  (pass-if-modifier submodule-binder)
+  (pass-if-modifier public-interface)
+  (pass-if-modifier filename)
+  (pass-if-modifier next-unique-id)
+  (pass-if-no-modifier replacements)
+  (pass-if-modifier inlinable-exports))

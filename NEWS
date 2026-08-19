@@ -107,6 +107,11 @@ as with many SRFI-13 functions.
 
 * Bug fixes
 
+** Fix missing mutable bits for record type module-type
+   (<https://bugs.gnu.org/81566>)
+
+This allows to use `record-modifier' on `module-type'.
+
 ** Fix warning when using raise from (rnrs exceptions)
    (https://codeberg.org/guile/guile/issues/232)
 
