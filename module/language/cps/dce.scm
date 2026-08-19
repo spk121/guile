@@ -248,18 +248,18 @@ sites."
            (cons (normalize-successor k* empty-intset) val))
           (_ #f)))
       (define (distinct-continuations?)
-        (let* ((kf' (next-live-term kf))
-               (kf-sig (constant-return-signature kf')))
+        (let* ((kf* (next-live-term kf))
+               (kf-sig (constant-return-signature kf*)))
           (let lp ((kt* kt*))
             (match kt*
               (() #f)
               ((kt . kt*)
-               (let ((kt' (next-live-term kt)))
+               (let ((kt** (next-live-term kt)))
                  (cond
                   ((or (eqv? kf kt)
-                       (eqv? kf' kt')
+                       (eqv? kf* kt**)
                        (and kf-sig
-                            (let ((kt-sig (constant-return-signature kt')))
+                            (let ((kt-sig (constant-return-signature kt**)))
                               (and kt-sig (equal? kf-sig kt-sig)))))
                    (lp kt*))
                   (else #t))))))))

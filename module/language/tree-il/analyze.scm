@@ -988,11 +988,11 @@ given `tree-il' element."
        (match x
          (($ <toplevel-define> src mod name exp)
           (match exp
-            (($ <lambda> src' meta body)
+            (($ <lambda> src* meta body)
              (make-arity-info toplevel-calls
                               lexical-lambdas
                               (vhash-consq name exp toplevel-lambdas)))
-            (($ <toplevel-ref> src' mod name)
+            (($ <toplevel-ref> src* mod name)
              ;; alias for another toplevel
              (let ((proc (vhash-assq name toplevel-lambdas)))
                (make-arity-info toplevel-calls
@@ -1012,18 +1012,18 @@ given `tree-il' element."
 
          (($ <call> src proc args)
           (match proc
-            (($ <lambda> src' meta body)
+            (($ <lambda> src* meta body)
              (validate-arity proc x #t)
              info)
-            (($ <toplevel-ref> src' mod name)
+            (($ <toplevel-ref> src* mod name)
              (make-arity-info (vhash-consq name x toplevel-calls)
                               lexical-lambdas
                               toplevel-lambdas))
-            (($ <lexical-ref> src' name gensym)
+            (($ <lexical-ref> src* name gensym)
              (match (vhash-assq gensym lexical-lambdas)
-               ((gensym . ($ <toplevel-ref> src'' mod name'))
+               ((gensym . ($ <toplevel-ref> src** mod name*))
                 ;; alias to toplevel
-                (make-arity-info (vhash-consq name' x toplevel-calls)
+                (make-arity-info (vhash-consq name* x toplevel-calls)
                                  lexical-lambdas
                                  toplevel-lambdas))
                ((gensym . proc)

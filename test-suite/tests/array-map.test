@@ -445,14 +445,14 @@
     (pass-if-equal "shared array"
         '(3 2 1 0)
       (let* ((a  #2((0 1) (2 3)))
-             (a' (make-shared-array a
+             (a* (make-shared-array a
                                     (lambda (x)
                                       (list (quotient x 4)
                                             (modulo x 4)))
                                     4))
              (l  '())
              (p  (lambda (x) (set! l (cons x l)))))
-        (array-for-each p a')
+        (array-for-each p a*)
         l)))
 
   (with-test-prefix "3 sources"
