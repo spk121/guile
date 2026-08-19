@@ -1,0 +1,42 @@
+image: debian/stable
+packages:
+    - autoconf
+    - automake
+    - autopoint
+    - build-essential
+    - coreutils
+    - flex
+    - gperf
+    - libcrypt-dev
+    - libffi-dev
+    - libgc-dev
+    - libgmp-dev
+    - libreadline-dev
+    - libtool
+    - libunistring-dev
+    - pkgconf
+    - texinfo
+sources:
+    - https://codeberg.org/guile/guile.git
+triggers:
+    - action: email
+      condition: failure
+      to: olivier.dion@polymtl.ca
+tasks:
+    - setup: |
+        mkdir build
+    - bootstrap: |
+        cd guile
+        ./autogen.sh
+    - configure: |
+        cd build
+        ../guile/configure
+    - build: |
+        cd build
+        make -j $(nproc)
+    - check: |
+        cd build
+        make check
+    - install: |
+        cd build
+        sudo make install
