@@ -213,10 +213,12 @@ alias for scm_map that guarantees the order in which we process list
 elements, but we're not changing scm_map at all --- it's appropriate
 to use the Scheme name in the commit message.
 
-- Make sure you have papers from people before integrating their
-changes or contributions.  This is very frustrating, but very
-important to do right.  From maintain.texi, "Information for
-Maintainers of GNU Software":
+- A contributor who contributes a significant amount of code to the
+project should either (1) include a copyright line at the top of the
+relevant files they contributed to with their name and year when
+copyright was assigned to them, or (2) they may follow the copyright
+transfer process to the Free Software Foundation.  From maintain.texi,
+"Information for Maintainers of GNU Software":
 
     When incorporating changes from other people, make sure to follow the
     correct procedures.  Doing this ensures that the FSF has the legal
@@ -230,10 +232,6 @@ Maintainers of GNU Software":
     *Before* incorporating significant changes, make sure that the person
     has signed copyright papers, and that the Free Software Foundation has
     received them.
-
-If you receive contributions you want to use from someone, let a
-maintainer know and they will take care of the administrivia.  Put the
-contributions aside until we have the necessary papers.
 
 Once you accept a contribution, be sure to keep the files AUTHORS and
 THANKS up-to-date.
