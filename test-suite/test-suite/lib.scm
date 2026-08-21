@@ -321,66 +321,78 @@
     (lambda (name expect-pass thunk)
       (if test-running
           (error "Nested calls to run-test are not permitted."))
-      (let ((test-name (full-name name)))
-            (set! test-running #t)
-            (catch #t
-              (lambda ()
-                (let ((result (thunk)))
-                  (if (eq? result #t) (throw 'pass))
-                  (if (eq? result #f) (throw 'fail))
-                  (throw 'unresolved)))
-              (lambda (key . args)
-                (case key
-                  ((pass)
-                   (report (if expect-pass 'pass 'upass) test-name))
-                  ((fail)
-                   ;; ARGS may contain extra info about the failure,
-                   ;; such as the expected and actual value.
-                   (apply report (if expect-pass 'fail 'xfail)
-                          test-name
-                          args))
-                  ((unresolved untested unsupported)
-                   (report key test-name))
-                  ((quit)
-                   (report 'unresolved test-name)
-                   (quit))
-                  (else
-                   (report 'error test-name (cons key args))))))
-            (set! test-running #f)))))
+      (let ((test-name (full-name name))
+            (result #f))
+        (define (pass)
+          (let ((status (if expect-pass 'pass 'upass)))
+            (report status test-name)
+            status))
+        (define (fail ex-args)
+          ;; ARGS may contain extra info about the failure, such as the
+          ;; expected and actual value.
+          (let ((status (if expect-pass 'fail 'xfail)))
+            (apply report status test-name ex-args)
+            status))
+        (catch #t
+               (lambda ()
+                 (set! test-running #t)
+                 (let ((v (thunk)))
+                   (set! test-running #f)
+                   (case v
+                     ((#t) (pass))
+                     ((#f) (fail '()))
+                     (else
+                      (report 'unresolved test-name)
+                      'unresolved))))
+               (lambda (key . args)
+                 (set! test-running #f)
+                 (case key
+                   ((pass) (pass))
+                   ((fail) (fail args))
+                   ((unresolved untested unsupported)
+                    (report key test-name)
+                    key)
+                   ((quit)
+                    (report 'unresolved test-name)
+                    (quit))
+                   (else
+                    (report 'error test-name (cons key args))
+                    'error))))))))
 
 ;;; A short form for tests that are expected to pass, taken from Greg.
 (define-syntax pass-if
   (syntax-rules ()
-    ((_ name)
-     ;; presume this is a simple test, i.e. (pass-if (even? 2))
-     ;; where the body should also be the name.
-     (run-test 'name #t (lambda () name)))
-    ((_ name rest ...)
-     (run-test name #t (lambda () rest ...)))))
+    ((_ body)
+     (pass-if 'body body))
+    ((_ name body ...)
+     (case (run-test name #t (λ () body ...))
+       ((pass) #t)
+       ((error fail unresolved unsupported untested) #f)))))
 
 (define-syntax pass-if-equal
   (syntax-rules ()
     "Succeed if and only if BODY's return value is equal? to EXPECTED."
-    ((_ expected body)
-     (pass-if-equal 'body expected body))
+    ((_ expected body) (pass-if-equal 'body expected body))
     ((_ name expected body ...)
-     (run-test name #t
-               (lambda ()
-                 (let ((result (begin body ...)))
-                   (or (equal? expected result)
-                       (throw 'fail
-                              'expected-value expected
-                              'actual-value result))))))))
+     (case (run-test name #t (lambda ()
+                               (let* ((exp expected)
+                                      (actual (let () body ...)))
+                                 (or (equal? exp actual)
+                                     (throw 'fail
+                                            'expected-value exp
+                                            'actual-value actual)))))
+       ((pass) #t)
+       ((error fail unresolved unsupported untested) #f)))))
 
 ;;; A short form for tests that are expected to fail, taken from Greg.
 (define-syntax expect-fail
   (syntax-rules ()
-    ((_ name)
-     ;; presume this is a simple test, i.e. (expect-fail (even? 2))
-     ;; where the body should also be the name.
-     (run-test 'name #f (lambda () name)))
-    ((_ name rest ...)
-     (run-test name #f (lambda () rest ...)))))
+    ((_ body)
+     (expect-fail 'body body))
+    ((_ name body ...)
+     (case (run-test name #f (lambda () body ...))
+       ((xfail) #t)
+       ((error unresolved upass unsupported untested) #f)))))
 
 ;;; A helper function to implement the macros that test for exceptions.
 (define (run-test-exception name exception expect-pass thunk)
@@ -415,13 +427,17 @@
 (define-syntax pass-if-exception
   (syntax-rules ()
     ((_ name exception body rest ...)
-     (run-test-exception name exception #t (lambda () body rest ...)))))
+     (case (run-test-exception name exception #t (λ () body rest ...))
+       ((pass) #t)
+       ((error fail unresolved unsupported untested) #f)))))
 
 ;;; A short form for tests expected to fail to throw a certain exception.
 (define-syntax expect-fail-exception
   (syntax-rules ()
     ((_ name exception body rest ...)
-     (run-test-exception name exception #f (lambda () body rest ...)))))
+     (case (run-test-exception name exception #f (λ () body rest ...))
+       ((xfail) #t)
+       ((error unresolved upass unsupported untested) #f)))))
 
 
 ;;;; TEST NAMES
