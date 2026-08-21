@@ -24,14 +24,21 @@
 
 (define-module (test-srfi-273)
   #:use-module (rnrs base)
+  #:use-module ((rnrs conditions)
+                #:select (assertion-violation? condition-message))
   #:use-module (oop goops)
   #:use-module (test-suite lib)
   #:use-module (srfi srfi-253)
   #:use-module (srfi srfi-273))
 
-(define-check email? string?)
-(define-check positive-integer?
-  (lambda (x) (and (integer? x) (positive? x))))
+(define-syntax assertion-fails
+  (syntax-rules ()
+    ((_ msg expr)
+     (let ((ex (pass-if-raises expr)))
+       (unless (and (pass-if (assertion-violation? ex))
+                    (pass-if-equal (string-append "assertion failed: " msg)
+                        (condition-message ex)))
+         (raise-exception ex))))))
 
 (define-syntax check-arg-true
   (syntax-rules ()
@@ -40,18 +47,21 @@
        (check-arg pred val)
        #t))))
 
-(define exception:assert
-  (cons '%exception "assertion failed"))
+(define-check email? string?)
+(define-check positive-integer?
+  (lambda (x) (and (integer? x) (positive? x))))
 
 (with-test-prefix "define-check"
   (pass-if (check-arg-true email? "srfi-273@srfi.schemers.org"))
   (pass-if (check-arg-true positive-integer? 3))
-  (pass-if-exception "" exception:assert (check-arg-true positive-integer? 0))
-  (pass-if-exception "" exception:assert (check-arg-true positive-integer? -8)))
+  (assertion-fails "(positive-integer? 0)" (check-arg-true positive-integer? 0))
+  (assertion-fails "(positive-integer? -8)"
+                   (check-arg-true positive-integer? -8)))
 
 (with-test-prefix "check-impl?"
   (pass-if (check-arg-true (check-impl? <string>) "hello"))
-  (pass-if-exception "" exception:assert (check-arg-true (check-impl? <string>) 0)))
+  (assertion-fails "((check-impl? <string>) 0)"
+                   (check-arg-true (check-impl? <string>) 0)))
 
 (with-test-prefix "define-values-checked"
   (pass-if
@@ -63,12 +73,8 @@
       (begin
         (define-values-checked (a) (real?) 3)
         #t))
-  (pass-if-exception "" exception:assert
-    (begin
-      (define-values-checked (quot rem) (integer? string?)
-        (truncate/ 1 2))
-      #t))
-  (pass-if-exception "" exception:assert
-    (begin
-      (define-values-checked (a) (string?) 3)
-      #t)))
+  (assertion-fails
+   "(string? v)"
+   (define-values-checked (quot rem) (integer? string?)
+     (truncate/ 1 2)))
+  (assertion-fails "(string? v)" (define-values-checked (a) (string?) 3)))

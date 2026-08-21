@@ -18,7 +18,6 @@
 ;;;; Street, Fifth Floor, Boston, MA 02110-1301 USA
 
 (define-module (test-suite lib)
-  #:use-module (ice-9 exceptions)
   #:use-module (ice-9 regex)
   #:use-module (ice-9 match)
   #:autoload   (srfi srfi-1)  (append-map)
@@ -46,6 +45,7 @@
  pass-if expect-fail
  pass-if-equal
  pass-if-exception expect-fail-exception
+ pass-if-raises
 
  ;; Naming groups of tests in a regular fashion.
  with-test-prefix
@@ -278,8 +278,9 @@
 ;;;; CORE FUNCTIONS
 ;;;;
 
-;;; The central testing routine.
-;;; The idea is taken from Greg, the GNUstep regression test environment.
+;;; The main testing routine, though not everythings uses it
+;;; (e.g. pass-if-raises).  The idea is taken from Greg, the GNUstep
+;;; regression test environment.
 (define run-test
   (let ((test-running #f))
     (lambda (name expect-pass thunk)
@@ -397,24 +398,18 @@ throw @code{'pass}.  See @code{run-test} for additional details."
       (lambda ()
         (catch expected-key
           (lambda () (thunk) #f)
-          (case-lambda
-            ((key proc message . rest)
-             ;; Match the message against the expected pattern.  If that
-             ;; doesn't work, in the case of `misc-error' and
-             ;; `syntax-error' we treat the message as a format string,
-             ;; and format it.  This is pretty terrible but it's
-             ;; historical.
-             (or (and (string-match expected-pattern message) #t)
-                 (and (memq expected-key '(misc-error syntax-error))
-                      (list? rest)
-                      (let ((out (apply simple-format #f message (car rest))))
-                        (and (string-match expected-pattern out) #t)))
-                 (apply throw key proc message rest)))
-            ((key exn)
-             (or (and (exception-with-message? exn)
-                      (string-match expected-pattern (exception-message exn))
-                      #t)
-                 (raise-exception exn))))))))))
+          (lambda (key proc message . rest)
+            ;; Match the message against the expected pattern.  If that
+            ;; doesn't work, in the case of `misc-error' and
+            ;; `syntax-error' we treat the message as a format string,
+            ;; and format it.  This is pretty terrible but it's
+            ;; historical.
+            (or (and (string-match expected-pattern message) #t)
+                (and (memq expected-key '(misc-error syntax-error))
+                     (list? rest)
+                     (let ((out (apply simple-format #f message (car rest))))
+                       (and (string-match expected-pattern out) #t)))
+                (apply throw key proc message rest)))))))))
 
 ;;; A short form for tests that expect a certain exception to be thrown.
 (define-syntax pass-if-exception
@@ -454,6 +449,23 @@ Return a true value for expected failures, and @code{#f} otherwise.
      (case (run-test-exception name exception #f (λ () body rest ...))
        ((xfail) #t)
        ((error unresolved upass unsupported untested) #f)))))
+
+(define-syntax pass-if-raises
+  (syntax-rules ()
+    "Execute @var{expr}.  Pass the test if an exception is raised and
+return the exception object (not a throw/catch style list).  Otherwise
+return #f.  (exception-kind and exception-args can provide the
+throw/catch style information when needed.)
+
+Note that this does not involve @code{run-test}, so there is no special
+handling for throws of 'pass, 'fail, 'quit, etc."
+    ((_ expr) (pass-if-raises 'expr expr))
+    ((_ name expr)
+     (with-exception-handler
+      (λ (ex) (report 'pass (full-name name)) ex)
+      (λ () expr (report 'fail (full-name name)) #f)
+      #:unwind? #t))))
+
 
 
 ;;;; TEST NAMES

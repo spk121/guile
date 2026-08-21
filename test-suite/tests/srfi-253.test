@@ -25,11 +25,19 @@
 ;;;; OTHER DEALINGS IN THE SOFTWARE.
 
 (define-module (test-srfi-253)
+  #:use-module ((rnrs conditions)
+                #:select (assertion-violation? condition-message))
   #:use-module (test-suite lib)
   #:use-module (srfi srfi-253))
 
-(define exception:assert
-  (cons '%exception "assertion failed"))
+(define-syntax assertion-fails
+  (syntax-rules ()
+    ((_ msg expr)
+     (let ((ex (pass-if-raises expr)))
+       (unless (and (pass-if (assertion-violation? ex))
+                    (pass-if-equal (string-append "assertion failed: " msg)
+                        (condition-message ex)))
+         (raise-exception ex))))))
 
 (define-syntax check-arg-true
   (syntax-rules ()
@@ -78,11 +86,11 @@
                           integer? positive?)
                          8))
 ;; Erroring checks
-(pass-if-exception "" exception:assert ((check-arg-true string? 3)))
-(pass-if-exception "" exception:assert (check-arg-true real? 3+2i))
-(pass-if-exception "" exception:assert (check-arg-true symbol? "hello"))
-(pass-if-exception "" exception:assert (check-arg-true procedure? 3))
-(pass-if-exception "" exception:assert (check-arg-true (lambda (a) (> a 3)) 0))
+(assertion-fails "(string? 3)" (check-arg string? 3))
+(assertion-fails "(real? 3.0+2.0i)" (check-arg real? 3+2i))
+(assertion-fails "(symbol? \"hello\")" (check-arg symbol? "hello"))
+(assertion-fails "(procedure? 3)" (check-arg procedure? 3))
+(assertion-fails "((lambda (a) (> a 3)) 0)" (check-arg (lambda (a) (> a 3)) 0))
 
 (with-test-prefix "values-checked"
   (pass-if-equal 3 (values-checked (integer?) 3))
@@ -99,8 +107,8 @@
   (pass-if (let ((v (values-checked (inexact?) 3.0)))
              (and (>= v (- 3.0 0.00001))
                   (<= v (+ 3.0 0.00001)))))
-  (pass-if-exception "" exception:assert (values-checked (integer?) "hello"))
-  (pass-if-exception "" exception:assert (values-checked (integer? string?) 3 3)))
+  (assertion-fails "(integer? v)" (values-checked (integer?) "hello"))
+  (assertion-fails "(string? v)" (values-checked (integer? string?) 3 3)))
 
 (with-test-prefix "check-case"
   (pass-if (check-case "hello" (string? #t)))
@@ -109,7 +117,7 @@
   (pass-if (check-case (current-output-port) (output-port? #t)))
   (pass-if (check-case #(1 2 3) (vector? #t)))
   (pass-if (check-case 3 (string? #f) (else #t)))
-  (pass-if-exception "" exception:assert (check-case 3 (string? #t))))
+  (assertion-fails "(or (string? v))" (check-case 3 (string? #t))))
 
 (with-test-prefix "lambda-checked"
   (pass-if (procedure? (lambda-checked () #t)))
@@ -126,14 +134,16 @@
   (pass-if ((lambda-checked ((a integer?)) #t) 3))
   (pass-if ((lambda-checked (a (b integer?)) #t) 3 3))
   (pass-if ((lambda-checked (a (b integer?)) #t) "hello" 3))
-  (pass-if-exception "" exception:assert ((lambda-checked ((a integer?)) #t) "hello"))
-  (pass-if-exception "" exception:assert ((lambda-checked (a (b integer?)) #t) "hello" "hi"))
+  (assertion-fails "(integer? a)" ((lambda-checked ((a integer?)) #t) "hello"))
+  (assertion-fails "(integer? b)"
+                   ((lambda-checked (a (b integer?)) #t) "hello" "hi"))
   (pass-if (procedure? (lambda-checked (a . c) #t)))
   (pass-if (procedure? (lambda-checked ((a integer?) . c) #t)))
   (pass-if (procedure? (lambda-checked (a b . c) #t)))
   (pass-if (procedure? (lambda-checked (a (b integer?) . c) #t)))
   (pass-if-equal 2 ((lambda-checked ((b integer?)) => (integer?) 2) 1))
-  (pass-if-exception "" exception:assert ((lambda-checked ((b integer?)) => (integer?) #t) 1)))
+  (assertion-fails "(integer? v)"
+                   ((lambda-checked ((b integer?)) => (integer?) #t) 1)))
 
 (with-test-prefix "case-lambda-checked"
   (pass-if (procedure?
@@ -177,10 +187,10 @@
      (((a string?) b . rest) #t)))
   (pass-if (checked-case-lambda))
   (pass-if (checked-case-lambda 3))
-  (pass-if-exception "" exception:assert (checked-case-lambda "hello"))
+  (assertion-fails "(integer? a)" (checked-case-lambda "hello"))
   (pass-if (checked-case-lambda 3 "hello"))
   (pass-if (checked-case-lambda "hi" "hello"))
-  (pass-if-exception "" exception:assert (checked-case-lambda 3 3 3))
+  (assertion-fails "(string? a)" (checked-case-lambda 3 3 3))
 
   (define good-return-checked-case-lambda
     (case-lambda-checked
@@ -196,9 +206,9 @@
      (() => (integer?) #t)
      (((a integer?)) => (integer?) #t)
      (args => (integer?) #t)))
-  (pass-if-exception "" exception:assert (bad-return-checked-case-lambda 1))
-  (pass-if-exception "" exception:assert (bad-return-checked-case-lambda))
-  (pass-if-exception "" exception:assert (bad-return-checked-case-lambda 1 2 3)))
+  (assertion-fails "(integer? v)" (bad-return-checked-case-lambda 1))
+  (assertion-fails "(integer? v)" (bad-return-checked-case-lambda))
+  (assertion-fails "(integer? v)" (bad-return-checked-case-lambda 1 2 3)))
 
 (with-test-prefix "define-checked"
   (let ()
@@ -207,7 +217,7 @@
   (let ()
     (define-checked (c (a integer?)) #t)
     (pass-if (c 3))
-    (pass-if-exception "" exception:assert (c "hello")))
+    (assertion-fails "(integer? a)" (c "hello")))
   (let ()
     (define-checked (c b) #t)
     (pass-if (c "anything"))
@@ -215,7 +225,7 @@
   (let ()
     (define-checked (c (b string?)) #t)
     (pass-if (c "hello"))
-    (pass-if-exception "" exception:assert (c 3)))
+    (assertion-fails "(string? b)" (c 3)))
   (let ()
     (define-checked (c b . d) #t)
     (pass-if-exception "" exception:wrong-num-args (c))
@@ -234,10 +244,10 @@
     (b string? test-b test-b-set!))
   (pass-if (test? (make-test 1 "hello")))
   (pass-if-exception "" exception:wrong-num-args (make-test 1))
-  (pass-if-exception "" exception:assert (make-test 1 2))
-  (pass-if-exception "" exception:assert (make-test 1.2 "hello"))
+  (assertion-fails "(string? b)" (make-test 1 2))
+  (assertion-fails "(integer? a)" (make-test 1.2 "hello"))
   (let ((foo (make-test 1 "hello")))
     (pass-if (begin
                (test-b-set! foo "foo")
                #t))
-    (pass-if-exception "" exception:assert (test-b-set! foo 1))))
+    (assertion-fails "(string? val)" (test-b-set! foo 1))))
