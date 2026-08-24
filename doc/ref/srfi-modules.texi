@@ -6601,7 +6601,7 @@ In files using Wisp, @xref{SRFI-105} (Curly Infix) is always activated.
 
 
 @node SRFI-171
-@subsection Transducers
+@subsection SRFI-171 - Transducers
 @cindex SRFI-171
 @cindex transducers
 
@@ -7876,7 +7876,7 @@ Marc Nieper-Wißkirchen explained why the @code{write} procedure ought
 not to be allowed to use this notation by default.
 
 @node SRFI-235
-@subsection Combinators
+@subsection SRFI-235 - Combinators
 @cindex SRFI-235
 @cindex combinators
 
@@ -7898,7 +7898,7 @@ lambdas.
 @end menu
 
 @node SRFI-235 Rationale
-@section Rationale
+@subsubsection Rationale
 @anchor{#rationale}
 Many procedures such as @code{map}, @code{filter}, @code{fold}, and
 their equivalents for data structures other than lists accept an
@@ -7919,10 +7919,10 @@ identified by the Scheme and Common Lisp communities as reducing such
 fragmentation while keeping the code dense.
 
 @node SRFI-235 Specification
-@section Specification
+@subsubsection Specification
 @anchor{#specification}
 
-@deffn {Scheme Procedure} (constantly obj @dots{}) arg @dots{}
+@deffn {Scheme Procedure} {(constantly @var{obj} @dots{})} arg @dots{}
 
 Return the @emph{objs} as its values, ignoring @emph{args}.
 
@@ -7931,7 +7931,7 @@ Return the @emph{objs} as its values, ignoring @emph{args}.
 @end example
 @end deffn
 
-@deffn {Scheme Procedure} (complement proc) obj
+@deffn {Scheme Procedure} {(complement @var{proc})} obj
 
 Return @code{#t} when @code{(}@emph{proc obj}@code{)} returns
 @code{#f}, and @code{#f} otherwise.
@@ -7942,7 +7942,7 @@ Return @code{#t} when @code{(}@emph{proc obj}@code{)} returns
 @end example
 @end deffn
 
-@deffn {Scheme Procedure} (flip proc) . objs
+@deffn {Scheme Procedure} {(flip @var{proc})} . objs
 
 Return what @code{(apply}@ @emph{proc} @code{(reverse}@ @emph{objs}
 @code{)} returns.
@@ -7952,34 +7952,34 @@ Return what @code{(apply}@ @emph{proc} @code{(reverse}@ @emph{objs}
 @end example
 @end deffn
 
-@deffn {Scheme Procedure} (swap proc) . obj₁ obj₂ . objs
+@deffn {Scheme Procedure} {(swap @var{proc})} . obj1 obj2 . objs
 
-Return @code{(apply}@ @emph{proc obj₂ obj₁ objs}@code{)}.
+Return @code{(apply}@ @emph{proc obj2 obj1 objs}@code{)}.
 
 @example
 ((swap cons) 1 2) => (2 . 1)
 @end example
 @end deffn
 
-@deffn (Scheme Procedure) (on-left proc) obj₁ obj₂
+@deffn {Scheme Procedure} {(on-left @var{proc})} obj1 obj2
 
-Return (@emph{proc obj₁}).
+Return (@emph{proc obj1}).
 
 @example
 (map (on-left list) '(1 2 3) '(4 5 6)) => '((1) (2) (3))
 @end example
 @end deffn
 
-@deffn (Scheme procedure) (on-right proc) obj₁ obj₂
+@deffn {Scheme procedure} {(on-right @var{proc})} obj1 obj2
 
-Return (@emph{proc obj₂}).
+Return (@emph{proc obj2}).
 
 @example
 (map (on-right list) '(1 2 3) '(4 5 6)) => '((4) (5) (6))
 @end example
 @end deffn
 
-@deffn (Scheme procedure) (conjoin predicate @dots{} arg @dots{}
+@deffn {Scheme Procedure} {(conjoin @var{predicate} @dots{})} arg @dots{}
 
 The @emph{predicates} are applied in turn to the @emph{args} as follows:
 If a call to a predicate returns false, no more predicates are applied
@@ -7991,7 +7991,7 @@ value is returned.  If there are no predicates, @code{#t} is returned.
 @end example
 @end deffn
 
-@deffn (Scheme procedure) (disjoin predicate @dots{} arg @dots{}
+@deffn {Scheme Procedure} {(disjoin @var{predicate} @dots{})} arg @dots{}
 
 The @emph{predicates} are applied in turn to the @emph{args} as follows:
 If a call to a predicate returns true, no more predicates are applied
@@ -8003,7 +8003,7 @@ value is returned.  If there are no predicates, @code{#f} is returned.
 @end example
 @end deffn
 
-@deffn (Scheme procedure) (each-of proc @dots{} arg @dots{}
+@deffn {Scheme Procedure} {(each-of @var{proc} @dots{})} arg @dots{}
 
 Applies each of the @emph{procs} in turn to @emph{args}, discarding the
 results and returning an unspecified value.
@@ -8027,7 +8027,7 @@ results and returning an unspecified value.
 @end example
 @end deffn
 
-@deffn (Scheme procedure) (all-of predicate) list
+@deffn {Scheme Procedure} {(all-of @var{predicate})} list
 
 Applies @emph{predicate} to each element of @emph{list} in turn, and
 immediately returns @code{#f} if @emph{predicate} is not satisfied by
@@ -8041,7 +8041,7 @@ returns @code{#t}.
 @end example
 @end deffn
 
-@deffn (Scheme procedure) (any-of predicate) list
+@deffn {Scheme Procedure} {(any-of @var{predicate})} list
 
 Applies @emph{predicate} to each element of @emph{list} in turn, and if
 @emph{predicate} is satisfied by that element, immediately returns the
@@ -8055,7 +8055,7 @@ result of calling @emph{predicate}.  If no element satisfies
 @end example
 @end deffn
 
-@deffn (Scheme procedure) (on reducer mapper) obj₁ obj @dots{}
+@deffn {Scheme Procedure} {(on @var{reducer} @var{mapper})} obj₁ obj @dots{}
 
 Applies @emph{mapper} to each @emph{obj} in any order and then applies
 @emph{reducer} to all of the results in left to right order.
@@ -8065,7 +8065,7 @@ Applies @emph{mapper} to each @emph{obj} in any order and then applies
 @end example
 @end deffn
 
-@deffn (Scheme procedure) (left-section proc arg @dots{} obj @dots{}
+@deffn {Scheme Procedure} {(left-section @var{proc} @var{arg} @dots{})} obj @dots{}
 
 Applies @emph{proc} to @emph{args} concatenated with @emph{objs}.
 
@@ -8074,7 +8074,7 @@ Applies @emph{proc} to @emph{args} concatenated with @emph{objs}.
 @end example
 @end deffn
 
-@deffn (Scheme procedure) (right-section proc arg @dots{} obj @dots{}
+@deffn {Scheme Procedure} {(right-section @var{proc} @var{arg} @dots{})} obj @dots{}
 
 Applies @emph{proc} to @emph{objs} concatenated with the value of
 @code{(reverse}@ @emph{args}@code{)}.
@@ -8084,7 +8084,7 @@ Applies @emph{proc} to @emph{objs} concatenated with the value of
 @end example
 @end deffn
 
-@deffn (Scheme procedure) (apply-chain@ proc₁ proc @dots{} arg @dots{}`
+@deffn {Scheme Procedure} {(apply-chain @var{proc1} @var{proc} @dots{})} arg @dots{}
 
 Applies the last @emph{proc} to @emph{args} returning zero or more
 values, then applies the previous @emph{proc} to the values, returning
@@ -8097,10 +8097,10 @@ that behaves like @code{cadr}:
 @end example
 @end deffn
 
-@deffn (Scheme procedure) (arguments-drop proc n) arg @dots{}@*
-@deffnx (Scheme procedure) (arguments-drop-right proc n) arg @dots{}@*
-@deffnx (Scheme procedure) (arguments-take proc n) arg @dots{}@*
-@deffnx (Scheme procedure) (arguments-take-right proc n) arg @dots{}
+@deffn {Scheme Procedure} (arguments-drop proc n) arg @dots{}@*
+@deffnx {Scheme Procedure} (arguments-drop-right proc n) arg @dots{}@*
+@deffnx {Scheme Procedure} (arguments-take proc n) arg @dots{}@*
+@deffnx {Scheme Procedure} (arguments-take-right proc n) arg @dots{}
 
 Apply @emph{proc} to the @emph{args} after taking/dropping @emph{n}
 arguments from @emph{args}.
@@ -8113,7 +8113,7 @@ arguments from @emph{args}.
 @end example
 @end deffn
 
-@deffn (Scheme procedure) (group-by key-proc [=]) list
+@deffn {Scheme Procedure} {(group-by @var{key-proc} [@var{=}])} list
 
 Takes the elements of @emph{list} and applies @emph{key-proc} to each of
 them to get their keys.  Elements whose keys are the same (in the sense
@@ -8132,7 +8132,7 @@ returned.
 @end deffn
 
 @node SRFI-235 Syntax-like procedures
-@section Syntax-like procedures
+@subsubsection Syntax-like procedures
 @anchor{#syntax-like-procedures}
 These are Scheme procedures that correspond to basic syntax.  As usual in
 Lisps, @emph{thunk} means a procedure that does not require arguments.
@@ -8146,7 +8146,7 @@ The following procedures are understood to be defined in this section:
   (define (z) (display #\z))
 @end example
 
-@deffn (Scheme procedure) begin-procedure thunk @dots{}
+@deffn {Scheme Procedure} begin-procedure thunk @dots{}
 
 Invoke @emph{thunks} in order, and return what the last thunk returns,
 or an unspecified value if there are no thunks.
@@ -8156,7 +8156,7 @@ or an unspecified value if there are no thunks.
 @end example
 @end deffn
 
-@deffn (Scheme procedure) if-procedure value then-thunk else-thunk
+@deffn {Scheme Procedure} if-procedure value then-thunk else-thunk
 
 If @emph{value} is true, invokes @emph{then-thunk} and return what it
 returns.  Otherwise, invokes @emph{else-thunk} and return what it
@@ -8168,8 +8168,8 @@ returns.
 @end example
 @end deffn
 
-@deffn (Scheme procedure) when-procedure value thunk @dots{}
-@deffnx (Scheme procedure) unless-procedure value thunk @dots{}
+@deffn {Scheme Procedure} when-procedure value thunk @dots{}
+@deffnx {Scheme Procedure} unless-procedure value thunk @dots{}
 
 If @emph{value} is false/true, immediately returns.  Otherwise, invokes
 each @emph{thunk} in turn and then returns.  In all cases an unspecified
@@ -8183,7 +8183,7 @@ value is returned.
 @end example
 @end deffn
 
-@deffn (Scheme procedure) value-procedure value then-proc else-thunk
+@deffn {Scheme Procedure} value-procedure value then-proc else-thunk
 
 If @emph{value} is true, invokes @emph{then-proc} on it and return what
 @emph{then-proc} returns.  Otherwise, invokes @emph{else-thunk} and
@@ -8195,7 +8195,7 @@ returns what it returns.
 @end example
 @end deffn
 
-@deffn (Scheme procedure) case-procedure value thunk-alist [ else-thunk
+@deffn {Scheme Procedure} case-procedure value thunk-alist [ else-thunk
 
 Searches @emph{thunk-alist} for @emph{value} (as if by @code{assv}).  If
 there is a matching entry in @emph{thunk-alist}, its cdr is invoked as a
@@ -8211,7 +8211,7 @@ present, the result is undefined.
 @end example
 @end deffn
 
-@deffn (Scheme procedure) and-procedure thunk @dots{}
+@deffn {Scheme Procedure} and-procedure thunk @dots{}
 
 The thunks are invoked from left to right, and if any thunk returns
 false, then @code{#f} is returned.  Any remaining thunks are not invoked.
@@ -8226,7 +8226,7 @@ returned.  If there are no thunks, then @code{#t} is returned.
 @end example
 @end deffn
 
-@deffn (Scheme procedure) eager-and-procedure@ thunk @dots{}
+@deffn {Scheme Procedure} eager-and-procedure thunk @dots{}
 
 All the thunks are invoked from left to right.  If any thunk returns
 false, then @code{#f} is returned.  If all the thunks return true values,
@@ -8241,7 +8241,7 @@ the value of the last thunk is returned.  If there are no thunks, then
 @end example
 @end deffn
 
-@deffn (Scheme procedure) or-procedure thunk @dots{}
+@deffn {Scheme Procedure} or-procedure thunk @dots{}
 
 The thunks are invoked from left to right, and the first true value is
 returned.  Any remaining thunks are not invoked.  If all thunks return
@@ -8255,7 +8255,7 @@ returned.  Any remaining thunks are not invoked.  If all thunks return
 @end example
 @end deffn
 
-@deffn (Scheme procedure) eager-or-procedure@ thunk @dots{}
+@deffn {Scheme Procedure} eager-or-procedure@ thunk @dots{}
 
 All the thunks are invoked from left to right, and then the first true
 value is returned.  If all thunks return @code{#f} or if there are no
@@ -8269,7 +8269,7 @@ thunks, then @code{#f} is returned.
 @end example
 @end deffn
 
-@deffn (Scheme procedure) funcall-procedure thunk
+@deffn {Scheme Procedure} funcall-procedure thunk
 
 Invoke @emph{thunk} once, and return what it returns.  Note that the
 name @code{funcall} is derived from Common Lisp.
@@ -8284,7 +8284,7 @@ Invoke @emph{thunk} repeatedly.  Does not return unless via
 @end example
 @end deffn
 
-@deffn (Scheme procedure) while-procedure@ thunk
+@deffn {Scheme Procedure} while-procedure thunk
 
 Invoke @emph{thunk} repeatedly until it returns false.  Return an
 unspecified value.
@@ -8315,10 +8315,10 @@ unspecified value.
 @end deffn
 
 @node SRFI-235 Other procedures
-@section Other procedures
+@subsubsection Other procedures
 @anchor{#other-procedures}
 
-@deffn (Scheme procedure) always@ obj @dots{}
+@deffn {Scheme Procedure} always obj @dots{}
 
 Ignores its arguments and always returns @code{#t}.
 
@@ -8327,7 +8327,7 @@ Ignores its arguments and always returns @code{#t}.
 @end example
 @end deffn
 
-@deffn (Scheme procedure never obj @dots{}
+@deffn {Scheme procedure} never obj @dots{}
 
 Ignores its arguments and always returns @code{#f}.
 
@@ -8395,7 +8395,7 @@ Guarantees that the @var{values} (evaluated) abide by the given
 is an error if any of the @var{predicates} returns @code{#f}.
 @end deffn
 
-@deffn {Scheme Syntax} check-case value (predicate body @dots{}) @dots{} [(else else-body @dots{})]
+@deffn {Scheme Syntax} check-case value (predicate body @dots{}) @dots{} [(else else-body@dots{})]
 Checks whether the @var{value} satisfies one of the @var{predicate}-s.
 If any of the @var{predicate}-s is satisfied, it evaluates the
 @var{body} corresponding to the first one that is satisfied.  If none of
