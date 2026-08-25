@@ -1,0 +1,43 @@
+image: freebsd/15.x
+packages:
+    - autoconf
+    - automake
+    - boehm-gc-threaded
+    - coreutils
+    - flex
+    - gettext-tools
+    - gmake
+    - gmp
+    - gperf
+    - libffi
+    - readline
+    - libtool
+    - libunistring
+    - gcc
+    - libxcrypt
+    - pkgconf
+    - texinfo
+sources:
+    - https://codeberg.org/guile/guile.git
+triggers:
+    - action: email
+      condition: failure
+      to: olivier.dion@polymtl.ca
+tasks:
+    - setup: |
+        mkdir build
+    - bootstrap: |
+        cd guile
+        M4=gm4 ./autogen.sh
+    - configure: |
+        cd build
+        ../guile/configure --with-bdw-gc=bdw-gc-threaded
+    - build: |
+        cd build
+        gmake
+    - check: |
+        cd build
+        gmake check
+    - install: |
+        cd build
+        sudo gmake install
