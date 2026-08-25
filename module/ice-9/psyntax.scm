@@ -3349,7 +3349,11 @@
                           (define src (syntax-source stx))
                           (define filename (and src (assq-ref src 'filename)))
                           (and (string? filename)
-                               (dirname filename)))))
+                               (or
+                                (and (not (absolute-file-name? filename))
+                                     (and=> (fluid-ref %current-compiled-file)
+                                            dirname))
+                                (dirname filename))))))
     (lambda* (filename proc #:key (dirname (syntax-dirname filename)))
       "Like @code{call-with-input-file}, except relative paths are
 searched relative to the @var{dirname} instead of the current working

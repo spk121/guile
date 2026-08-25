@@ -1,0 +1,6 @@
+#!/bin/sh
+#-*- Scheme -*-
+GUILD="${GUILD:-guild}"
+exec $GUILD compile -L $(realpath $(dirname "$0")) "$0"
+!#
+(exit (eq? 'magic-include (pk (include "include-me"))))

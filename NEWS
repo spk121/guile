@@ -122,6 +122,10 @@ as with many SRFI-13 functions.
 
 * Bug fixes
 
+** Fix relative include from `include' form
+   (<https://codeberg.org/guile/guile/issues/245>)
+   (<https://bugs.gnu.org/66046>)
+
 ** Fix missing mutable bits for record type module-type
    (<https://bugs.gnu.org/81566>)
 

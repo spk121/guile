@@ -1376,6 +1376,14 @@ CONV is not applied to the initial value."
 
 
 
+;;; {Compiler}
+;;;
+
+;; The file currently being compiled.
+(define %current-compiled-file (make-fluid #f))
+
+
+
 ;;; {Languages}
 ;;;
 

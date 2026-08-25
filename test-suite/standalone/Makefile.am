@@ -98,6 +98,11 @@ EXTRA_DIST += test-language.el test-language.js
 check_SCRIPTS += test-guild-compile
 TESTS += test-guild-compile
 
+check_SCRIPTS += test-include
+TESTS += test-include
+
+EXTRA_DIST += include-me
+
 check_SCRIPTS += test-sigaction-fork
 TESTS += test-sigaction-fork
 
