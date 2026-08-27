@@ -136,6 +136,8 @@ as with many SRFI-13 functions.
 
 * Bug fixes
 
+** Fix flock(2) not restarting on EINTR
+
 ** Fix relative include from `include' form
    (<https://codeberg.org/guile/guile/issues/245>)
    (<https://bugs.gnu.org/66046>)

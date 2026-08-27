@@ -2480,6 +2480,7 @@ SCM_DEFINE (scm_flock, "flock", 2, 0, 0,
 #define FUNC_NAME s_scm_flock
 {
   int fdes;
+  int rv;
 
   if (scm_is_integer (file))
     fdes = scm_to_int (file);
@@ -2489,7 +2490,8 @@ SCM_DEFINE (scm_flock, "flock", 2, 0, 0,
 
       fdes = SCM_FPORT_FDES (file);
     }
-  if (flock (fdes, scm_to_int (operation)) == -1)
+  SCM_SYSCALL (rv = flock (fdes, scm_to_int (operation)));
+  if (rv == -1)
     SCM_SYSERROR;
   return SCM_UNSPECIFIED;
 }

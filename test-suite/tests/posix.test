@@ -19,6 +19,7 @@
 ;;;; Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
 
 (define-module (test-suite test-posix)
+  #:use-module (ice-9 match)
   #:use-module (test-suite lib)
   #:use-module ((rnrs io ports) #:select (get-string-all)))
 
@@ -526,3 +527,48 @@
                ;; or not is system-defined, so it's possible it just works.
                (string? (crypt "pass" "$X$abc")))
              (lambda _ #t)))))
+
+;;;
+;;; flock
+;;;
+
+(with-test-prefix "flock"
+
+  ;; The intent of this test is to ensure that calls to flock(2) that
+  ;; return EINTR will restart.  The old behavior was to throw a system
+  ;; error, which is probably not what users are expecting from a
+  ;; blocking system call, given LOCK_NB exists.
+  ;;
+  ;; Note that this test might spuriously fail on high contented system.
+  ;; It relies on weak sleeps for synchronization.  Unfortunatelly, I
+  ;; could not think of other way of testing the intended behavior.
+  (pass-if "ensure that flock restart on EINTR"
+    (let ((tmp (mkstemp "/tmp/guile-test-suite-XXXXXX")))
+      (dynamic-wind
+        (lambda ()
+          (flock tmp LOCK_EX))
+        (lambda ()
+          (match (primitive-fork)
+            (0
+             (catch #t
+               (lambda ()
+                 (sigaction SIGALRM (const #t))
+                 (alarm 1)
+                 (flock (open-input-file (port-filename tmp)) LOCK_EX)
+                 (primitive-_exit EXIT_SUCCESS))
+               (lambda _
+                 (primitive-_exit EXIT_FAILURE))))
+            (cpid
+             (sleep 2)
+             (match (waitpid cpid WNOHANG)
+               ((0 . _)
+                (flock tmp LOCK_UN)
+                (sleep 2)
+                (match (waitpid cpid WNOHANG)
+                  ((cpid* . 0)
+                   (= cpid* cpid))
+                  (_ #f)))
+               (_ #f)))))
+        (lambda ()
+          (delete-file (port-filename tmp))
+          (close tmp))))))
