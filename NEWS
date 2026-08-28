@@ -264,6 +264,8 @@ the pointer if decoding failed.
 
 * Documentation updates
 
+** Document applicable structs
+
 ** Document the legacy `dynamic-*' API
 
 The legacy dynamic linking API (`dynamic-link', `dynamic-object?',

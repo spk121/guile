@@ -8883,6 +8883,7 @@ records in Guile are implemented with structures.
 * Vtable Contents::
 * Meta-Vtables::
 * Vtable Example::
+* Applicable Structs::
 @end menu
 
 @node Vtables
@@ -9317,6 +9318,42 @@ cases, the records facility is usually sufficient.  But sometimes you
 need to make new kinds of data abstractions, and for that purpose,
 structs are here.
 
+@node Applicable Structs
+@subsubsection Applicable Structs
+@cindex applicable structs
+
+An @dfn{applicable struct} is a struct that is also a procedure.
+
+@defvr {Scheme variable} <applicable-struct-vtable>
+The vtable for applicable structs.  This can be used to create a struct
+which will be used as a vtable for your applicable structs.  Note that
+the first field is always the procedure itself.
+@end defvr
+
+For example, here is how Guile implements parameters:
+@example
+(define <parameter>
+  ;; Three fields: the procedure itself, the fluid, and the converter.
+  (make-struct/no-tail <applicable-struct-vtable> 'pwpwpw))
+
+(define* (make-parameter init #:optional (conv (lambda (x) x)))
+  (let ((fluid (make-fluid (conv init))))
+    (make-struct/no-tail
+     ;; use the struct created from <applicable-struct-vtable>
+     ;; as the vtable for your structs
+     <parameter>
+     ;; first field is always the procedure
+     (case-lambda
+      (() (fluid-ref fluid))
+      ((x) (let ((prev (fluid-ref fluid)))
+             (fluid-set! fluid (conv x))
+             prev)))
+     ;; other fields are for your structs
+     fluid conv)))
+
+(define (parameter? x)
+  (and (struct? x) (eq? (struct-vtable x) <parameter>)))
+@end example
 
 @node Dictionary Types
 @subsection Dictionary Types
