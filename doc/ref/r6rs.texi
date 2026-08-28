@@ -1224,8 +1224,7 @@ conditions)} library features slightly different semantics around
 condition field accessors, and comes with a larger number of pre-defined
 condition types.  The two APIs are compatible; the @code{condition?}
 predicate from one API will return @code{#t} when applied to a condition
-object created in the other.   of the condition types are the same,
-also.
+object created in the other.
 
 @deffn {Condition Type} &condition
 @deffnx {Scheme Procedure} condition? obj
