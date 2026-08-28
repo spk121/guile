@@ -131,11 +131,6 @@ Emacs with debbugs.el, and is thus less likely to be lost.
 
   * filename (function name): file specific change comments.
 
-- For proper credit, also make sure you update the AUTHORS file
-(for new files for which you've assigned copyright to the FSF), or
-the THANKS file (for everything else).
-
-
 Coding standards =====================================================
 
 - As for any part of Project GNU, changes to Guile should follow the
