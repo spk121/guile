@@ -136,6 +136,9 @@ as with many SRFI-13 functions.
 
 * Bug fixes
 
+** R7RS cond-expand now accept R6RS interfaces for `library'
+  (<https://codeberg.org/guile/guile/issues/78>)
+
 ** Fix finalizer thread re-spawing before fork
 
 When using `primitive-fork', Guile will try to reach a quiescent state
