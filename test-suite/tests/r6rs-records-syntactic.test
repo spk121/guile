@@ -151,3 +151,17 @@
                   (define-record foo bar)
                   (foo-bar (make-foo))))
              #:env (current-module))))
+
+(define-record-type foo (fields a))
+(define foo* foo)
+(define-record-type bar (parent foo*))
+
+;;; See https://bugs.gnu.org/80649
+(with-test-prefix "#80649"
+  (pass-if "foo? for foo" (foo? (make-foo 1)))
+  (pass-if "foo? for bar" (foo? (make-bar 1)))
+  (pass-if "bar? for bar" (bar? (make-bar 1)))
+  (pass-if "descriptor via alias"
+    (eq? foo (record-type-descriptor foo*)))
+  (pass-if "parent via alias"
+    (= 1 (length (record-type-fields bar)))))

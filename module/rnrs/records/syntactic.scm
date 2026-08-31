@@ -176,7 +176,7 @@
                     (define predicate-name
                       (let ()
                         (register-record-type
-                         (quote record-name)
+                         record-name
                          record-name (make-record-constructor-descriptor
                                       record-name #,parent-cd #,protocol))
                         (record-predicate record-name)))
@@ -234,14 +234,10 @@
   (define-syntax record-type-descriptor
     (lambda (stx)
       (syntax-case stx ()
-	((_ name) #`(lookup-record-type-descriptor 
-		     #,(datum->syntax 
-			stx (list 'quote (syntax->datum #'name))))))))
+	((_ name) #'(lookup-record-type-descriptor name)))))
 
   (define-syntax record-constructor-descriptor
     (lambda (stx)
       (syntax-case stx ()
-	((_ name) #`(lookup-record-constructor-descriptor 
-		     #,(datum->syntax 
-			stx (list 'quote (syntax->datum #'name))))))))
+	((_ name) #'(lookup-record-constructor-descriptor name)))))
 )
