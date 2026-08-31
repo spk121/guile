@@ -136,6 +136,22 @@ as with many SRFI-13 functions.
 
 * Bug fixes
 
+** Fix finalizer thread re-spawing before fork
+
+When using `primitive-fork', Guile will try to reach a quiescent state
+by terminating the signal delivery and the finalizer threads.
+
+However, just after this, Guile is calling `scm_all_threads' to
+determine if the user spawned other threads, emitting warning about
+incompatibility with respect to fork(2).
+
+This result in memory allocations by the GC, which can result in a
+garbage collection.  The GC might then notify about finalizers to run,
+which result in re-spawning the finalizer thread.
+
+At this point, Guile failed to reach a quiescent state and the result is
+undefined behavior.
+
 ** Fix flock(2) not restarting on EINTR
 
 ** Fix relative include from `include' form

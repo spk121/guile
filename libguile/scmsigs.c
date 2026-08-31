@@ -286,6 +286,21 @@ is_signal_delivery_thread (scm_i_pthread_t thread)
   return res;
 }
 
+void
+scm_i_ensure_signal_quiescent (void)
+{
+  scm_i_pthread_mutex_lock (&signal_delivery_thread_mutex);
+  if (SCM_UNLIKELY (signal_delivery_thread_state != STOPPED))
+    {
+      fprintf(stderr,
+              "Signal delivery thread did not reached a "
+              "quiescent state while forking\n");
+      fflush(stderr);           /* In case it is buffered.  */
+      abort ();
+    }
+  scm_i_pthread_mutex_unlock (&signal_delivery_thread_mutex);
+}
+
 #else /* !SCM_USE_PTHREAD_THREADS */
 
 static void
@@ -321,6 +336,12 @@ static int
 is_signal_delivery_thread (scm_i_pthread_t thread)
 {
   return 0;
+}
+
+void
+scm_i_ensure_signal_quiescent (void)
+{
+  return;
 }
 
 #endif /* !SCM_USE_PTHREAD_THREADS */

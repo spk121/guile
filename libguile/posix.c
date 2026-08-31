@@ -1296,9 +1296,6 @@ SCM_DEFINE (scm_fork, "primitive-fork", 0, 0, 0,
 {
   int pid;
 
-  scm_i_finalizer_pre_fork ();
-  scm_i_signals_pre_fork ();
-
   if (scm_ilength (scm_all_threads ()) != 1)
     /* Other threads may be holding on to resources that Guile needs --
        it is not safe to permit one thread to fork while others are
@@ -1315,6 +1312,14 @@ SCM_DEFINE (scm_fork, "primitive-fork", 0, 0, 0,
         "         further behavior unspecified.  See \"Processes\" in the\n"
         "         manual, for more information.\n"),
        scm_current_warning_port ());
+
+  scm_i_finalizer_pre_fork ();
+  scm_i_signals_pre_fork ();
+
+  /* It is very important that neither the finalizer and the signal
+     delivery threads are spawned again before the fork.  */
+  scm_i_ensure_finalizer_quiescent ();
+  scm_i_ensure_signal_quiescent ();
 
   scm_without_guile (do_fork, &pid);
 

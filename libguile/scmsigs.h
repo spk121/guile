@@ -49,4 +49,6 @@ SCM_INTERNAL void scm_i_signals_post_fork (void);
 struct scm_thread;
 SCM_INTERNAL int scm_i_is_signal_delivery_thread (struct scm_thread *t);
 
+SCM_INTERNAL void scm_i_ensure_signal_quiescent (void);
+
 #endif  /* SCM_SCMSIGS_H */

@@ -224,8 +224,6 @@ static scm_i_pthread_t finalizer_thread;
 static void*
 finalization_thread_proc (void *unused)
 {
-  scm_atomic_set_pointer ((void **) &finalizer_thread,
-                          (void *) pthread_self ());
   while (1)
     {
       struct finalization_pipe_data data;
@@ -271,6 +269,8 @@ scm_i_is_finalizer_thread (struct scm_thread *t)
 static void*
 run_finalization_thread (void *arg)
 {
+  scm_atomic_set_pointer ((void **) &finalizer_thread,
+                          (void *) pthread_self ());
   void *res = scm_with_guile (finalization_thread_proc, arg);
   scm_atomic_set_pointer ((void **) &finalizer_thread, NULL);
   return res;
@@ -327,12 +327,33 @@ spawn_finalizer_thread (void)
   start_finalization_thread ();
 }
 
+void
+scm_i_ensure_finalizer_quiescent (void)
+{
+  scm_i_pthread_mutex_lock (&finalization_thread_lock);
+  if (SCM_UNLIKELY (finalization_thread_is_running))
+    {
+      fprintf(stderr,
+              "Finalizer thread did not reached a "
+              "quiescent state while forking\n");
+      fflush(stderr);           /* In case it is buffered.  */
+      abort ();
+    }
+  scm_i_pthread_mutex_unlock (&finalization_thread_lock);
+}
+
 #else /* !SCM_USE_PTHREAD_THREADS */
 
 int
 scm_i_is_finalizer_thread (struct scm_thread *t)
 {
   return 0;
+}
+
+void
+scm_i_ensure_finalizer_quiescent (void)
+{
+  return;
 }
 
 #endif /* !SCM_USE_PTHREAD_THREADS */

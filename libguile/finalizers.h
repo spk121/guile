@@ -28,6 +28,8 @@
 
 typedef void (*scm_t_finalizer_proc) (void *obj, void *data);
 
+SCM_INTERNAL void scm_i_ensure_finalizer_quiescent (void);
+
 SCM_INTERNAL void scm_i_set_finalizer (void *obj, scm_t_finalizer_proc,
                                        void *data);
 SCM_INTERNAL void scm_i_add_finalizer (void *obj, scm_t_finalizer_proc,
