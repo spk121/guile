@@ -39,10 +39,16 @@
     (string->symbol (string-append (symbol->string record-name) "?")))
   (define (register-record-type name rtd rcd)
     (hashtable-set! record-type-registry name (cons rtd rcd)))
+  (define (no-such-type-condition name)
+    (condition (make-assertion-violation)
+               (make-message-condition "no such type")
+               (make-irritants-condition name)))
   (define (lookup-record-type-descriptor name)
-    (and=> (hashtable-ref record-type-registry name #f) car))
+    (or (and=> (hashtable-ref record-type-registry name #f) car)
+        (raise (no-such-type-condition name))))
   (define (lookup-record-constructor-descriptor name)
-    (and=> (hashtable-ref record-type-registry name #f) cdr))
+    (or (and=> (hashtable-ref record-type-registry name #f) cdr)
+        (raise (no-such-type-condition name))))
 
   (define-syntax define-record-type
     (lambda (stx)

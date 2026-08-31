@@ -165,3 +165,21 @@
     (eq? foo (record-type-descriptor foo*)))
   (pass-if "parent via alias"
     (= 1 (length (record-type-fields bar)))))
+
+(with-test-prefix "error if no such type"
+  (pass-if "record-type-descriptor"
+    (guard (c ((assertion-violation? c) #t))
+      (compile '(record-type-descriptor 'not-even-type-descriptor)
+               #:env (current-module))
+      #f))
+  (pass-if "record-constructor-descriptor"
+    (guard (c ((assertion-violation? c) #t))
+      (compile '(record-type-descriptor 'not-even-type-descriptor)
+               #:env (current-module))
+      #f))
+  (pass-if "parent"
+    (guard (c ((assertion-violation? c) #t))
+      (compile '(define-record-type x
+                  (parent 'not-even-type-descriptor))
+               #:env (current-module))
+      #f)))
