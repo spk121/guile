@@ -6,20 +6,20 @@
 ;; modify it under the terms of the GNU Lesser General Public
 ;; License as published by the Free Software Foundation; either
 ;; version 3 of the License, or (at your option) any later version.
-;; 
+;;
 ;; This library is distributed in the hope that it will be useful,
 ;; but WITHOUT ANY WARRANTY; without even the implied warranty of
 ;; MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
 ;; Lesser General Public License for more details.
-;; 
+;;
 ;; You should have received a copy of the GNU Lesser General Public
 ;; License along with this library; if not, write to the Free Software
 ;; Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
 
 
 (library (rnrs records syntactic (6))
-  (export define-record-type 
-	  record-type-descriptor 
+  (export define-record-type
+	  record-type-descriptor
 	  record-constructor-descriptor)
   (import (only (guile) and=> gensym)
           (rnrs base (6))
@@ -43,24 +43,24 @@
     (and=> (hashtable-ref record-type-registry name #f) car))
   (define (lookup-record-constructor-descriptor name)
     (and=> (hashtable-ref record-type-registry name #f) cdr))
-  
+
   (define-syntax define-record-type
     (lambda (stx)
       (syntax-case stx ()
 	((_ (record-name constructor-name predicate-name) record-clause ...)
-	 #'(define-record-type0 
+	 #'(define-record-type0
 	     (record-name constructor-name predicate-name)
 	     record-clause ...))
 	((_ record-name record-clause ...)
 	 (let* ((record-name-sym (syntax->datum #'record-name))
-		(constructor-name 
-		 (datum->syntax 
+		(constructor-name
+		 (datum->syntax
 		  #'record-name (guess-constructor-name record-name-sym)))
-		(predicate-name 
-		 (datum->syntax 
+		(predicate-name
+		 (datum->syntax
 		  #'record-name (guess-predicate-name record-name-sym))))
-	   #`(define-record-type0 
-	       (record-name #,constructor-name #,predicate-name) 
+	   #`(define-record-type0
+	       (record-name #,constructor-name #,predicate-name)
 	       record-clause ...))))))
 
   (define (sequence n)
@@ -70,10 +70,10 @@
     (define (number-fields-inner fields counter)
       (if (null? fields)
 	  '()
-	  (cons (cons fields counter) 
+	  (cons (cons fields counter)
 		(number-fields-inner (cdr fields) (+ counter 1)))))
     (number-fields-inner fields 0))
-  
+
   (define (process-fields record-name fields)
     (define (wrap x) (datum->syntax record-name x))
     (define (id->string x)
@@ -110,9 +110,9 @@
         [else
          (syntax-violation 'define-record-type "invalid field specifier" x)]))
     (map f fields))
-  
+
   (define-syntax define-record-type0
-    (lambda (stx)	  
+    (lambda (stx)
       (define *unspecified* (cons #f #f))
       (define (unspecified? obj)
         (eq? *unspecified* obj))
