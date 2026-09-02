@@ -270,25 +270,40 @@ without requiring the source code to be rewritten.")
 
 (define-public x86_64-w64-mingw32-guile
   (let ((target "x86_64-w64-mingw32"))
-    (package
+    (package/inherit guile
       (name (string-append target "-guile"))
-      (version (package-version guile))
-      (source #f)
-      (build-system trivial-build-system)
-      (native-inputs (list (cross-libc target)))
-      (inputs (parameterize ((%current-system target))
-                (list
-                 gmp
-                 guile
-                 libffi
-                 libgc
-                 libiconv
-                 libunistring-mingw)))
-      (synopsis "x86_64-mingw64 cross-built guile for use in shell")
-      (description "Usage:
-    GUIX_PACKAGE_PATH=.guix/modules guix shell -D x86_64-w64-mingw32-guile
-")
-      (home-page #f)
-      (license #f))))
+
+      ;; Force cross-compilation target for this package.
+      (arguments
+       (parameterize ((%current-target-system target))
+         (append `(#:target ,target)
+
+                 (substitute-keyword-arguments arguments
+                   ((#:configure-flags flags #~'())
+                    ;; Show the commands being run.
+                    #~(cons "--disable-silent-rules" #$flags))
+                   ((#:tests? _ #t)
+                    ;; Disable tests: they cannot be executed when
+                    ;; cross-compiling.
+                    #f)))))
+
+      ;; Set '%current-target-system' so that the conditionals that
+      ;; appear in the original input fields work as expected.
+      (inputs (parameterize ((%current-target-system target))
+                inputs))
+      (propagated-inputs
+       (parameterize ((%current-target-system target))
+         propagated-inputs))
+
+      (native-inputs
+       (modify-inputs native-inputs
+         (append guile)                           ;the native Guile
+         (replace "pkg-config"
+           ;; Force use of the cross-pkg-config.
+           (parameterize ((%current-target-system target))
+             pkg-config))))
+
+      ;; Cross-compilation is only guaranteed from x86_64-linux.
+      (supported-systems '("x86_64-linux")))))
 
 guile
