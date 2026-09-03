@@ -28,6 +28,8 @@
 SCM_INTERNAL scm_i_pthread_mutex_t scm_i_init_mutex;
 SCM_API int scm_initialized_p;
 
+SCM_INTERNAL int scm_i_fully_initialized;
+
 SCM_API void scm_init_guile (void);
 
 SCM_API void scm_boot_guile (int argc, char **argv,

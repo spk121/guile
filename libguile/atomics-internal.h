@@ -62,6 +62,11 @@ scm_atomic_ref_uintmax (uintmax_t *loc)
 {
   return atomic_load (loc);
 }
+static inline int
+scm_atomic_ref_int (int *loc)
+{
+  return atomic_load (loc);
+}
 static inline void
 scm_atomic_inc_uintmax (uintmax_t *loc)
 {
@@ -71,6 +76,11 @@ static inline void
 scm_atomic_dec_uintmax (uintmax_t *loc)
 {
   (void) atomic_fetch_add (loc, -1);
+}
+static inline void
+scm_atomic_set_int (int *loc, int val)
+{
+  atomic_store (loc, val);
 }
 static inline void
 scm_atomic_set_scm (SCM *loc, SCM val)
@@ -174,6 +184,22 @@ scm_atomic_dec_uintmax (uintmax_t *loc)
   scm_i_pthread_mutex_unlock (&atomics_lock);
 }
 
+static inline int
+scm_atomic_ref_int (int *loc)
+{
+  int ret;
+  scm_i_pthread_mutex_lock (&atomics_lock);
+  ret = *loc;
+  scm_i_pthread_mutex_unlock (&atomics_lock);
+  return ret;
+}
+static inline void
+scm_atomic_set_int (int *loc, int val)
+{
+  scm_i_pthread_mutex_lock (&atomics_lock);
+  *loc = val;
+  scm_i_pthread_mutex_unlock (&atomics_lock);
+}
 static inline void
 scm_atomic_set_scm (SCM *loc, SCM val)
 {

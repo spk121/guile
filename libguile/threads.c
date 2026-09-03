@@ -40,6 +40,7 @@
 #endif
 
 #include "async.h"
+#include "atomics-internal.h"
 #include "bdw-gc.h"
 #include "boolean.h"
 #include "continuations.h"
@@ -363,10 +364,124 @@ SCM_THREAD_LOCAL scm_thread *scm_i_current_thread = NULL;
 
 #endif /* SCM_HAVE_THREAD_STORAGE_CLASS */
 
+struct scm_thread_head
+{
+  struct scm_thread_node *next;
+};
 
+
+/* Mutual exclusion for:
+
+   - Stores to `all_threads'.
+
+   - Loads and stores to `thread_count'.  */
 static scm_i_pthread_mutex_t thread_admin_mutex = SCM_I_PTHREAD_MUTEX_INITIALIZER;
-static scm_thread *all_threads = NULL;
-static int thread_count;
+
+static struct scm_thread_head all_threads = { NULL, };
+static uint32_t thread_count;
+
+/* Insert NODE into the front of `all_threads'.
+
+   It is safe to call with concurrent mutators
+   ({insert,remove}_thread_node) since `thread_admin_mutex' is held
+   during the operation.
+
+   Concurrent forward traversals (for_each_thread) are also possible
+   without holding the mutex.  */
+static inline void
+insert_thread_node (struct scm_thread_node *node)
+{
+  struct scm_thread_head *head = &all_threads;
+
+  scm_i_pthread_mutex_lock (&thread_admin_mutex);
+
+  node->next = head->next;
+
+  /* It is safe to store into `head->next->prev' since only _forward_
+     traversals are allowed concurrently.  */
+  if (node->next)
+    node->next->prev = node;
+
+  node->prev = (struct scm_thread_node *)head;
+
+  /* SEQ_CST is not stricly necessary here, but we don't have the API to
+     specify memory ordering yet.
+
+     What is important is to order the previous stores before this one.
+     Thus this can be change into a store RELEASE paired with CONSUME
+     loads in `for_each_thread'.  */
+  scm_atomic_set_pointer ((void **)&head->next, (void*) node);
+
+  thread_count += 1;
+
+  scm_i_pthread_mutex_unlock (&thread_admin_mutex);
+}
+
+/* Remove NODE from its list.  This operation is O(1) since NODE is a
+   doubly-linked list.
+
+   It is safe to call with concurrent mutators
+   ({insert,remove}_thread_node) since `thread_admin_mutex' is held
+   during the operation.
+
+   Concurrent forward traversals (for_each_thread) are also possible
+   without holding the mutex.  */
+static inline
+uint32_t remove_thread_node (struct scm_thread_node *node)
+{
+  uint32_t thread_left;
+
+  scm_i_pthread_mutex_lock (&thread_admin_mutex);
+
+  /* It is safe to store into `node->next->prev' since only _forward_
+     traversals are allowed concurrently.  */
+  if (node->next)
+    node->next->prev = node->prev;
+
+  /* Same as with `insert_thread_node'.  This could be a RELEASE store
+     instead of SEQ_CST paired with CONSUME loads in
+     `for_each_thread'.  */
+  scm_atomic_set_pointer ((void **)&node->prev->next, (void*) node->next);
+
+  thread_count -= 1;
+  thread_left = thread_count;
+
+  scm_i_pthread_mutex_unlock (&thread_admin_mutex);
+
+  return thread_left;
+}
+
+/* Get offset of MEMBER in TYPE.  */
+#ifndef offsetof
+#  define offsetof(type, member) __builtin_offsetof(type, member)
+#endif
+
+/* Given a pointer PTR, return the container pointer of PTR as if it
+   was a MEMBER of TYPE.  */
+#ifndef container_of
+#  define container_of(ptr, type, member)                               \
+  (ptr) ? (type *)((void *) ((uintptr_t) (ptr) - offsetof (type, member))) : NULL
+#endif
+
+/* Forward traversal over each thread.  Each iteration will set ENTRY to
+   the next value.  START is the pointer from with to start the
+   iteration.
+
+   It it safe to do a traversal of the thread list without holding
+   `thread_admin_mutex'.
+
+   The loads are done with SEQ_CST memory ordering.  But they could be
+   done with a CONSUME memory ordering, paired with the RELASE stores in
+   `{insert,remove}_thread_node'.  */
+#define for_each_thread_continue(entry, start)                          \
+  for ((entry) = container_of(scm_atomic_ref_pointer((void **)&(start)), struct scm_thread, node); \
+       (entry) != NULL;                                                 \
+       (entry) = container_of(scm_atomic_ref_pointer((void **)&(entry)->node.next), struct scm_thread, node))
+
+/* Like `for_each_thread_continue' but start from the begining of the
+   thread list.  */
+#define for_each_thread(entry)                                  \
+  for_each_thread_continue (entry, (&all_threads)->next)
 
 static SCM default_dynamic_state = SCM_BOOL_F;
 
@@ -420,12 +535,7 @@ guilify_self_1 (struct GC_stack_base *base, int needs_unregister)
     /* Cache the current thread in TLS for faster lookup.  */
     scm_i_current_thread = t_ptr;
 #endif
-
-    scm_i_pthread_mutex_lock (&thread_admin_mutex);
-    t_ptr->next_thread = all_threads;
-    all_threads = t_ptr;
-    thread_count++;
-    scm_i_pthread_mutex_unlock (&thread_admin_mutex);
+    insert_thread_node (&t_ptr->node);
 
     GC_enable ();
   }
@@ -468,26 +578,16 @@ on_thread_exit (void *v)
   /* This handler is executed in non-guile mode.  Note that although
      libgc isn't guaranteed to see thread-locals, for this thread-local
      that isn't an issue as we have the all_threads list.  */
-  scm_thread *t = (scm_thread *) v, **tp;
+  scm_thread *t = (scm_thread *) v;
+  uint32_t thread_left;
 
-  t->exited = 1;
+  scm_atomic_set_int(&t->exited, 1);
 
   close (t->sleep_pipe[0]);
   close (t->sleep_pipe[1]);
   t->sleep_pipe[0] = t->sleep_pipe[1] = -1;
 
-  scm_i_pthread_mutex_lock (&thread_admin_mutex);
-  for (tp = &all_threads; *tp; tp = &(*tp)->next_thread)
-    if (*tp == t)
-      {
-	*tp = t->next_thread;
-
-	/* GC-robust */
-	t->next_thread = NULL;
-
-	break;
-      }
-  thread_count--;
+  thread_left = remove_thread_node (&t->node);
 
   /* Prevent any concurrent or future marker from visiting this
      thread.  */
@@ -496,10 +596,8 @@ on_thread_exit (void *v)
   /* If there's only one other thread, it could be the signal delivery
      thread, in which case we should shut it down also by closing its
      read pipe.  */
-  if (thread_count <= 1)
+  if (thread_left <= 1)
     scm_i_close_signal_pipe ();
-
-  scm_i_pthread_mutex_unlock (&thread_admin_mutex);
 
   /* Although this thread has exited, the thread object might still be
      alive.  Release unused memory.  */
@@ -578,6 +676,7 @@ scm_i_init_thread_for_guile (struct GC_stack_base *base,
           /* Allow other threads to come in later.  */
           GC_allow_register_threads ();
 #endif
+          scm_atomic_set_int (&scm_i_fully_initialized, 1);
 
 	  scm_i_pthread_mutex_unlock (&scm_i_init_mutex);
 	}
@@ -1689,16 +1788,30 @@ SCM_DEFINE (scm_all_threads, "all-threads", 0, 0, 0,
 #define FUNC_NAME s_scm_all_threads
 {
   scm_thread *t;
+  uint32_t n;
+  struct scm_thread_node *start;
 
+  /* Snapshot the list head and the number of thread before doing the
+     allocation.  It is okay if threads are added/removed after the
+     snapshot.  This is a best effort.  */
   scm_i_pthread_mutex_lock (&thread_admin_mutex);
+  start = all_threads.next;
+  n = thread_count;
+  scm_i_pthread_mutex_unlock (&thread_admin_mutex);
 
-  int n = thread_count;
   SCM list = scm_c_make_list (n, SCM_UNSPECIFIED);
   SCM *l = &list;
 
-  for (t = all_threads; t && n > 0; t = t->next_thread)
+  /* Lock-free read traversal.  This is necessary because we need to
+     release the lock before allocating the list.  Otherwise, the GC
+     could start the finalizer thread, which would deadlock on
+     `thread_admin_mutex'.  */
+  for_each_thread_continue (t, start)
     {
-      if (!t->exited
+      if (!n)
+        break;
+
+      if (!scm_atomic_ref_int (&t->exited)
           && !scm_i_is_signal_delivery_thread (t)
           && !scm_i_is_finalizer_thread (t))
 	{
@@ -1708,8 +1821,6 @@ SCM_DEFINE (scm_all_threads, "all-threads", 0, 0, 0,
       n--;
     }
   *l = SCM_EOL;
-
-  scm_i_pthread_mutex_unlock (&thread_admin_mutex);
 
   return list;
 }
@@ -1731,7 +1842,7 @@ scm_c_thread_exited_p (SCM thread)
   scm_thread *t;
   SCM_VALIDATE_THREAD (1, thread);
   t = SCM_I_THREAD_DATA (thread);
-  return t->exited;
+  return scm_atomic_ref_int (&t->exited);
 }
 #undef FUNC_NAME
 

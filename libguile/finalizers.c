@@ -221,9 +221,36 @@ read_finalization_pipe_data (void *data)
 
 static scm_i_pthread_t finalizer_thread;
 
-static void*
-finalization_thread_proc (void *unused)
+/* FIXME: This is duplicated from scmsigs.c  */
+struct handshake
 {
+  scm_i_pthread_mutex_t *mutex;
+  scm_i_pthread_cond_t *cond;
+  int done;
+};
+
+static inline void
+handshake_ack (struct handshake *shake)
+{
+  scm_i_pthread_mutex_lock (shake->mutex);
+  shake->done = 1;
+  scm_i_pthread_cond_signal (shake->cond);
+  scm_i_pthread_mutex_unlock (shake->mutex);
+}
+
+/* Must be called with `shake->mutex' held.  */
+static inline void
+handshake_wait (struct handshake *shake)
+{
+  while (!shake->done)
+    scm_i_pthread_cond_wait (shake->cond, shake->mutex);
+}
+
+static void*
+finalization_thread_proc (void *arg)
+{
+  handshake_ack (arg);
+
   while (1)
     {
       struct finalization_pipe_data data;
@@ -279,6 +306,13 @@ run_finalization_thread (void *arg)
 static void
 start_finalization_thread (void)
 {
+  scm_i_pthread_cond_t cond = PTHREAD_COND_INITIALIZER;
+  struct handshake shake = {
+    .mutex = &finalization_thread_lock,
+    .cond = &cond,
+    .done = 0,
+  };
+
   scm_i_pthread_mutex_lock (&finalization_thread_lock);
   if (!finalization_thread_is_running)
     {
@@ -291,13 +325,14 @@ start_finalization_thread (void)
       if (pipe2 (finalization_pipe, O_CLOEXEC) != 0)
 	perror ("error creating finalization pipe");
       else if (pthread_create (&finalization_thread, NULL,
-			       run_finalization_thread, NULL))
+			       run_finalization_thread, &shake))
 	{
 	  reset_finalization_pipe ();
 	  perror ("error creating finalization thread");
 	}
       else
 	{
+	  handshake_wait (&shake);
 	  GC_set_finalizer_notifier (notify_finalizers_to_run);
 	  finalization_thread_is_running = 1;
 	}
@@ -333,10 +368,10 @@ scm_i_ensure_finalizer_quiescent (void)
   scm_i_pthread_mutex_lock (&finalization_thread_lock);
   if (SCM_UNLIKELY (finalization_thread_is_running))
     {
-      fprintf(stderr,
-              "Finalizer thread did not reached a "
-              "quiescent state while forking\n");
-      fflush(stderr);           /* In case it is buffered.  */
+      fprintf (stderr,
+               "Finalizer thread did not reached a "
+               "quiescent state while forking\n");
+      fflush (stderr);           /* In case it is buffered.  */
       abort ();
     }
   scm_i_pthread_mutex_unlock (&finalization_thread_lock);
@@ -361,18 +396,54 @@ scm_i_ensure_finalizer_quiescent (void)
 
 
 
+/* While forking, it is important to avoid the finalizer thread to spawn
+   again.  However, the GC can still be making some allocations, which
+   could spawn it back.  It is not trivial to fix this issue:
+
+     - We would need to audit all paths after reaching quiescent state
+       to ensure no allocations is made.  This is not robust and could
+       break easily.
+
+     - Even though forking in a multithreaded program is undefined
+       behavior, it would be nice to make the finalizer quiesscent state
+       not undefined.
+
+    So to enforce this, we disable the GC notification callback.  Then
+    after the forking, we can take the decision to restart or not the
+    finalizer thread immediately if finalizers need to be run.  All of
+    this while preserving quiescent state.  */
 void
 scm_i_finalizer_pre_fork (void)
 {
 #if SCM_USE_PTHREAD_THREADS
   if (automatic_finalization_p)
     {
+      /* Prevent the finalizer thread from being spawned again once it
+         is stopped.  */
+      GC_set_finalizer_notifier (NULL);
       stop_finalization_thread ();
-      GC_set_finalizer_notifier (spawn_finalizer_thread);
     }
 #endif
 }
 
+void
+scm_i_finalizer_post_fork (void)
+{
+#if SCM_USE_PTHREAD_THREADS
+  if (automatic_finalization_p)
+    {
+      /* If the GC has finalizers to run, spawn the finalizer thread
+         immediately and notify it.  Otherwise, spawn it lazily.  */
+      if (GC_should_invoke_finalizers ())
+        {
+          spawn_finalizer_thread ();
+          notify_finalizers_to_run ();
+        }
+      else
+        GC_set_finalizer_notifier (spawn_finalizer_thread);
+    }
+#endif
+}
 
 
 

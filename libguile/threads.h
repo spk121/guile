@@ -59,8 +59,17 @@ SCM_API scm_t_bits scm_tc16_condvar;
 
 struct scm_thread_wake_data;
 
-struct scm_thread {
-  struct scm_thread *next_thread;
+/* Intrusive doubly-linked node.  */
+struct scm_thread_node
+{
+  struct scm_thread_node *next;
+  struct scm_thread_node *prev;
+};
+
+struct scm_thread
+{
+  /* Used for thread bookkeeping.  */
+  struct scm_thread_node node;
 
   /* VM state for this thread.  */
   struct scm_vm vm;

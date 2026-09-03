@@ -1424,6 +1424,7 @@ SCM_DEFINE (scm_fork, "primitive-fork", 0, 0, 0,
 #define FUNC_NAME s_scm_fork
 {
   int pid;
+  int saved_errno;
 
   if (scm_ilength (scm_all_threads ()) != 1)
     /* Other threads may be holding on to resources that Guile needs --
@@ -1452,10 +1453,16 @@ SCM_DEFINE (scm_fork, "primitive-fork", 0, 0, 0,
 
   scm_without_guile (do_fork, &pid);
 
-  if (pid == -1)
-    SCM_SYSERROR;
+  saved_errno = errno;
 
   scm_i_signals_post_fork ();
+  scm_i_finalizer_post_fork ();
+
+  if (pid == -1)
+    {
+      errno = saved_errno;
+      SCM_SYSERROR;
+    }
 
   return scm_from_int (pid);
 }

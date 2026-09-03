@@ -72,6 +72,26 @@
    install the async directly.
 */
 
+/* The lifecyle of the signal delivery (SD) thread is as follow:
+
+   When Guile start, the SD thread does not exist.  This is the STOPPED
+   state.  On the first call to `scm_sigaction', the SD thread is
+   created by the caller and a handshake is done between the two.  After
+   the handshake, the state of SD is RUNNING and it is guaranteed that
+   the SD thread has been registered by Guile (it has entered Guile mode
+   at least once).
+
+   From there, the SD thread communicated with other threads via a pipe
+   as described above.
+
+   The SD thread can return to the state STOPPED in two ways.  First, if
+   the last thread in Guile exit, then the SD thread will be stopped
+   before.  Second, before a fork, the SD thread is also stopped to
+   reach a quiescent state.  After the fork, the SD thread might be
+   started again in the parent and the child processes IIF a signal
+   handler was installed before the fork.
+*/
+
 
 /* Scheme vectors with information about a signal.  signal_handlers
    contains the handler procedure or #f, signal_handler_asyncs
@@ -86,11 +106,15 @@ static SCM *signal_handlers;
 static SCM signal_handler_asyncs;
 static SCM signal_handler_threads;
 
-enum thread_state { STOPPED, RUNNING, STOPPING };
+enum thread_state { STOPPED, RUNNING };
 
-/* The mutex held when launching the signal delivery thread.  */
+/* The mutex held when launching the signal delivery thread and change
+   the thread state.  */
 static scm_i_pthread_mutex_t signal_delivery_thread_mutex =
   SCM_I_PTHREAD_MUTEX_INITIALIZER;
+
+/* Loads and stores must be done under the protection of
+   `signal_delivery_thread_mutex'.  */
 static enum thread_state signal_delivery_thread_state = STOPPED;
 static scm_i_pthread_t signal_delivery_pthread;
 
@@ -152,10 +176,39 @@ read_signal_pipe_data (void * data)
 
   return NULL;
 }
-  
+
+/* To avoid any inconsistancy in the program, the handshake is used to
+   inform the thread that created the signal delivery thread, that the
+   latter has entered Guile mode and thus was properly registered.  */
+struct handshake
+{
+  scm_i_pthread_mutex_t *mutex;
+  scm_i_pthread_cond_t *cond;
+  int done;
+};
+
+static inline void
+handshake_ack (struct handshake *shake)
+{
+  scm_i_pthread_mutex_lock (shake->mutex);
+  shake->done = 1;
+  scm_i_pthread_cond_signal (shake->cond);
+  scm_i_pthread_mutex_unlock (shake->mutex);
+}
+
+/* Must be called with `shake->mutex' held.  */
+static inline void
+handshake_wait (struct handshake *shake)
+{
+  while (!shake->done)
+    scm_i_pthread_cond_wait (shake->cond, shake->mutex);
+}
+
 static void*
 signal_delivery_thread (void *data)
 {
+  handshake_ack (data);
+
   int sig;
 #if HAVE_PTHREAD_SIGMASK  /* not on mingw, see notes above */
   sigset_t all_sigs;
@@ -198,10 +251,6 @@ signal_delivery_thread (void *data)
 	perror ("error in signal delivery thread");
     }
 
-  close (signal_pipe[0]);
-  signal_pipe[0] = -1;
-  signal_delivery_thread_state = STOPPED;
-
   return NULL; /* not reached unless all other threads exited */
 }
 
@@ -214,6 +263,13 @@ run_signal_delivery_thread (void *arg)
 static void
 start_signal_delivery_thread (void)
 {
+  scm_i_pthread_cond_t cond = PTHREAD_COND_INITIALIZER;
+  struct handshake shake = {
+    .mutex = &signal_delivery_thread_mutex,
+    .cond = &cond,
+    .done = 0,
+  };
+
   scm_i_pthread_mutex_lock (&signal_delivery_thread_mutex);
 
   if (signal_delivery_thread_state != STOPPED)
@@ -222,13 +278,11 @@ start_signal_delivery_thread (void)
   if (pipe2 (signal_pipe, O_CLOEXEC) != 0)
     scm_syserror (NULL);
 
-  signal_delivery_thread_state = RUNNING;
-
   /* As with the finalizer thread, we use the raw pthread API and
      scm_with_guile, to avoid blocking on any lock that scm_spawn_thread
      might want to take.  */
   int err = pthread_create (&signal_delivery_pthread, NULL,
-                            run_signal_delivery_thread, NULL);
+                            run_signal_delivery_thread, &shake);
   if (err)
     {
       close (signal_pipe[0]); signal_pipe[0] = -1;
@@ -236,6 +290,11 @@ start_signal_delivery_thread (void)
       fprintf (stderr, "error creating signal delivery thread: %s\n",
                strerror (err));
       signal_delivery_thread_state = STOPPED;
+    }
+  else
+    {
+      handshake_wait (&shake);
+      signal_delivery_thread_state = RUNNING;
     }
 
   scm_i_pthread_mutex_unlock (&signal_delivery_thread_mutex);
@@ -249,31 +308,32 @@ scm_i_ensure_signal_delivery_thread ()
   scm_i_pthread_once (&once, start_signal_delivery_thread);
 }
 
-/* Precondition: there is only the current thread and possibly the
-   signal delivery thread.  */
+/* Caller must be holding `signal_delivery_thread_mutex'.  */
 static void
 stop_signal_delivery_thread ()
 {
-  scm_i_pthread_mutex_lock (&signal_delivery_thread_mutex);
-  if (signal_delivery_thread_state != RUNNING)
-    goto done;
-
-  signal_delivery_thread_state = STOPPING;
-  close (signal_pipe[1]);
-  signal_pipe[1] = -1;
+  switch (signal_delivery_thread_state)
+    {
+    case RUNNING:
+      close (signal_pipe[1]);
+      signal_pipe[1] = -1;
+      break;
+    case STOPPED:
+      return;
+    }
 
   int res = pthread_join (signal_delivery_pthread, NULL);
   if (res)
-    fprintf (stderr, "error joining signal delivery thread: %s\n",
-             strerror (res));
-  else
     {
-      if (signal_delivery_thread_state != STOPPED)
-        abort ();
+      fprintf (stderr, "error joining signal delivery thread: %s\n",
+               strerror (res));
+      fflush (stderr);            /* In case it is buffered.  */
+      abort ();
     }
 
- done:
-  scm_i_pthread_mutex_unlock (&signal_delivery_thread_mutex);
+  signal_delivery_thread_state = STOPPED;
+  close (signal_pipe[0]);
+  signal_pipe[0] = -1;
 }
 
 static int
@@ -292,10 +352,10 @@ scm_i_ensure_signal_quiescent (void)
   scm_i_pthread_mutex_lock (&signal_delivery_thread_mutex);
   if (SCM_UNLIKELY (signal_delivery_thread_state != STOPPED))
     {
-      fprintf(stderr,
-              "Signal delivery thread did not reached a "
-              "quiescent state while forking\n");
-      fflush(stderr);           /* In case it is buffered.  */
+      fprintf (stderr,
+               "Signal delivery thread did not reached a "
+               "quiescent state while forking\n");
+      fflush (stderr);           /* In case it is buffered.  */
       abort ();
     }
   scm_i_pthread_mutex_unlock (&signal_delivery_thread_mutex);
@@ -350,7 +410,9 @@ scm_i_ensure_signal_quiescent (void)
 void
 scm_i_signals_pre_fork ()
 {
+  scm_i_pthread_mutex_lock (&signal_delivery_thread_mutex);
   stop_signal_delivery_thread ();
+  scm_i_pthread_mutex_unlock (&signal_delivery_thread_mutex);
 }
 
 int
@@ -829,6 +891,7 @@ SCM_DEFINE (scm_raise, "raise", 1, 0, 0,
 void
 scm_i_close_signal_pipe()
 {
+#if SCM_USE_PTHREAD_THREADS
   /* There is at most one other Guile thread.  It may be the signal
      delivery thread.  If it is the signal delivery thread, the mutex
      will not be locked.  If the mutex is locked, then, we have nothing
@@ -836,16 +899,10 @@ scm_i_close_signal_pipe()
   if (scm_i_pthread_mutex_trylock (&signal_delivery_thread_mutex))
     return;
 
-#if SCM_USE_PTHREAD_THREADS
-  if (signal_delivery_thread_state == RUNNING)
-    {
-      signal_delivery_thread_state = STOPPING;
-      close (signal_pipe[1]);
-      signal_pipe[1] = -1;
-    }
-#endif
+  stop_signal_delivery_thread ();
 
   scm_i_pthread_mutex_unlock (&signal_delivery_thread_mutex);
+#endif
 }
 
 void

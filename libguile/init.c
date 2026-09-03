@@ -45,6 +45,7 @@
 #include "arrays.h"
 #include "async.h"
 #include "atomic.h"
+#include "atomics-internal.h"
 #include "backtrace.h"
 #include "bitvectors.h"
 #include "boolean.h"
@@ -350,12 +351,18 @@ really_cleanup_for_exit (void *unused)
   return NULL;
 }
 
+/* Flag used to avoid exit cleanup while Guile is not completely
+   initiallized.  This remove the usage of `scm_i_init_mutex' in
+   `cleanup_for_exit', which can trigger a false positive abort.
+
+   We can't use `scm_initialized_p' because it is public API and is not
+   atomically safe to read from other threads.  */
+int scm_i_fully_initialized;
+
 static void
 cleanup_for_exit ()
 {
-  if (scm_i_pthread_mutex_trylock (&scm_i_init_mutex) == 0)
-    scm_i_pthread_mutex_unlock (&scm_i_init_mutex);
-  else
+  if (!scm_atomic_ref_int (&scm_i_fully_initialized))
     {
       fprintf (stderr, "Cannot exit gracefully when init is in progress; aborting.\n");
       abort ();

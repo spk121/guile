@@ -573,3 +573,61 @@
         (lambda ()
           (delete-file (port-filename tmp))
           (close tmp))))))
+
+;;;
+;;; primitive-fork
+;;;
+
+(with-test-prefix "primitive-fork"
+
+  (define call-with-new-thread
+    (if (provided? 'threads)
+        (@ (ice-9 threads) call-with-new-thread)
+        (const #t)))
+
+  (define all-threads
+    (@ (ice-9 threads) all-threads))
+
+  (define (spawn N)
+    (unless (zero? N)
+      (let ((cpid (primitive-fork)))
+        (cond
+         ((zero? cpid)
+          (sigaction SIGINT (const #t)) ;the signal delivery thread is
+                                        ;spawned on first sigaction.
+          (let ((cpid (primitive-fork)))
+            (call-with-new-thread (lambda () (pause)))
+            (primitive-exit
+             (or
+              (and
+               (if (zero? cpid) #t (zero? (cdr (waitpid cpid)))) ;child succeed
+               (= (length (all-threads)) (if (provided? 'threads) 2 1)) ;this thread + dummy thread
+               EXIT_SUCCESS)
+              EXIT_FAILURE))))
+         (else
+          (spawn (1- N)))))))
+
+  (define (join N)
+    (unless (zero? N)
+      (match (waitpid WAIT_ANY)
+        ((pid . status)
+         (unless (zero? status)
+           (throw 'bad-status status))))
+      (join (1- N))))
+
+  ;; This is a stress test of primitive-fork.  It relies on stress
+  ;; testing the spawning of worker (signal delivery and finalizer)
+  ;; threads and forking.
+  ;;
+  ;; The state machine of the spawned worker threads and the bookeeping
+  ;; of threads in Guile mode is complex and can lead to deadlock or
+  ;; abort.
+  (pass-if "stress test"
+    (let loop ((N 0))
+      (cond
+       ((= N 100)
+        #t)
+       (else
+        (spawn 100)
+        (join 100)
+        (loop (1+ N)))))))

@@ -163,7 +163,8 @@ as with many SRFI-13 functions.
 ** R7RS cond-expand now accept R6RS interfaces for `library'
   (<https://codeberg.org/guile/guile/issues/78>)
 
-** Fix finalizer thread re-spawing before fork
+** Fix inconsistent behavior of primitive-fork
+  (<https://codeberg.org/guile/guile/issues/269>)
 
 When using `primitive-fork', Guile will try to reach a quiescent state
 by terminating the signal delivery and the finalizer threads.
@@ -178,6 +179,21 @@ which result in re-spawning the finalizer thread.
 
 At this point, Guile failed to reach a quiescent state and the result is
 undefined behavior.
+
+Other behaviors are observable.  For example, the signal delivery thread
+might be in the STOPPING state in the child, leading to abort.
+
+All of these are fixed by making stronger guaranteed about worker
+threads lifetime.
+
+** `eval' does not have a continuation barrier anymore
+  (<https://codeberg.org/guile/guile/issues/290>)
+
+** getuid(2) and friends did not raise system error on invalid identities on GNU/Hurd
+  (<https://codeberg.org/guile/guile/issues/283>)
+
+** R7RS cond-expand now accept R6RS interfaces for `library'
+  (<https://codeberg.org/guile/guile/issues/78>)
 
 ** Fix flock(2) not restarting on EINTR
 
