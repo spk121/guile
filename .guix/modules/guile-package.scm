@@ -190,6 +190,7 @@
                      gperf
                      readline
                      lzip
+                     tzdata             ;for tests
 
                      ;; Ensure we get a cross-pkg-config when needed.
                      pkg-config)

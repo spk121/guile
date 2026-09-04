@@ -1,5 +1,6 @@
 /* Copyright 1995-2001,2003-2009,2011,2013-2014,2016-2020
      Free Software Foundation, Inc.
+   Copyright © 2026 Tomas Volf <~@wolfsden.cz>
 
    This file is part of Guile.
 
@@ -144,8 +145,8 @@ get_internal_run_time_posix_timer (void)
 }
 #endif /* _POSIX_CPUTIME */
 #endif /* HAVE_CLOCKTIME */
-  
-  
+
+
 #ifdef HAVE_GETTIMEOFDAY
 struct timeval gettimeofday_real_time_base;
 
@@ -295,7 +296,7 @@ SCM_DEFINE (scm_gettimeofday, "gettimeofday", 0, 0, 0,
 
   if (gettimeofday (&time, NULL))
     SCM_SYSERROR;
-  
+
   return scm_cons (scm_from_long (time.tv_sec),
 		   scm_from_long (time.tv_usec));
 #else
@@ -323,13 +324,14 @@ filltime (struct tm *bd_time, int zoff, const char *zname)
   SCM_SIMPLE_VECTOR_SET (result,7, scm_from_int (bd_time->tm_yday));
   SCM_SIMPLE_VECTOR_SET (result,8, scm_from_int (bd_time->tm_isdst));
   SCM_SIMPLE_VECTOR_SET (result,9, scm_from_int (zoff));
-  SCM_SIMPLE_VECTOR_SET (result,10, (zname 
+  SCM_SIMPLE_VECTOR_SET (result,10, (zname
 				     ? scm_from_locale_string (zname)
 				     : SCM_BOOL_F));
   return result;
 }
 
-static const char tzvar[3] = "TZ";
+static const char tzvar[]    = "TZ";
+static const char tzdirvar[] = "TZDIR";
 static scm_i_pthread_mutex_t tz_lock = SCM_I_PTHREAD_MUTEX_INITIALIZER;
 
 /* if zone is set, create a temporary environment with only a TZ
@@ -343,20 +345,33 @@ setzone (SCM zone, int pos, const char *subr)
 
   if (!SCM_UNBNDP (zone))
     {
-      static char *tmpenv[2];
+      static char *tmpenv[3];
       char dummy_buf[1];
-      char *buf;
+      char *buf, *s, *tzdir;
       size_t zone_len;
-      
+
       zone_len = scm_to_locale_stringbuf (zone, dummy_buf, 0);
-      buf = scm_malloc (zone_len + sizeof (tzvar) + 1);
-      strcpy (buf, tzvar);
-      buf[sizeof(tzvar)-1] = '=';
-      scm_to_locale_stringbuf (zone, buf+sizeof(tzvar), zone_len);
-      buf[sizeof(tzvar)+zone_len] = '\0';
-      oldenv = environ;
+      s = buf = scm_malloc (strlen(tzvar) + strlen("=") + zone_len + 1);
+      s = stpcpy (s, tzvar);
+      s = stpcpy (s, "=");
+      scm_to_locale_stringbuf (zone, s, zone_len);
+      s[zone_len] = 0;
       tmpenv[0] = buf;
-      tmpenv[1] = 0;
+
+      if ((tzdir = getenv (tzdirvar)))
+        {
+          s = buf = scm_malloc (strlen(tzdirvar) + strlen("=") + strlen (tzdir) + 1);
+          s = stpcpy (s, tzdirvar);
+          s = stpcpy (s, "=");
+          s = stpcpy (s, tzdir);
+          tmpenv[1] = buf;
+        }
+      else
+        tmpenv[1] = 0;
+
+      tmpenv[2] = 0;
+
+      oldenv = environ;
       environ = tmpenv;
     }
   return oldenv;
@@ -874,4 +889,3 @@ scm_init_stime()
   scm_add_feature ("current-time");
 #include "stime.x"
 }
-

@@ -2,17 +2,17 @@
 ;;;; Jim Blandy <jimb@red-bean.com> --- June 1999, 2004
 ;;;;
 ;;;; 	Copyright (C) 1999,2004,2006,2007,2008,2019,2021 Free Software Foundation, Inc.
-;;;; 
+;;;;
 ;;;; This library is free software; you can redistribute it and/or
 ;;;; modify it under the terms of the GNU Lesser General Public
 ;;;; License as published by the Free Software Foundation; either
 ;;;; version 3 of the License, or (at your option) any later version.
-;;;; 
+;;;;
 ;;;; This library is distributed in the hope that it will be useful,
 ;;;; but WITHOUT ANY WARRANTY; without even the implied warranty of
 ;;;; MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
 ;;;; Lesser General Public License for more details.
-;;;; 
+;;;;
 ;;;; You should have received a copy of the GNU Lesser General Public
 ;;;; License along with this library; if not, write to the Free Software
 ;;;; Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
@@ -57,7 +57,7 @@
   ;;
   (pass-if "versus times and sleep"
     (or (defined? 'times) (throw 'unsupported))
-    
+
     (let ((old (times)))
       (sleep 1)
       (let* ((new (times))
@@ -128,7 +128,14 @@
       (set-tm:year tm 100)
       (let* ((t  (car (mktime tm "GMT")))
 	     (tm (localtime t "AST-10")))
-	(eqv? (* -10 3600) (tm:gmtoff tm))))))
+	(eqv? (* -10 3600) (tm:gmtoff tm)))))
+
+  ;; TZDIR is preserved
+  (pass-if "geographical timezone is found"
+    (unless (getenv "TZDIR")
+      (throw 'untested))
+    (equal? #(0 0 1 1 0 70 4 0 0 -3600 "CET")
+            (localtime 0 "Europe/Prague"))))
 
 ;;;
 ;;; mktime
