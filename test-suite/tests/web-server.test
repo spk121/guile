@@ -30,6 +30,9 @@
   #:use-module (srfi srfi-11)
   #:use-module (test-suite lib))
 
+(unless (provided? 'networking)
+  (skip-test-suite "networking disabled"))
+
 (define (handle-request request body)
   (match (cons (request-method request)
                (split-and-decode-uri-path

@@ -278,6 +278,9 @@ Indicates availability of network database functions:
 @code{scm_setserv}, and their `byXXX' variants (@pxref{Network
 Databases}).
 
+@item networking
+Superset indicating both @code{net-db} and @code{socket}.
+
 @item posix
 Indicates support for POSIX functions: @code{pipe}, @code{getgroups},
 @code{kill}, @code{execl} and so on (@pxref{POSIX}).

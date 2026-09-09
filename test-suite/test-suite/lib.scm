@@ -66,6 +66,8 @@
  ;; The bit bucket.
  %null-device
 
+ skip-test-suite
+
  ;; Reporting results in various ways.
  register-reporter unregister-reporter reporter-registered?
  make-count-reporter print-counts count-summary-line
@@ -466,6 +468,9 @@ handling for throws of 'pass, 'fail, 'quit, etc."
       (λ () expr (report 'fail (full-name name)) #f)
       #:unwind? #t))))
 
+(define (skip-test-suite reason)
+  "Early terminate the current test-suite for REASON."
+  (throw 'skip-test-suite reason))
 
 
 ;;;; TEST NAMES

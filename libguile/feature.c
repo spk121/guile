@@ -113,6 +113,9 @@ scm_init_feature()
 #if SCM_USE_PTHREAD_THREADS
   scm_add_feature ("threads");
 #endif
+#if HAVE_NETWORKING
+  scm_add_feature ("networking");
+#endif
 
 #include "feature.x"
 }

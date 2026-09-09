@@ -273,7 +273,11 @@ template) that is always removed on exit from f."
                                (when (defined? 'setlocale)
                                  (setlocale LC_ALL "C"))
                                (with-test-prefix test
-                                 (load (test-file-name test))))
+                                 (catch 'skip-test-suite
+                                   (lambda ()
+                                     (load (test-file-name test)))
+                                   (lambda (key reason)
+                                     (format #t "Skipping test-suite: ~a" reason)))))
                              tests))))
             (if (opt 'coverage #f)
                 (let-values (((coverage-data _)

@@ -24,6 +24,9 @@
   #:use-module (web request)
   #:use-module (test-suite lib))
 
+(unless (provided? 'networking)
+  (skip-test-suite "networking disabled"))
+
 (define (call-with-repl-server proc)
   "Set up a REPL server in a separate process and call PROC with a
 socket connected to that server."
