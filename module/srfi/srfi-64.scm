@@ -124,7 +124,8 @@
    &bad-end-name
    bad-end-name?
    bad-end-name-begin-name
-   bad-end-name-end-name))
+   bad-end-name-end-name
+   test-on-final-simple))
 
 (define (set-documentation! symbol docstring)
   "Set the docstring for @var{symbol} in current module to @var{docstring}.
