@@ -34,10 +34,11 @@
 set -e
 # env (set by configure)
 top_builddir="@top_builddir_absolute@"
+top_srcdir="@top_srcdir_absolute@"
 XDG_CACHE_HOME=${top_builddir}/cache
 export XDG_CACHE_HOME
 exec ${top_builddir}/meta/uninstalled-env ${top_builddir}/libtool --mode=execute \
-    gdb --args ${top_builddir}/libguile/guile "$@"
+    gdb --init-command=${top_srcdir}/gdbinit --args ${top_builddir}/libguile/guile "$@"
 
 # And for GDB in Emacs, evaluate this form:
 # (gdb "@top_builddir_absolute@/meta/uninstalled-env ../libtool --mode=execute gdb --annotate=3 --args @top_builddir_absolute@/libguile/guile")
