@@ -1507,6 +1507,13 @@ differ from what @var{sbd-time} had).  The easiest way to think of
 this is that @var{sbd-time} plus @var{zone} converts to the integer
 UTC time, then a @code{localtime} is applied to get the normal
 presentation of that time, in @var{zone}.
+
+@quotation Caution
+While possibly obvious to anyone familiar with C version of
+@code{mktime}, it is worth pointing out that, for multiple reasons, this
+procedure cannot be used for converting time between different time
+zones.
+@end quotation
 @end deffn
 
 @deffn {Scheme Procedure} tzset
