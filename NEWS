@@ -46,7 +46,12 @@ This statically reduce the heap usage of read-syntax by 40%.
 
 ** Better reader errors reporting
 
-- read-error of improper lists in literal vectors.
+- read-error of improper lists in literal vectors/bytevectors.
+
+- vector elements are now not stripped from their annotation
+
+- error location is now reported from the beginning of the expression
+  instead of the end.
 
 ** More aggressive constant folding for numeric primitives
    (<https://codeberg.org/guile/guile/issues/137>)
