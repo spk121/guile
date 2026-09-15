@@ -252,7 +252,7 @@
 (with-test-prefix "for-line-in-file"
 
   (define (test-file)
-    (data-file-name "ports-test.tmp"))
+    (data-file-name "rdelim-test.tmp"))
 
   (let ((lst '())
         (lines '())

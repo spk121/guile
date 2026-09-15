@@ -169,8 +169,14 @@ template) that is always removed on exit from f."
 
 ;;; Localizing test files and temporary data files.
 
-(define (data-file-name filename)
-  (in-vicinity tmp-dir filename))
+(define-syntax-rule (data-file-name f)
+  (in-vicinity tmp-dir
+               (string-append
+                (or
+                 (and=> (assq-ref (current-source-location) 'filename) basename)
+                 "unknown")
+                "-"
+                f)))
 
 (define (test-file-name test)
   (in-vicinity test-suite test))
