@@ -885,5 +885,10 @@ typedef struct scm_thread scm_thread;
 typedef long SCM_STACKITEM;
 #define SCM_STACK_PTR(ptr) ((SCM_STACKITEM *) (void *) (ptr))
 
+
+
+/* Determine if TYPE is signed.  */
+#define SCM_IS_TYPE_SIGNED(type) ((type)-1 < (type)0)
+
 
 #endif  /* SCM_SCM_H */

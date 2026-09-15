@@ -205,6 +205,23 @@ char *getlogin (void);
 
 
 
+
+/* Inline helpers.  */
+
+#define define_from_posix_type(name, type)      \
+  static inline SCM                             \
+  name (type x)                                 \
+  {                                             \
+    if (SCM_IS_TYPE_SIGNED (type))              \
+      return scm_from_int64 (x);                \
+    return scm_from_uint64 (x);                 \
+  }
+
+define_from_posix_type (scm_from_uid_t, uid_t);
+define_from_posix_type (scm_from_gid_t, gid_t);
+
+
+
 
 
 
@@ -845,13 +862,66 @@ SCM_DEFINE (scm_getppid, "getppid", 0, 0, 0,
 #undef FUNC_NAME
 #endif /* HAVE_GETPPID */
 
+/* POSIX says:
+
+    DESCRIPTION:
+
+      The getuid() function shall return the real user ID of the calling
+      process. The getuid() function shall not modify errno.
+
+    RETURN VALUE:
+
+      The getuid() function shall always be successful and no return
+      value is reserved to indicate the error.
+
+    RATIONALE:
+
+      In a conforming environment, getuid() will always succeed. It is
+      possible for implementations to provide an extension where a
+      process in a non-conforming environment will not be associated
+      with a user or group ID. It is recommended that such
+      implementations return (uid_t)-1 and set errno to indicate such an
+      environment; doing so does not violate this standard, since such
+      an environment is already an extension.
+
+    Therefore, we check for `(uid_t)-1' and a change in `errno'.  On
+    success, we restore the old `errno' value to honor the "shall not
+    modify errno" specification.
+
+    The same is true for:
+
+      - geteuid(2)
+      - getgid(2)
+      - getegid(2)
+    */
+#define GET_ID_BODY(type, syscall)              \
+  do                                            \
+    {                                           \
+      int old_errno;                            \
+      type id;                                  \
+                                                \
+      old_errno = errno;                        \
+      errno = 0;                                \
+      id = syscall ();                          \
+                                                \
+      if (errno)                                \
+        SCM_SYSERROR;                           \
+                                                \
+      if (old_errno)                            \
+        errno = old_errno;                      \
+                                                \
+      return scm_from_##type (id);              \
+    }                                           \
+  while (0)
+
+
 #ifdef HAVE_GETUID
 SCM_DEFINE (scm_getuid, "getuid", 0, 0, 0,
             (),
 	    "Return an integer representing the current real user ID.")
 #define FUNC_NAME s_scm_getuid
 {
-  return scm_from_int (getuid ());
+  GET_ID_BODY (uid_t, getuid);
 }
 #undef FUNC_NAME
 #endif /* HAVE_GETUID */
@@ -862,7 +932,7 @@ SCM_DEFINE (scm_getgid, "getgid", 0, 0, 0,
 	    "Return an integer representing the current real group ID.")
 #define FUNC_NAME s_scm_getgid
 {
-  return scm_from_int (getgid ());
+  GET_ID_BODY (gid_t, getgid);
 }
 #undef FUNC_NAME
 #endif /* HAVE_GETGID */
@@ -877,9 +947,9 @@ SCM_DEFINE (scm_geteuid, "geteuid", 0, 0, 0,
 #define FUNC_NAME s_scm_geteuid
 {
 #ifdef HAVE_GETEUID
-  return scm_from_int (geteuid ());
+  GET_ID_BODY (uid_t, geteuid);
 #else
-  return scm_from_int (getuid ());
+  GET_ID_BODY (uid_t, getuid);
 #endif
 }
 #undef FUNC_NAME
@@ -895,9 +965,9 @@ SCM_DEFINE (scm_getegid, "getegid", 0, 0, 0,
 #define FUNC_NAME s_scm_getegid
 {
 #ifdef HAVE_GETEUID
-  return scm_from_int (getegid ());
+  GET_ID_BODY (gid_t, getegid);
 #else
-  return scm_from_int (getgid ());
+  GET_ID_BODY (gid_t, getgid);
 #endif
 }
 #undef FUNC_NAME
