@@ -9,6 +9,8 @@ Changes in 3.0.12 (since 3.0.11)
 
 * Notable changes
 
+** The "maybe-unused" procedure property now work on lexically scoped lambdas
+
 ** "Letify" conditional branches during expansion
 
 The expander now `letify' arms of a conditional.

@@ -90,6 +90,15 @@ given `tree-il' element."
 
 
 ;;;
+;;; Helpers.
+;;;
+
+;;; Check if METADATA (of a lambda) has the `maybe-unused' property.
+(define (maybe-unused? metadata)
+  (assq 'maybe-unused metadata))
+
+
+;;;
 ;;; Unused variable analysis.
 ;;;
 
@@ -122,6 +131,43 @@ given `tree-il' element."
                inner-vars
                inner-names))
 
+       ;; Extend `vars' set with GENSYMS but also `refs' set for any
+       ;; gensym that is bound to a lambda with the `maybe-unused'
+       ;; property
+       ;;
+       ;; This is necessary in certain cases where lambdas are generated
+       ;; by macros, but not used.  For example:
+       ;;
+       ;;   scheme@(guile-user)> ,expand (match #t (_ #t))
+       ;;   $1 = (let* ((v #t)
+       ;;               (failure
+       ;;                (lambda ()
+       ;;                  ((@@ (ice-9 match) throw)
+       ;;                   'match-error
+       ;;                   "match"
+       ;;                   "no matching pattern"
+       ;;                   v)
+       ;;                  #f)))
+       ;;          #t)
+       ;;
+       ;; the `failure' lambda is always emitted by the `match' macro, but in
+       ;; this case it is never used.
+       (define (extend-and-check-lambda gensyms names vals)
+         (let ((vars (extend gensyms names)))
+           (let loop ((refs refs)
+                      (vals vals)
+                      (gensyms gensyms))
+             (match vals
+               (() (make-binding-info vars refs))
+               ((val . rest)
+                (loop
+                 (match val
+                   (($ <lambda> src (? maybe-unused?))
+                    (vhash-consq (car gensyms) #t refs ))
+                   (_ refs))
+                 rest
+                 (cdr gensyms)))))))
+
        (match x
          (($ <lexical-ref> src name gensym)
           (make-binding-info vars (vhash-consq gensym #t refs)))
@@ -133,12 +179,12 @@ given `tree-il' element."
                          ,@(if rest (list rest) '())
                          ,@(if kw (map cadr (cdr kw)) '()))))
             (make-binding-info (extend gensyms names) refs)))
-         (($ <let> src names gensyms)
-          (make-binding-info (extend gensyms names) refs))
-         (($ <letrec> src in-order? names gensyms)
-          (make-binding-info (extend gensyms names) refs))
-         (($ <fix> src names gensyms)
-          (make-binding-info (extend gensyms names) refs))
+         (($ <let> src names gensyms vals)
+          (extend-and-check-lambda gensyms names vals))
+         (($ <letrec> src in-order? names gensyms vals)
+          (extend-and-check-lambda gensyms names vals))
+         (($ <fix> src names gensyms vals)
+          (extend-and-check-lambda gensyms names vals))
          (_ info))))
 
    (lambda (x info env locs)
@@ -290,9 +336,6 @@ given `tree-il' element."
            (let ((var (module-variable env name)))
              (and var (variable-bound? var)
                   (macro? (variable-ref var))))))
-
-    (define (maybe-unused? metadata)
-      (assq 'maybe-unused metadata))
 
     (make-tree-analysis
      (lambda (x graph env locs)

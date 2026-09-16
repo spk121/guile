@@ -747,6 +747,27 @@ This is easiest to see with an example:
 (procedure-property proc 'b) ; @result{} "ho"
 @end example
 
+One useful property that is understood by the compiler is
+`maybe-unused'.  This is mostly useful when generating procedures, that
+might not be used, on macros expansion.  By using this property, the
+compiler will not emit certain classes of warning if the variable bound
+with the procedure is not used.
+
+@example
+;;; Without the `maybe-unused' property, the compiler will emit
+;;; the following warnings:
+;;;
+;;;   warning: unused variable `false'
+;;;   warning: possibly unused local top-level variable `true'
+
+(define (true)
+ #((maybe-unused))
+ #t)
+
+(let ((false (lambda () #((maybe-unused)) #f)))
+ 'x)
+@end example
+
 There is a shorthand for declaring the @code{documentation} property,
 which is a literal string instead of a literal vector:
 
