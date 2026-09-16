@@ -343,7 +343,7 @@ host name without trailing dot."
                               (socket-style SOCK_STREAM))
   "Return an open input/output port for a connection to URI-OR-STRING.
 When VERIFY-CERTIFICATE? is true, verify HTTPS server certificates.
-SOCKET-STYLE defaults to SOCK-STREAM, and can be bitwise or'ed with
+SOCKET-STYLE defaults to SOCK_STREAM, and can be bitwise or'ed with
 options like SOCK_CLOEXEC or SOCK_NONBLOCK."
   (define uri
     (ensure-uri-reference uri-or-string))
