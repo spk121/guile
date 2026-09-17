@@ -262,6 +262,19 @@
                   (compile '(lambda (x y) (+ x y))
                            #:opts %opts-w-unused)))))
 
+     (pass-if "lambda no maybe-unused"
+       (not (null? (call-with-warnings
+                     (lambda ()
+                       (compile '(let ((foo (lambda () #t))) #t)
+                                #:opts %opts-w-unused))))))
+
+     (pass-if-equal "lambda maybe-unused"
+         '()
+         (call-with-warnings
+          (lambda ()
+            (compile '(let ((foo (lambda () #((maybe-unused)) #t))) #t)
+                     #:opts %opts-w-unused))))
+
      (pass-if "let/unused"
        (let ((w (call-with-warnings
                   (lambda ()
@@ -310,6 +323,20 @@
                            #:opts %opts-w-unused))))))
 
    (with-test-prefix "unused-toplevel"
+
+     (pass-if "lambda no maybe-unused"
+       (not (null?
+             (call-with-warnings
+              (lambda ()
+                (compile '(define foo (lambda () #t))
+                         #:opts %opts-w-unused-toplevel))))))
+
+     (pass-if-equal "lambda maybe-unused"
+         '()
+       (call-with-warnings
+        (lambda ()
+          (compile '(define foo (lambda () #((maybe-unused)) #t))
+                   #:opts %opts-w-unused-toplevel))))
 
      (pass-if "used after definition"
        (null? (call-with-warnings
