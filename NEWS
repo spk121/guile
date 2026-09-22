@@ -138,6 +138,9 @@ as with many SRFI-13 functions.
 
 * Bug fixes
 
+** `eval' does not have a continuation barrier anymore
+  (<https://codeberg.org/guile/guile/issues/290>)
+
 ** getuid(2) and friends did not raise system error on invalid identities on GNU/Hurd
   (<https://codeberg.org/guile/guile/issues/283>)
 

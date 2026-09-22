@@ -1,5 +1,5 @@
 ;;;; eval.test --- tests guile's evaluator     -*- scheme -*-
-;;;; Copyright (C) 2000-2001,2003-2015,2017,2019,2020
+;;;; Copyright (C) 2000-2001,2003-2015,2017,2019,2020,2026
 ;;;;   Free Software Foundation, Inc.
 ;;;;
 ;;;; This library is free software; you can redistribute it and/or
@@ -101,7 +101,21 @@
           (f and #t #t)
           (equal? (procedure-source f) foo))))
 
-    ))
+    (pass-if-equal "eval has no continuation barrier"
+        42
+      (call-with-prompt 'abort
+        (lambda ()
+          (eval '(abort-to-prompt 'abort 21) (current-module)))
+        (lambda (k v)
+          (k (* 2 v)))))
+
+    (pass-if-equal "primitive-eval has no continuation barrier"
+        42
+      (call-with-prompt 'abort
+        (lambda ()
+          (primitive-eval '(abort-to-prompt 'abort 21)))
+        (lambda (k v)
+          (k (* 2 v)))))))
 
 ;;;
 ;;; call

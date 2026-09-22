@@ -678,16 +678,9 @@ scm_primitive_eval (SCM exp)
  * system, where we would like to make the choice of evaluation
  * environment explicit.  */
 
-SCM_DEFINE (scm_eval, "eval", 2, 0, 0, 
+SCM_DEFINE (scm_eval, "eval", 2, 0, 0,
 	    (SCM exp, SCM module_or_state),
-	    "Evaluate @var{exp}, a list representing a Scheme expression,\n"
-            "in the top-level environment specified by\n"
-	    "@var{module_or_state}.\n"
-            "While @var{exp} is evaluated (using @code{primitive-eval}),\n"
-            "@var{module_or_state} is made the current module when\n"
-	    "it is a module, or the current dynamic state when it is\n"
-	    "a dynamic state."
-	    "Example: (eval '(+ 1 2) (interaction-environment))")
+	    "")
 #define FUNC_NAME s_scm_eval
 {
   SCM res;
