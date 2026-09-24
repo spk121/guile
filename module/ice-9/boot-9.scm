@@ -2996,7 +2996,7 @@ interfaces are added to the imports list."
                     (reverse out)
                     (lp (cdr in)
                         (let ((iface (car in)))
-                          (if (or (memq iface cur) (memq iface out))
+                          (if (or (memq iface cur) (memq iface out) (eq? module iface))
                               out
                               (cons iface out))))))))
     (set-module-uses! module (append cur new))

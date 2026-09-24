@@ -534,3 +534,34 @@
   (pass-if-modifier next-unique-id)
   (pass-if-no-modifier replacements)
   (pass-if-modifier inlinable-exports))
+
+(with-test-prefix "pathological cases"
+
+  ;; WARNING: The following case generates segfault on older version of
+  ;; Guile.  This is why we are running it in a sub-process.
+  ;;
+  ;; The test work as follow.  The compilation is done where the
+  ;; environment is the public interface of (srfi srfi-64).  We then
+  ;; pull that same interface to create a circular chain.  We then
+  ;; simply try to resolve a variable that is not defined to trigger the
+  ;; recursion bug.  In older versions of Guile, this results in
+  ;; stack-overflow.
+  (let ((cpid (primitive-fork)))
+    (cond
+     ((zero? cpid)
+      (with-exception-handler
+          (lambda (exn)
+            (primitive-_exit EXIT_FAILURE))
+        (lambda ()
+          ((@ (system base compile) compile)
+             '(begin
+                (use-modules (srfi srfi-64))
+                ((@ (guile) module-defined?)
+                 ((@ (guile) current-module))
+                 'does-not-exist))
+             #:env (resolve-interface '(srfi srfi-64)))
+          (primitive-_exit EXIT_SUCCESS))))
+     (else
+      (pass-if-equal "module using itself"
+          (cons cpid 0)
+        (waitpid cpid))))))

@@ -36,6 +36,7 @@
 #include "pairs.h"
 #include "procprop.h"
 #include "smob.h"
+#include "stackchk.h"
 #include "struct.h"
 #include "symbols.h"
 #include "threads.h"
@@ -66,6 +67,7 @@ static SCM default_duplicate_binding_procedures_var;
 /* The #:ensure keyword.  */
 static SCM k_ensure;
 
+static SCM do_scm_module_variable (SCM module, SCM sym, scm_thread *t);
 
 static SCM unbound_variable (const char *func, SCM sym)
 {
@@ -342,7 +344,7 @@ SCM scm_pre_modules_obarray;
 
 /* Lookup SYM as an imported variable of MODULE.  */
 static inline SCM
-module_imported_variable (SCM module, SCM sym)
+module_imported_variable (SCM module, SCM sym, scm_thread *t)
 {
 #define SCM_BOUND_THING_P scm_is_true
   register SCM var, imports;
@@ -364,6 +366,16 @@ module_imported_variable (SCM module, SCM sym)
     SCM uses;
     SCM found_var = SCM_BOOL_F, found_iface = SCM_BOOL_F;
 
+    /* Check for stack-overflow.  This is mainly because of potential
+       circular dependencies in modules.  That should not happen but
+       might as well add this check and abort instead of segfaulting or
+       corrupting the program.
+
+       We do the check here before the loop because the call to
+       `do_scm_module_variable ()' might recurse into here.  */
+    SCM_ASSUME (t == SCM_I_CURRENT_THREAD);
+    SCM_CHECK_STACK;
+
     for (uses = SCM_MODULE_USES (module);
 	 scm_is_pair (uses);
 	 uses = SCM_CDR (uses))
@@ -371,7 +383,7 @@ module_imported_variable (SCM module, SCM sym)
 	SCM iface;
 
 	iface = SCM_CAR (uses);
-	var = scm_module_variable (iface, sym);
+	var = do_scm_module_variable (iface, sym, t);
 
 	if (SCM_BOUND_THING_P (var))
 	  {
@@ -459,7 +471,7 @@ SCM_DEFINE (scm_module_local_variable, "module-local-variable", 2, 0, 0,
     if (scm_is_true (binder))
       {
         /* 2. */
-        b = module_imported_variable (module, sym);
+        b = module_imported_variable (module, sym, SCM_I_CURRENT_THREAD);
         if (SCM_BOUND_THING_P (b))
           return SCM_BOOL_F;
 
@@ -476,12 +488,9 @@ SCM_DEFINE (scm_module_local_variable, "module-local-variable", 2, 0, 0,
 }
 #undef FUNC_NAME
 
-SCM_DEFINE (scm_module_variable, "module-variable", 2, 0, 0,
-	    (SCM module, SCM sym),
-	    "Return the variable bound to @var{sym} in @var{module}.  This "
-	    "may be both a local variable or an imported variable.  Return "
-	    "@code{#f} is @var{sym} is not bound in @var{module}.")
-#define FUNC_NAME s_scm_module_variable
+static SCM
+do_scm_module_variable (SCM module, SCM sym, scm_thread *t)
+#define FUNC_NAME "do_scm_module_variable"
 {
 #define SCM_BOUND_THING_P(b) \
   (scm_is_true (b))
@@ -502,7 +511,7 @@ SCM_DEFINE (scm_module_variable, "module-variable", 2, 0, 0,
     return var;
 
   /* 2. Search among the imported variables.  */
-  var = module_imported_variable (module, sym);
+  var = module_imported_variable (module, sym, t ? t : SCM_I_CURRENT_THREAD);
   if (SCM_BOUND_THING_P (var))
     return var;
 
@@ -522,6 +531,17 @@ SCM_DEFINE (scm_module_variable, "module-variable", 2, 0, 0,
   return SCM_BOOL_F;
 
 #undef SCM_BOUND_THING_P
+}
+#undef FUNC_NAME
+
+SCM_DEFINE (scm_module_variable, "module-variable", 2, 0, 0,
+	    (SCM module, SCM sym),
+	    "Return the variable bound to @var{sym} in @var{module}.  This "
+	    "may be both a local variable or an imported variable.  Return "
+	    "@code{#f} is @var{sym} is not bound in @var{module}.")
+#define FUNC_NAME s_scm_module_variable
+{
+  return do_scm_module_variable (module, sym, NULL);
 }
 #undef FUNC_NAME
 
