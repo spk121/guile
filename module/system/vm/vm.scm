@@ -29,5 +29,21 @@
             vm-remove-apply-hook! vm-remove-return-hook!
             vm-remove-next-hook! vm-remove-abort-hook!))
 
-(load-extension (string-append "libguile-" (effective-version))
-                "scm_init_vm")
+;;; Load at expansion time to avoid compiler warnings about possibly
+;;; unbound variables.
+(eval-when (expand load eval)
+  (load-extension (string-append "libguile-" (effective-version))
+                  "scm_init_vm"))
+
+(define (call-with-heap-allocation-limit limit thunk)
+  "Call @var{thunk} in an environment in which the heap limit has
+been reduced to @var{limit} additional bytes.  If the limit is
+reached, a out of memory exception is raised."
+  ;; TODO: We could in theory report the number of bytes left for the
+  ;; limit.  Is this something we would like in the future?
+  (let ((limit (%make-heap-allocation-limit limit)))
+    (dynamic-wind
+      (lambda ()
+        (%push-heap-allocation-limit! limit))
+      thunk
+      %pop-heap-allocation-limit!)))

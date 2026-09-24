@@ -82,6 +82,21 @@ struct scm_thread {
   SCM result;
   int exited;
 
+  /* List of allocation limits.
+
+     A limit is: number? | #f
+
+     If it is a a number, then it represents the available bytes for
+     that limit before raising a OOM exception.
+
+     If it is #f, then the limits was triggered.  This is used to
+     disable the limit once the OOM is raised.  See
+     `scm_gc_thread_ensure_allocation_limit ()'.
+
+     See gc-malloc.c for the accessors of this field.
+  */
+  SCM heap_allocation_limits;
+
   /* Boolean indicating whether the thread is in guile mode.  */
   int guile_mode;
   /* Boolean indicating whether to call GC_unregister_my_thread () when

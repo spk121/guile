@@ -23,6 +23,7 @@
 #  include <config.h>
 #endif
 
+#include <assert.h>
 #include <stdio.h>
 #include <errno.h>
 #include <string.h>
@@ -31,12 +32,14 @@
 
 #include "arrays.h"
 #include "async.h"
+#include "atomics-internal.h"
 #ifdef GUILE_DEBUG_MALLOC
 #include "debug-malloc.h"
 #endif
 #include "deprecation.h"
 #include "eval.h"
 #include "hashtab.h"
+#include "pairs.h"
 #include "ports.h"
 #include "smob.h"
 #include "stackchk.h"
@@ -65,96 +68,103 @@
 
 
 
-/* Stack of allocation limits.
-
-   bytes_left: Bytes available for that limit before raising a OOM
-   exception.
-
-   next: Pointer to outer limits.
-
-  When an allocation is made, if the stack is not empty, then it is
-  iterate over and the bytes_left of each limit is substracted with the
-  request allocation size.  If a limit bytes_left is negative, a OOM
-  exception is raised.  */
-struct allocation_limit
+/* See `scm_gc_thread_ensure_allocation_limit()' for the rationale of
+   volatile accesses for the thread heap allocation limits.  */
+static inline SCM
+load_current_allocation_limits (void)
 {
-  SCM bytes_left;
-  struct allocation_limit *next;
-};
-
-#ifdef SCM_HAVE_THREAD_STORAGE_CLASS
-
-static SCM_THREAD_LOCAL struct allocation_limit *current_allocation_limit;
-
-static inline struct allocation_limit *
-load_current_allocation_limit (void)
-{
-  return current_allocation_limit;
+  volatile SCM *thread_limits = &SCM_I_CURRENT_THREAD->heap_allocation_limits;
+  return *thread_limits;
 }
 
 static inline void
-store_current_allocation_limit (struct allocation_limit *limit)
+store_current_allocation_limits (SCM limits)
 {
-  current_allocation_limit = limit;
+  volatile SCM *thread_limits = &SCM_I_CURRENT_THREAD->heap_allocation_limits;
+  *thread_limits = limits;
 }
 
-#else
-
-static scm_i_pthread_key_t allocation_limit_key;
-
-static scm_i_pthread_once_t init_allocation_limit_key_once = SCM_I_PTHREAD_ONCE_INIT;
-
-static void
-init_allocation_limit_key (void)
-{
-  scm_i_pthread_key_create (&allocation_limit_key, NULL);
-}
-
-
-static inline
-void ensure_allocation_limit_thread_key (void)
-{
-  scm_i_pthread_once (&init_allocation_limit_key_once, init_allocation_limit_key);
-}
-
-static inline struct allocation_limit *
-load_current_allocation_limit (void)
-{
-  ensure_allocation_limit_thread_key ();
-
-  return scm_i_pthread_getspecific (allocation_limit_key);
-}
-
-static inline void
-store_current_allocation_limit (struct allocation_limit *limit)
-{
-  ensure_allocation_limit_thread_key ();
-
-  scm_i_pthread_setspecific (allocation_limit_key, limit);
-}
-
-#endif  /* SCM_HAVE_THREAD_STORAGE_CLASS */
-
+/* Allocation limits are per-thread, however they do introduce some
+   overhead due to the TLS accesses.  For the common case of a process
+   without any limit, we want to avoid this overhead.  Therefore, this
+   global counter is used just for that.  When a thread push a limit,
+   this counter is incremented and vice-verca when popped.  */
+static uintmax_t limit_count;
 
 void
-scm_gc_thread_ensure_allocation_limit (uint64_t size)
+scm_gc_thread_ensure_allocation_limit (uintmax_t size)
 {
-  struct allocation_limit *limit = load_current_allocation_limit ();
+  /* To avoid looking up the current allocation limit, which is a TLS,
+     we rely on a global counter shared by thread.  This is much cheaper
+     and can be inlined accross CU thanks to LTO.
 
-  if (SCM_LIKELY (limit == NULL))
+     Also, we really want this load to have a RELAXED memory ordering
+     (same for the RMW operations to it), instead of SEQ-CST, given no
+     synchronizations are needed across threads.  Fortunately for us, on
+     the x86 family, these are the same for the load operations, which
+     is the fast-path we want to optimize.  */
+  if (SCM_LIKELY (0 == scm_atomic_ref_uintmax (&limit_count)))
     return;
 
-  do
+  SCM limit_list = load_current_allocation_limits ();
+
+  /* Because the previous `limit_count' is a heuristic, we need to
+     double check if a limit was set for this thread.  */
+  if (SCM_LIKELY (scm_is_null (limit_list)))
+    return;
+
+  /* Disable any allocation limit for this thread.  This is necessary
+     because allocations might be done while checking the allocation
+     limit (e.g. scm_difference), thus this function needs to be
+     re-entrant.
+
+     We will restore the list at the end of the function.  However, for
+     this to work properly, we need to use volatile accesses on the
+     thread heap allocation limits.  Otherwise, the compiler could
+     decide to only keep one of the store.
+
+     Furthermore, the compiler barriers are also necassary to avoid
+     re-ordering the statements (which can do GC allocations) between
+     the stores.
+
+     In theory, a SEQ-CST store could be used instead, but using
+     volatile accesses is less heavy.  */
+  store_current_allocation_limits (SCM_EOL);
+  scm_i_compiler_barrier ();
+
+  assert (scm_is_pair (limit_list));
+
+  SCM bytes_left = scm_car (limit_list);
+  int oom = 0;
+
+  /* While reporting OOM, other allocations can be made.  To avoid a
+     infinite recursion scenario, the limit is edge triggered.  It will
+     be popped anyway with dynwind.  */
+  if (SCM_UNLIKELY (scm_is_false (bytes_left)))
+    goto out;
+
+  SCM wanted_bytes = scm_from_uintmax (size);
+
+  bytes_left = scm_difference (bytes_left, wanted_bytes);
+
+  /* If OOM is about to be raised, disable the limit to avoid recursion
+     for future allocations.  */
+  if (SCM_UNLIKELY (scm_is_true (scm_negative_p (bytes_left))))
     {
-      SCM left = scm_difference (limit->bytes_left, SCM_I_MAKINUM (size));
-
-      if (SCM_UNLIKELY (scm_is_true (scm_negative_p (left))))
-        scm_report_out_of_memory ();
-
-      limit->bytes_left = left;
-      limit = limit->next;
+      SCM_SETCAR (limit_list, SCM_BOOL_F);
+      oom = 1;
     }
-  while (limit);
+  else
+    SCM_SETCAR (limit_list, bytes_left);
+
+ out:
+  /* Again the compiler barrier is necessary to avoid re-ordering.  See
+     the first barrier for the rationale.  */
+  scm_i_compiler_barrier ();
+  store_current_allocation_limits (limit_list);
+
+  if (SCM_UNLIKELY (oom))
+    scm_report_out_of_memory ();
 }
 
 static void*
@@ -363,33 +373,26 @@ scm_gc_strdup (const char *str, const char *what)
   return scm_gc_strndup (str, strlen (str), what);
 }
 
+/* See heap_allocation_limits in `struct scm_thread'.  */
 SCM
 scm_gc_make_allocation_limit (SCM bytes_limit)
 {
-  struct allocation_limit *limit = GC_MALLOC (sizeof (*limit));
-
-  limit->bytes_left = bytes_limit;
-  limit->next = NULL;
-
-  return SCM_PACK_POINTER (limit);
+  assert (scm_is_number (bytes_limit));
+  return bytes_limit;
 }
 
 void
-scm_gc_thread_push_allocation_limit (SCM limit)
+scm_gc_thread_push_allocation_limit (SCM new_limit)
 {
-  struct allocation_limit *new_limit = (struct allocation_limit *)SCM_UNPACK_POINTER (limit);
-  struct allocation_limit *old_limit = load_current_allocation_limit ();
-
-  new_limit->next = old_limit;
-
-  store_current_allocation_limit (new_limit);
+  SCM old_limit = load_current_allocation_limits ();
+  store_current_allocation_limits (scm_cons (new_limit, old_limit));
+  scm_atomic_inc_uintmax (&limit_count);
 }
 
-SCM scm_gc_thread_pop_allocation_limit ()
+void
+scm_gc_thread_pop_allocation_limit (void)
 {
-  struct allocation_limit *limit = load_current_allocation_limit ();
-
-  store_current_allocation_limit (limit->next);
-
-  return SCM_PACK_POINTER (limit);
+  SCM old_limit = load_current_allocation_limits ();
+  store_current_allocation_limits (scm_cdr (old_limit));
+  scm_atomic_dec_uintmax (&limit_count);
 }

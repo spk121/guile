@@ -102,6 +102,18 @@
     (pass-if-huge-allocation "huge list" (make-list #e1e5))
     (pass-if-huge-allocation "huge vector" (make-vector #e1e5))))
 
+(with-test-prefix "call-with-heap-allocation-limit"
+
+  (pass-if-equal "has not continuation barrier"
+      42
+    (call-with-prompt 'abort
+        (lambda ()
+          ((@ (system vm vm) call-with-heap-allocation-limit)
+           most-positive-fixnum
+           (lambda ()
+             (abort-to-prompt 'abort 21))))
+        (lambda (k v)
+          (k (* 2 v))))))
 
 (define-syntax-rule (pass-if-unbound foo)
   (pass-if-exception (format #f "~a unavailable" 'foo)

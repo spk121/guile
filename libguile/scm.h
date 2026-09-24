@@ -832,6 +832,71 @@ enum scm_tc8_tags
 # undef SCM_ALIGNED
 #endif
 
+/* A compiler barrier prevents the compiler from re-ordering statements
+   across it.  A compiler barrier does not prevent the processor from
+   re-ordering loads/stores and _does not_ act as a memory barrier.
+
+   Consider for example the following program:
+
+     static volatile int flag;
+     int bar;
+
+     int main()
+     {
+         bar = 1;
+         flag = 1;
+         bar = 3;
+         flag = 0;
+         return bar;
+     }
+
+   a smart compiler will merge the two assignments to bar.  And indeed,
+   this is what GCC emits:
+
+     main:
+       movl   $0x1,0x2fee(%rip)        # 404018 <flag>
+       mov    $0x3,%eax
+       movl   $0x3,0x2fdb(%rip)        # 404014 <bar>
+       movl   $0x0,0x2fd5(%rip)        # 404018 <flag>
+       ret
+
+   We see here that the order of stores to the volatile variable `flag'
+   is preserved.  But the stores to `bar' are indeed merged and only the
+   latter one `(bar = 3)' is kept.  To prevent this, we can use compiler barriers:
+
+     static volatile int flag;
+     int bar;
+
+     int main()
+     {
+         bar = 1;
+         flag = 1;
+         asm volatile ("" : : : "memory");
+         bar = 3;
+         asm volatile ("" : : : "memory");
+         flag = 0;
+         return bar;
+     }
+
+   and now the compiler ought to not merge the stores to `bar':
+
+     main:
+       movl   $0x1,0x2fea(%rip)        # 404014 <bar>
+       movl   $0x1,0x2fe4(%rip)        # 404018 <flag>
+       movl   $0x3,0x2fd6(%rip)        # 404014 <bar>
+       movl   $0x0,0x2fd0(%rip)        # 404018 <flag>
+       mov    0x2fc6(%rip),%eax        # 404014 <bar>
+       ret
+   */
+#ifdef HAVE_STDATOMIC_H
+# include <stdatomic.h>
+# define scm_i_compiler_barrier() atomic_signal_fence (memory_order_seq_cst)
+#elif defined(__GNUC__)
+# define scm_i_compiler_barrier() __asm__ __volatile__ ("" : : : "memory")
+#else
+# define scm_remember_upto_here_1 (SCM_BOOL_F)
+#endif
+
 /* Thread-local storage (TLS).  */
 #ifdef SCM_HAVE_THREAD_STORAGE_CLASS
 # define SCM_THREAD_LOCAL __thread

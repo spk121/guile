@@ -1895,42 +1895,38 @@ SCM_DEFINE (scm_call_with_stack_overflow_handler,
 }
 #undef FUNC_NAME
 
-static void
-push_allocation_limit (SCM limit)
+/* These are private functions not meant to be used by users.  They are
+   simple wrappers around the GC allocation limit stack.
+   */
+SCM_DEFINE_STATIC (scm_make_heap_allocation_limit,
+                   "%make-heap-allocation-limit", 1, 0, 0,
+                   (SCM limit),
+                   "")
+#define FUNC_NAME s_scm_make_heap_allocation_limit
+{
+  return scm_gc_make_allocation_limit (limit);
+}
+#undef FUNC_NAME
+
+SCM_DEFINE_STATIC (scm_push_heap_allocation_limit_x,
+                   "%push-heap-allocation-limit!", 1, 0, 0,
+                   (SCM limit),
+                   "")
+#define FUNC_NAME s_scm_push_heap_allocation_limit_x
 {
   scm_gc_thread_push_allocation_limit (limit);
+  return SCM_UNDEFINED;
 }
+#undef FUNC_NAME
 
-static void
-pop_allocation_limit (void *nil)
+SCM_DEFINE_STATIC (scm_pop_heap_allocation_limit_x,
+                   "%pop-heap-allocation-limit!", 0, 0, 0,
+                   (void),
+                   "")
+#define FUNC_NAME s_scm_pop_heap_allocation_limit
 {
-  (void) nil;
   scm_gc_thread_pop_allocation_limit ();
-}
-
-SCM_DEFINE_STATIC (scm_call_with_heap_allocation_limit,
-            "call-with-heap-allocation-limit", 2, 0, 0,
-	    (SCM limit, SCM thunk),
-            "Call @var{thunk} in an environment in which the heap limit has\n"
-            "been reduced to @var{limit} additional bytes.  If the limit is\n"
-            "reached, a out of memory exception is raised.")
-#define FUNC_NAME s_scm_call_with_heap_allocation_limit
-{
-  SCM ret = SCM_UNDEFINED;
-  SCM lim = scm_gc_make_allocation_limit (limit);
-
-  scm_dynwind_begin (SCM_F_DYNWIND_REWINDABLE);
-
-  scm_dynwind_rewind_handler_with_scm (push_allocation_limit, lim,
-                                       SCM_F_WIND_EXPLICITLY);
-  scm_dynwind_unwind_handler (pop_allocation_limit, NULL,
-                              SCM_F_WIND_EXPLICITLY);
-
-  ret = scm_call_0 (thunk);
-
-  scm_dynwind_end ();
-
-  return ret;
+  return SCM_UNDEFINED;
 }
 #undef FUNC_NAME
 
