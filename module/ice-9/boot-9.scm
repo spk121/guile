@@ -4158,23 +4158,32 @@ but it fails to load."
            (module-add! public-i external-name var)))))
      names)))
 
+(define (%export names )
+  (call-with-deferred-observers
+   (lambda ()
+     (module-export! (current-module) names))))
+
 (define-syntax-rule (export name ...)
   (eval-when (expand load eval)
-    (call-with-deferred-observers
+    (%export '(name ...))))
+
+(define (%re-export names)
+  (call-with-deferred-observers
      (lambda ()
-       (module-export! (current-module) '(name ...))))))
+       (module-re-export! (current-module) names))))
 
 (define-syntax-rule (re-export name ...)
   (eval-when (expand load eval)
-    (call-with-deferred-observers
-     (lambda ()
-       (module-re-export! (current-module) '(name ...))))))
+    (%re-export '(name ...))))
+
+(define (%export! names)
+  (call-with-deferred-observers
+   (lambda ()
+     (module-replace! (current-module) names))))
 
 (define-syntax-rule (export! name ...)
   (eval-when (expand load eval)
-    (call-with-deferred-observers
-     (lambda ()
-       (module-replace! (current-module) '(name ...))))))
+    (%export! '(name ...))))
 
 (define-syntax-rule (export-syntax name ...)
   (export name ...))
