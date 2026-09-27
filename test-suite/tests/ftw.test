@@ -369,6 +369,17 @@
           (let ((name (string-append %top-builddir "/test-scandir-symlink")))
             (scandir name))))))
 
+;; Test walking when directory lacks execution permission, in which case
+;; the `fstat' syscall will fail.  With the `mount' option, this results
+;; in raising an exception instead of calling the procedure.
+(with-test-prefix "nftw lack of execution bit"
+  (let ((dir-name "test-nftw"))
+    (with-file-tree %top-builddir `(directory ,dir-name #o666
+                                              (("file")))
+      (let ((root (in-vicinity %top-builddir dir-name)))
+        (pass-if "should not raise an exception"
+          (nftw root  (const #t) 'mount))))))
+
 ;;; Local Variables:
 ;;; eval: (put 'with-file-tree 'scheme-indent-function 2)
 ;;; End:
