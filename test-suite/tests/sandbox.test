@@ -17,7 +17,8 @@
 
 (define-module (test-suite sandbox)
   #:use-module (test-suite lib)
-  #:use-module (ice-9 sandbox))
+  #:use-module (ice-9 sandbox)
+  #:use-module (system vm vm))
 
 
 (define exception:bad-expression
@@ -31,6 +32,9 @@
 
 (define exception:wrong-length
   (cons 'wrong-type-arg "wrong length"))
+
+(define exception:resumable-continuation
+  (cons 'wrong-type-arg "resumable continuation"))
 
 (define (usleep-loop usecs)
   (unless (zero? usecs)
@@ -104,16 +108,88 @@
 
 (with-test-prefix "call-with-heap-allocation-limit"
 
-  (pass-if-equal "has not continuation barrier"
+  (pass-if-exception "limit must be a postive number"
+      exception:out-of-range
+    (call-with-heap-allocation-limit -1 (const #t)))
+
+  (pass-if-equal "thunk has no continuation barrier"
       42
     (call-with-prompt 'abort
+      (lambda ()
+        (call-with-heap-allocation-limit
+         most-positive-fixnum
+         (lambda ()
+           (abort-to-prompt 'abort 21))))
+      (lambda (k v)
+        (k (* 2 v))))))
+
+(with-test-prefix "call-with-stack-overflow-handler"
+
+  (pass-if-exception "zero stack limit is out of range"
+      exception:out-of-range
+      (call-with-stack-overflow-handler
+       0
+       (const #t)
+       (const 100)))
+
+  (pass-if-exception "handler returning 0 is out of range"
+      exception:out-of-range
+    (call-with-stack-overflow-handler
+     #e1e6
+     recur-loop
+     (const 0)))
+
+  (pass-if-exception "handler must return integer"
+      exception:wrong-type-arg
+    (call-with-stack-overflow-handler
+     #e1e6
+     recur-loop
+     (const 1.0)))
+
+  ;; This is because out-guard are run in the handler context, but with
+  ;; the limit reset.
+  (pass-if-equal "out-guard can not be run on overflow"
+      42
+    (let ((answer 0))
+      (call-with-prompt 'abort
         (lambda ()
-          ((@ (system vm vm) call-with-heap-allocation-limit)
-           most-positive-fixnum
+          (call-with-stack-overflow-handler
+           #e1e6
            (lambda ()
-             (abort-to-prompt 'abort 21))))
+             (dynamic-wind
+               (const #f)
+               recur-loop
+               (lambda ()
+                 (set! answer -42))))
+           (lambda ()
+             (abort-to-prompt 'abort 42))))
         (lambda (k v)
-          (k (* 2 v))))))
+          (set! answer (+ v answer))))
+      answer))
+
+  (pass-if-exception "handler can not be restarted"
+      exception:resumable-continuation
+    (call-with-prompt 'abort
+      (lambda ()
+        (call-with-stack-overflow-handler
+         #e1e6
+         recur-loop
+         (lambda ()
+           (abort-to-prompt 'abort))))
+      (lambda (k)
+        (k 1))))
+
+  (pass-if-equal "thunk has no continuation barrier"
+      42
+    (call-with-prompt 'abort
+      (lambda ()
+        (call-with-stack-overflow-handler
+         most-positive-fixnum
+         (lambda ()
+           (abort-to-prompt 'abort 21))
+         (const 0)))
+      (lambda (k v)
+        (k (* 2 v))))))
 
 (define-syntax-rule (pass-if-unbound foo)
   (pass-if-exception (format #f "~a unavailable" 'foo)
@@ -139,5 +215,14 @@
                        #:bindings all-pure-and-impure-bindings))
   (pass-if-exception "limit exceeded"
       '(limit-exceeded . "")
-    (eval-in-sandbox '(let lp () (lp)))))
+    (eval-in-sandbox '(let lp () (lp))))
 
+  (pass-if-equal "has not continuation barrier"
+      42
+    (call-with-prompt 'tag
+        (lambda ()
+          (eval-in-sandbox
+           '(abort-to-prompt 'tag 21)
+           #:bindings '(((guile) abort-to-prompt quote))))
+        (lambda (k v)
+          (k (* 2 v))))))

@@ -295,7 +295,7 @@ SCM_INTERNAL void scm_init_gc (void);
 
 SCM_INTERNAL SCM scm_gc_make_allocation_limit (SCM bytes_limit);
 SCM_INTERNAL void scm_gc_thread_push_allocation_limit (SCM limit);
-SCM_INTERNAL void scm_gc_thread_pop_allocation_limit (void);
+SCM_INTERNAL SCM scm_gc_thread_pop_allocation_limit (void);
 SCM_INTERNAL void scm_gc_thread_ensure_allocation_limit (uintmax_t bytes);
 
 #endif  /* SCM_GC_H */

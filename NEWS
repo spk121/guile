@@ -9,6 +9,8 @@ Changes in 3.0.12 (since 3.0.11)
 
 * Notable changes
 
+** `eval-in-sanbox' no longer has a continuation barrier
+
 ** The `guild compile' script now accept `-C' and `--load-compiled-path=DIR' options
   (<https://codeberg.org/guile/guile/issues/131>)
 

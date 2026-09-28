@@ -137,12 +137,6 @@ scm_gc_thread_ensure_allocation_limit (uintmax_t size)
   SCM bytes_left = scm_car (limit_list);
   int oom = 0;
 
-  /* While reporting OOM, other allocations can be made.  To avoid a
-     infinite recursion scenario, the limit is edge triggered.  It will
-     be popped anyway with dynwind.  */
-  if (SCM_UNLIKELY (scm_is_false (bytes_left)))
-    goto out;
-
   SCM wanted_bytes = scm_from_uintmax (size);
 
   bytes_left = scm_difference (bytes_left, wanted_bytes);
@@ -150,14 +144,10 @@ scm_gc_thread_ensure_allocation_limit (uintmax_t size)
   /* If OOM is about to be raised, disable the limit to avoid recursion
      for future allocations.  */
   if (SCM_UNLIKELY (scm_is_true (scm_negative_p (bytes_left))))
-    {
-      SCM_SETCAR (limit_list, SCM_BOOL_F);
-      oom = 1;
-    }
-  else
-    SCM_SETCAR (limit_list, bytes_left);
+    oom = 1;
 
- out:
+  SCM_SETCAR (limit_list, bytes_left);
+
   /* Again the compiler barrier is necessary to avoid re-ordering.  See
      the first barrier for the rationale.  */
   scm_i_compiler_barrier ();
@@ -373,26 +363,33 @@ scm_gc_strdup (const char *str, const char *what)
   return scm_gc_strndup (str, strlen (str), what);
 }
 
-/* See heap_allocation_limits in `struct scm_thread'.  */
-SCM
-scm_gc_make_allocation_limit (SCM bytes_limit)
-{
-  assert (scm_is_number (bytes_limit));
-  return bytes_limit;
-}
-
 void
 scm_gc_thread_push_allocation_limit (SCM new_limit)
 {
-  SCM old_limit = load_current_allocation_limits ();
+  SCM old_limit;
+  uintmax_t c_limit;
+
+  c_limit = scm_to_uintmax (new_limit);
+
+  if (c_limit < 0)
+    scm_out_of_range (__func__, new_limit);
+
+  old_limit = load_current_allocation_limits ();
+
+  /* This will remove any fractional part.  */
+  new_limit = scm_from_uintmax (c_limit);
+
   store_current_allocation_limits (scm_cons (new_limit, old_limit));
   scm_atomic_inc_uintmax (&limit_count);
 }
 
-void
+SCM
 scm_gc_thread_pop_allocation_limit (void)
 {
-  SCM old_limit = load_current_allocation_limits ();
-  store_current_allocation_limits (scm_cdr (old_limit));
+  SCM old_limit;
+
   scm_atomic_dec_uintmax (&limit_count);
+  old_limit = load_current_allocation_limits ();
+  store_current_allocation_limits (scm_cdr (old_limit));
+  return scm_car (old_limit);
 }

@@ -1845,22 +1845,14 @@ SCM_DEFINE (scm_call_with_vm, "call-with-vm", 1, 0, 1,
 }
 #undef FUNC_NAME
 
-SCM_DEFINE (scm_call_with_stack_overflow_handler,
-            "call-with-stack-overflow-handler", 3, 0, 0,
-	    (SCM limit, SCM thunk, SCM handler),
-	    "Call @var{thunk} in an environment in which the stack limit has\n"
-            "been reduced to @var{limit} additional words.  If the limit is\n"
-            "reached, @var{handler} (a thunk) will be invoked in the dynamic\n"
-            "environment of the error.  For the extent of the call to\n"
-            "@var{handler}, the stack limit and handler are restored to the\n"
-            "values that were in place when\n"
-            "@code{call-with-stack-overflow-handler} was called.")
-#define FUNC_NAME s_scm_call_with_stack_overflow_handler
+
+static void do_make_stack_overflow_handler (SCM limit, SCM handler,
+                                            struct overflow_handler_data *data)
+#define FUNC_NAME "do_make_stack_overflow_handler"
 {
   struct scm_thread *t = SCM_I_CURRENT_THREAD;
   ptrdiff_t c_limit, stack_size;
-  struct overflow_handler_data data;
-  SCM new_limit, ret;
+  SCM new_limit;
 
   stack_size = t->vm.stack_top - t->vm.sp;
 
@@ -1876,9 +1868,54 @@ SCM_DEFINE (scm_call_with_stack_overflow_handler,
      the range of a ptrdiff_t.  */
   scm_to_ptrdiff_t (new_limit);
 
-  data.vp = &t->vm;
-  data.overflow_handler_stack =
-    scm_acons (limit, handler, t->vm.overflow_handler_stack);
+  data->vp = &t->vm;
+  data->overflow_handler_stack =
+    scm_acons (new_limit, handler, t->vm.overflow_handler_stack);
+}
+#undef FUNC_NAME
+
+/* These are C helpers used in module/system/vm/vm.scm to imlement
+   `call-with-stack-overflow-handler'.  */
+SCM_DEFINE_STATIC (make_stack_overflow_handler,
+                   "%make-stack-overflow-handler", 2, 0, 0,
+                   (SCM limit, SCM handler),
+                   "")
+#define FUNC_NAME s_make_stack_overflow_handler
+{
+  struct overflow_handler_data *data = GC_MALLOC (sizeof (*data));
+
+  do_make_stack_overflow_handler (limit, handler, data);
+
+  scm_dynwind_begin (SCM_F_DYNSTACK_FRAME_REWINDABLE);
+
+  scm_dynwind_rewind_handler (wind_overflow_handler, data,
+                              SCM_F_WIND_EXPLICITLY);
+  scm_dynwind_unwind_handler (unwind_overflow_handler, data,
+                              SCM_F_WIND_EXPLICITLY);
+
+  return scm_from_pointer (data, NULL);
+}
+#undef FUNC_NAME
+
+SCM_DEFINE_STATIC (unwind_stack_overflow_handler,
+                   "%done-stack-overflow-handler", 1, 0, 0,
+                   (SCM handler),
+                   "")
+#define FUNC_NAME s_done_stack_overflow_handler
+{
+  scm_dynwind_end ();
+  return SCM_UNSPECIFIED;
+}
+#undef FUNC_NAME
+
+SCM
+scm_call_with_stack_overflow_handler (SCM limit, SCM thunk, SCM handler)
+#define FUNC_NAME "scm_call_with_stack_overflow_handler"
+{
+  struct overflow_handler_data data;
+  SCM ret;
+
+  do_make_stack_overflow_handler (limit, handler, &data);
 
   scm_dynwind_begin (SCM_F_DYNWIND_REWINDABLE);
 
@@ -1895,6 +1932,24 @@ SCM_DEFINE (scm_call_with_stack_overflow_handler,
 }
 #undef FUNC_NAME
 
+struct heap_limit_data
+{
+  SCM limit;
+};
+
+static void rewind_heap_allocation_limit (void *data)
+{
+  SCM *limit = data;
+  scm_gc_thread_push_allocation_limit (*limit);
+}
+
+static void unwind_heap_allocation_limit (void *data)
+{
+  SCM *limit = data;
+  *limit = scm_gc_thread_pop_allocation_limit ();
+}
+
+
 /* These are private functions not meant to be used by users.  They are
    simple wrappers around the GC allocation limit stack.
    */
@@ -1904,29 +1959,29 @@ SCM_DEFINE_STATIC (scm_make_heap_allocation_limit,
                    "")
 #define FUNC_NAME s_scm_make_heap_allocation_limit
 {
-  return scm_gc_make_allocation_limit (limit);
+  SCM *data = GC_MALLOC (sizeof (*data));
+
+  *data = limit;
+
+  scm_dynwind_begin (SCM_F_DYNWIND_REWINDABLE);
+
+  scm_dynwind_rewind_handler (rewind_heap_allocation_limit, data,
+                              SCM_F_WIND_EXPLICITLY);
+  scm_dynwind_unwind_handler (&unwind_heap_allocation_limit, data,
+                              SCM_F_WIND_EXPLICITLY);
+
+  return scm_from_pointer (data, NULL);
 }
 #undef FUNC_NAME
 
-SCM_DEFINE_STATIC (scm_push_heap_allocation_limit_x,
-                   "%push-heap-allocation-limit!", 1, 0, 0,
+SCM_DEFINE_STATIC (scm_done_heap_allocation_limit,
+                   "%done-heap-allocation-limit", 1, 0, 0,
                    (SCM limit),
                    "")
-#define FUNC_NAME s_scm_push_heap_allocation_limit_x
+#define FUNC_NAME s_scm_done_heap_allocation_limit
 {
-  scm_gc_thread_push_allocation_limit (limit);
-  return SCM_UNDEFINED;
-}
-#undef FUNC_NAME
-
-SCM_DEFINE_STATIC (scm_pop_heap_allocation_limit_x,
-                   "%pop-heap-allocation-limit!", 0, 0, 0,
-                   (void),
-                   "")
-#define FUNC_NAME s_scm_pop_heap_allocation_limit
-{
-  scm_gc_thread_pop_allocation_limit ();
-  return SCM_UNDEFINED;
+  scm_dynwind_end ();
+  return SCM_UNSPECIFIED;
 }
 #undef FUNC_NAME
 

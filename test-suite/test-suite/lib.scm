@@ -402,12 +402,12 @@ throw @code{'pass}.  See @code{run-test} for additional details."
           (lambda () (thunk) #f)
           (lambda (key proc message . rest)
             ;; Match the message against the expected pattern.  If that
-            ;; doesn't work, in the case of `misc-error' and
-            ;; `syntax-error' we treat the message as a format string,
-            ;; and format it.  This is pretty terrible but it's
+            ;; doesn't work, in the case of `misc-error', `syntax-error'
+            ;; and `wrong-type-arg' we treat the message as a format
+            ;; string, and format it.  This is pretty terrible but it's
             ;; historical.
             (or (and (string-match expected-pattern message) #t)
-                (and (memq expected-key '(misc-error syntax-error))
+                (and (memq expected-key '(misc-error syntax-error wrong-type-arg))
                      (list? rest)
                      (let ((out (apply simple-format #f message (car rest))))
                        (and (string-match expected-pattern out) #t)))

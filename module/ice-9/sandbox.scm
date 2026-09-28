@@ -251,15 +251,22 @@ If successful, return all values produced by @var{exp}.  Any uncaught
 exception thrown by the expression will propagate out.  If the time or
 allocation limit is exceeded, an exception will be thrown to the
 @code{limit-exceeded} key."
-  (dynamic-wind
-    (lambda () #t)
-    (lambda ()
-      (call-with-time-and-allocation-limits
-       time-limit allocation-limit
-       (lambda ()
-         (eval exp module))))
-    (lambda () (when sever-module? (sever-module! module)))))
-
+  (call-with-time-and-allocation-limits
+   time-limit allocation-limit
+   (lambda ()
+     (define (sever!)
+       (when sever-module?
+         (sever-module! module)))
+     (define (eval-exp)
+       (with-exception-handler
+           (lambda (exn)
+             (sever!)
+             (raise-exception exn))
+         (lambda ()
+           (eval exp module))))
+     (let ((result (eval-exp)))
+       (sever!)
+       result))))
 
 ;; An evaluation-sandboxing facility is safe if:
 ;;
