@@ -38,6 +38,17 @@
 #include "vm-builtins.h"
 #include "vm-operations.h"
 
+#ifdef __linux__
+# include <linux/prctl.h>
+# include <sys/prctl.h>
+# ifndef PR_SET_VMA
+#  define PR_SET_VMA 0x53564d41
+# endif
+# ifndef PR_SET_VMA_ANON_NAME
+#  define PR_SET_VMA_ANON_NAME 0
+# endif
+#endif
+
 #ifdef __MINGW32__
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
@@ -1366,6 +1377,14 @@ allocate_code_arena (size_t size, struct code_arena *prev)
       free (ret);
       return NULL;
     }
+
+  /* This is a best effort for helping debugging the JIT by given the
+     mapping name.  */
+#ifdef __linux__
+    (void) prctl (PR_SET_VMA, PR_SET_VMA_ANON_NAME,
+                  ret->base, ret->size, "Guile-JIT");
+#endif
+
 #else
   ret->handle = CreateFileMappingA(INVALID_HANDLE_VALUE, NULL,
                                    PAGE_EXECUTE_READWRITE,
