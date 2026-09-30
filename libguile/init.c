@@ -211,9 +211,23 @@ scm_init_standard_ports ()
    loaded into dumped guile executables.  */
 int scm_ice_9_already_loaded = 0;
 
+
+static void
+do_end_load_cache (void *nil)
+{
+  (void) nil;
+  scm_i_end_load_cache ();
+}
+
 void
 scm_load_startup_files ()
 {
+  scm_dynwind_begin (0);
+  scm_dynwind_unwind_handler (do_end_load_cache, NULL,
+                              SCM_F_DYNSTACK_WINDER_EXPLICIT);
+
+  scm_i_begin_load_cache ();
+
   /* We want a path only containing directories from GUILE_LOAD_PATH,
      SCM_SITE_DIR and SCM_LIBRARY_DIR when searching for the site init
      file, so we do this before loading Ice-9.  */
@@ -229,6 +243,8 @@ scm_load_startup_files ()
       if (scm_is_true (init_path))
 	scm_primitive_load (init_path);
     }
+
+  scm_dynwind_end ();
 }
 
 

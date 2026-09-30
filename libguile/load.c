@@ -24,6 +24,7 @@
 #  include <config.h>
 #endif
 
+#include <dirent.h>
 #include <stat-time.h>
 #include <string.h>
 #include <stdio.h>
@@ -46,6 +47,7 @@
 #include "fluids.h"
 #include "fports.h"
 #include "gsubr.h"
+#include "hashtab.h"
 #include "keywords.h"
 #include "libpath.h"
 #include "list.h"
@@ -361,6 +363,124 @@ scm_i_mirror_backslashes (char *path)
 #endif
 
   return path;
+}
+
+static SCM load_cache = SCM_BOOL_F;
+static SCM load_compiled_cache = SCM_BOOL_F;
+
+/* Cache entries found in directories of *LOAD_PATH for CACHE.
+
+   The idea here is to cache first-level entry of directories for
+   `%load-path' and `%load-compiled-path'.  The cache is simply
+   directory names mapped to a list of directory that contain it.
+
+
+   For example, we might have: %load-path = '("/foo" "/bar" "/buz")
+
+   and the program might be loading a lots of `ice-9' directories.
+   However, `/foo/ice-9' does not exist, but `/bar/ice-9' and
+   `/buz/ice-9' do.
+
+   Instead of doing a bunch of stat(2) calls, we instead cache the
+   scanning of the directories ahead.  So the cache will be:
+
+      ice-9 -> ("/bar" "/buz")
+
+   Next time a filename needs to be resolved, says `ice-9/q', then
+   instead of stating `/foo/ice-9/q.scm' and `/foo/ice-9/q', we can just
+   skip it.
+
+   This tricks is mostly useful on systems like Guix where individual
+   packages have their load path locations.
+
+   All of the above is also true for compiled path.
+
+   The caching is, for now, only used during Guile startup, e.g. when
+   loading boot-9.  */
+static void
+prepare_cache (SCM *cache, SCM *load_path)
+{
+  *cache = scm_c_make_hash_table (31);
+
+  for (SCM path = *load_path;
+       !scm_is_null (path);
+       path = SCM_CDR (path))
+    {
+      SCM dir_name = SCM_CAR (path);
+      char *buf = scm_to_locale_string (dir_name);
+      DIR *dirfp = opendir (buf);
+
+      free (buf);
+
+      if (!dirfp)
+        continue;
+
+      while (1)
+        {
+          struct dirent *dirent = readdir (dirfp);
+
+          if (!dirent)
+            break;
+
+          /* Skip . and .. */
+          if (dirent->d_name[0] == '.')
+            {
+              if (dirent->d_name[1] == '\0')
+                continue;
+              if (dirent->d_name[1] == '.' && dirent->d_name[2] == '\0')
+                continue;
+            }
+
+          SCM entry_name = scm_from_locale_string (dirent->d_name);
+
+          SCM entries = scm_hash_ref (load_cache, entry_name, SCM_EOL);
+
+          scm_hash_set_x (load_cache, entry_name, scm_cons (dir_name, entries));
+        }
+
+      closedir (dirfp);
+    }
+}
+
+void
+scm_i_begin_load_cache (void)
+{
+  prepare_cache (&load_cache, scm_loc_load_path);
+  prepare_cache (&load_compiled_cache, scm_loc_load_compiled_path);
+}
+
+void
+scm_i_end_load_cache (void)
+{
+  load_cache = SCM_BOOL_F;
+  load_compiled_cache = SCM_BOOL_F;
+}
+
+static int
+do_load_cache_match (SCM cache, SCM file_dirname, SCM dir)
+{
+  /* If no cache, assume that it matches.  */
+  if (scm_is_false (cache))
+      return 1;
+
+  SCM entries = scm_hash_ref (load_cache, file_dirname, SCM_BOOL_F);
+
+  if (scm_is_false (entries))
+      return 0;
+
+  return !scm_is_false (scm_memv (dir, entries));
+}
+
+static int
+load_cache_match (SCM file_dirname, SCM dir)
+{
+  return do_load_cache_match (load_cache, file_dirname, dir);
+}
+
+static int
+load_compiled_cache_match (SCM file_dirname, SCM dir)
+{
+  return do_load_cache_match (load_compiled_cache, file_dirname, dir);
 }
 
 /* Delete duplicated path entries in `%load-path' and
@@ -785,6 +905,17 @@ load_thunk_from_path (SCM filename, SCM source_file_name,
   buf.buf_len = sizeof initial_buffer;
   buf.buf = initial_buffer;
 
+
+  SCM filename_dirname = SCM_BOOL_F;
+
+  {
+      SCM l = scm_string_length (filename);
+      SCM i = scm_string_index (filename, SCM_MAKE_CHAR ('/'), SCM_INUM0, l);
+
+      if (scm_is_true (i))
+        filename_dirname = scm_substring (filename, SCM_INUM0, i);
+  }
+
   /* Try every path element.
    */
   for (; scm_is_pair (path); path = SCM_CDR (path))
@@ -792,6 +923,12 @@ load_thunk_from_path (SCM filename, SCM source_file_name,
       SCM dir = SCM_CAR (path);
       SCM exts;
       size_t sans_ext_len;
+
+      if (scm_is_true (filename_dirname))
+        {
+          if (!load_compiled_cache_match (filename_dirname, dir))
+            continue;
+        }
 
       buf.ptr = buf.buf;
       stringbuf_cat_locale_string (&buf, dir);
@@ -871,7 +1008,7 @@ load_thunk_from_path (SCM filename, SCM source_file_name,
   */
 static SCM
 search_path (SCM path, SCM filename, SCM extensions, SCM require_exts,
-             struct stat *stat_buf)
+             struct stat *stat_buf, int use_load_cache)
 {
   struct stringbuf buf;
   char *filename_chars;
@@ -940,6 +1077,17 @@ search_path (SCM path, SCM filename, SCM extensions, SCM require_exts,
   buf.buf_len = sizeof initial_buffer;
   buf.buf = initial_buffer;
 
+  SCM filename_dirname = SCM_BOOL_F;
+
+  if (use_load_cache)
+    {
+      SCM l = scm_string_length (filename);
+      SCM i = scm_string_index (filename, SCM_MAKE_CHAR ('/'), SCM_INUM0, l);
+
+      if (scm_is_true (i))
+          filename_dirname = scm_substring (filename, SCM_INUM0, i);
+    }
+
   /* Try every path element.
    */
   for (; scm_is_pair (path); path = SCM_CDR (path))
@@ -947,6 +1095,12 @@ search_path (SCM path, SCM filename, SCM extensions, SCM require_exts,
       SCM dir = SCM_CAR (path);
       SCM exts;
       size_t sans_ext_len;
+
+      if (use_load_cache && scm_is_true (filename_dirname))
+        {
+          if (!load_cache_match (filename_dirname, dir))
+            continue;
+        }
 
       buf.ptr = buf.buf;
       stringbuf_cat_locale_string (&buf, dir);
@@ -1047,7 +1201,7 @@ SCM_DEFINE (scm_search_path, "search-path", 2, 0, 1,
     require_exts = SCM_BOOL_F;
 
   struct stat stat_buf;
-  return search_path (path, filename, extensions, require_exts, &stat_buf);
+  return search_path (path, filename, extensions, require_exts, &stat_buf, 0);
 }
 #undef FUNC_NAME
 
@@ -1068,11 +1222,12 @@ SCM_DEFINE (scm_sys_search_load_path, "%search-load-path", 1, 0, 0,
 #define FUNC_NAME s_scm_sys_search_load_path
 {
   struct stat stat_buf;
-  
+
   SCM_VALIDATE_STRING (1, filename);
 
   return search_path (*scm_loc_load_path, filename, *scm_loc_load_extensions,
-                      SCM_BOOL_F, &stat_buf);
+                      SCM_BOOL_F, &stat_buf,
+                      1);
 }
 #undef FUNC_NAME
 
@@ -1288,7 +1443,8 @@ SCM_DEFINE (scm_primitive_load_path, "primitive-load-path", 0, 0, 1,
 
   full_filename = search_path (*scm_loc_load_path, filename,
                                *scm_loc_load_extensions, SCM_BOOL_F,
-                               &stat_source);
+                               &stat_source,
+                               1);
 
   compiled_thunk = load_thunk_from_path (filename, full_filename, &stat_source,
                                          &found_stale_compiled_file);
@@ -1368,7 +1524,8 @@ scm_init_eval_in_scheme (void)
 
   eval_scm = search_path (*scm_loc_load_path,
                           scm_from_utf8_string ("ice-9/eval.scm"),
-                          SCM_EOL, SCM_BOOL_F, &stat_source);
+                          SCM_EOL, SCM_BOOL_F, &stat_source,
+                          1);
   eval_thunk =
     load_thunk_from_path (scm_from_utf8_string ("ice-9/eval.go"),
                           eval_scm, &stat_source, &found_stale_eval_go);
