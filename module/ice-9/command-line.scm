@@ -455,61 +455,68 @@ If FILE begins with `-' the -s switch is mandatory.
           (begin
             (set-default-vm-engine! 'debug)
             (set-vm-engine! 'debug)))
-      
+
       ;; Return this value.
-      `(;; It would be nice not to load up (ice-9 control), but the
-        ;; default-prompt-handler is nontrivial.
-        (@ (ice-9 control) %)
-        (begin
-          ;; If we didn't end with a -c or a -s and didn't supply a -q, load
-          ;; the user's customization file.
-          ,@(if (and interactive? (not inhibit-user-init?))
-                '((load-user-init))
-                '())
+      ;;
+      ;; We are duplicating code from (ice-9 control) here to avoid
+      ;; loading it if not needed by the application.
+      `(letrec ((default-prompt-handler
+                  (lambda (k proc)
+                    (call-with-prompt (default-prompt-tag)
+                      (lambda () (proc k))
+                      default-prompt-handler))))
+         (call-with-prompt (default-prompt-tag)
+           (lambda ()
+             ;; If we didn't end with a -c or a -s and didn't supply a -q, load
+             ;; the user's customization file.
+             ,@(if (and interactive? (not inhibit-user-init?))
+                   '((load-user-init))
+                   '())
 
-          ;; Use-specified extensions.
-          ,@(map (lambda (ext)
-                   `(set! %load-extensions (cons ,ext %load-extensions)))
-                 user-extensions)
+             ;; Use-specified extensions.
+             ,@(map (lambda (ext)
+                      `(set! %load-extensions (cons ,ext %load-extensions)))
+                    user-extensions)
 
-          ;; Add the user-specified load paths here, so they won't be in
-          ;; effect during the loading of the user's customization file.
-          ,@(map (lambda (path)
-                   `(set! %load-path (cons ,path %load-path)))
-                 user-load-path)
-          ,@(map (lambda (path)
-                   `(set! %load-compiled-path
-                          (cons ,path %load-compiled-path)))
-                 user-load-compiled-path)
+             ;; Add the user-specified load paths here, so they won't be in
+             ;; effect during the loading of the user's customization file.
+             ,@(map (lambda (path)
+                      `(set! %load-path (cons ,path %load-path)))
+                    user-load-path)
+             ,@(map (lambda (path)
+                      `(set! %load-compiled-path
+                             (cons ,path %load-compiled-path)))
+                    user-load-compiled-path)
 
-          ;; If statprof was requested, start it.
-          ,@(if statprof
-                '(((@ (statprof) statprof-start)))
-                '())
+             ;; If statprof was requested, start it.
+             ,@(if statprof
+                   '(((@ (statprof) statprof-start)))
+                   '())
 
-          ;; Put accumulated actions in their correct order.
-          ,@(reverse! out)
+             ;; Put accumulated actions in their correct order.
+             ,@(reverse! out)
 
-          ;; Handle the `-e' switch, if it was specified.
-          ,@(if entry-point
-                `((,entry-point (command-line)))
-                '())
+             ;; Handle the `-e' switch, if it was specified.
+             ,@(if entry-point
+                   `((,entry-point (command-line)))
+                   '())
 
-          ;; After doing all actions, stop statprof and print
-          ;; results. Avoid continuing the profiling inside the REPL,
-          ;; since it has ,profile.
-          ,@(if statprof
-                `(((@ (statprof) statprof-stop))
-                  ((@ (statprof) statprof-display) #:style ',statprof))
-                '())
+             ;; After doing all actions, stop statprof and print
+             ;; results. Avoid continuing the profiling inside the REPL,
+             ;; since it has ,profile.
+             ,@(if statprof
+                   `(((@ (statprof) statprof-stop))
+                     ((@ (statprof) statprof-display) #:style ',statprof))
+                   '())
 
-          ,(if interactive?
-               ;; If we didn't end with a -c or a -s, start the
-               ;; repl.
-               '((@ (ice-9 top-repl) top-repl))
-               ;; Otherwise, after doing all the other actions
-               ;; prescribed by the command line, quit.
-               '(quit)))))
+             ,(if interactive?
+                  ;; If we didn't end with a -c or a -s, start the
+                  ;; repl.
+                  '((@ (ice-9 top-repl) top-repl))
+                  ;; Otherwise, after doing all the other actions
+                  ;; prescribed by the command line, quit.
+                  '(quit)))
+           default-prompt-handler)))
 
       (if (pair? args)
           (begin

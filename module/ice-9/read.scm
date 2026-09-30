@@ -100,7 +100,15 @@
                                        read-options-inherit-all)
                                    field value)))
 
-(define bytestring-error (@ (srfi srfi-207 internal) bytestring-error))
+;;; Lazily load (srfi srfi-207 internal) to avoid loading (ice-9
+;;; exceptions) before it is done in boot-9.
+(define bytestring-error
+  (let ((%bytestring-error #f))
+    (lambda (message . irritants)
+      (unless %bytestring-error
+        (set! %bytestring-error (module-ref (resolve-interface '(srfi srfi-207 internal))
+                                            'bytestring-error)))
+      (apply %bytestring-error message irritants))))
 
 (define (read-bytestring-content port)
   ;; Must use port, not (peek)/(next).
