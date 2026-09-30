@@ -363,6 +363,36 @@ scm_i_mirror_backslashes (char *path)
   return path;
 }
 
+/* Delete duplicated path entries in `%load-path' and
+   `%load-compiled-path'.  This can improve startup time by avoiding
+   duplicated `stat(2)' system calls.  */
+static SCM
+delete_duplicate_paths (SCM path)
+{
+  SCM new_path = SCM_EOL;
+  SCM last_path = SCM_EOL;
+  SCM last_seen = SCM_UNSPECIFIED;
+
+  while (!scm_is_null (path))
+    {
+      SCM head = SCM_CAR (path);
+
+      path = SCM_CDR (path);
+
+      if (scm_is_true (scm_eq_p (head, last_seen)))
+        continue;
+
+      if (scm_is_true (scm_member (head, last_path)))
+        continue;
+
+      last_seen = head;
+      last_path = new_path;
+      new_path = scm_cons (head, last_path);
+    }
+
+  return scm_reverse_x (new_path, SCM_EOL);
+}
+
 /* Initialize the global variable %load-path, given the value of the
    SCM_SITE_DIR and SCM_LIBRARY_DIR preprocessor symbols and the
    GUILE_LOAD_PATH environment variable.  */
@@ -444,8 +474,8 @@ scm_init_load_path ()
   if (env)
     cpath = scm_parse_path_with_ellipsis (scm_from_locale_string (env), cpath);
 
-  *scm_loc_load_path = path;
-  *scm_loc_load_compiled_path = cpath;
+  *scm_loc_load_path = delete_duplicate_paths (path);
+  *scm_loc_load_compiled_path = delete_duplicate_paths (cpath);
 }
 
 SCM scm_listofnullstr;
