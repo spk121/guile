@@ -37,8 +37,18 @@ top_builddir="@top_builddir_absolute@"
 top_srcdir="@top_srcdir_absolute@"
 XDG_CACHE_HOME=${top_builddir}/cache
 export XDG_CACHE_HOME
-exec ${top_builddir}/meta/uninstalled-env ${top_builddir}/libtool --mode=execute \
-    gdb --init-command=${top_srcdir}/gdbinit --args ${top_builddir}/libguile/guile "$@"
+
+guile_path=$(${top_builddir}/meta/uninstalled-env                  \
+                            ${top_builddir}/libtool --mode=execute \
+                            echo ${top_builddir}/libguile/guile)
+
+# We wrap the execution with the shell to avoid passing the ELF file
+# path to meta/guile.
+exec gdb                                                                                     \
+     --init-eval-command="set exec-wrapper $SHELL -c 'exec ${top_builddir}/meta/guile \$@'"  \
+     --init-command=${top_srcdir}/gdbinit                                                    \
+     --args $guile_path "$@"
+
 
 # And for GDB in Emacs, evaluate this form:
 # (gdb "@top_builddir_absolute@/meta/uninstalled-env ../libtool --mode=execute gdb --annotate=3 --args @top_builddir_absolute@/libguile/guile")
