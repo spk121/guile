@@ -1,4 +1,4 @@
-/* Copyright 1995-2001,2003-2004,2006-2019,2021,2024
+/* Copyright 1995-2001,2003-2004,2006-2019,2021,2024,2026
      Free Software Foundation, Inc.
 
    This file is part of Guile.
