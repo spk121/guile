@@ -4765,9 +4765,9 @@ R7RS."
 ;;;
 
 ;; Allow code in (guile) to use port bindings.
-(module-use! the-root-module (resolve-interface '(ice-9 ports)))
-;; Allow users of (guile) to see port bindings.
-(module-use! the-scm-module (resolve-interface '(ice-9 ports)))
+(let ((iports (resolve-interface '(ice-9 ports))))
+  (module-use! the-root-module iports)
+  (module-use! the-scm-module iports))
 
 
 
