@@ -101,16 +101,57 @@ SCM_DEFINE (scm_read_delimited_x, "%read-delimited!", 3, 3, 0,
 }
 #undef FUNC_NAME
 
+/* Threshold under which the only allocation performed is that of the
+   resulting string and pair.  */
+#define LINE_BUFFER_SIZE 256
+
+struct read_line_state
+{
+  SCM strings;
+  scm_t_wchar buf[LINE_BUFFER_SIZE];
+  scm_t_wchar delim;
+  size_t index;
+};
+
+static int
+readline_accumulate(scm_t_wchar codepoint, void *data)
+{
+  struct read_line_state *state = data;
+
+  if (SCM_UNLIKELY (state->index >= LINE_BUFFER_SIZE))
+    {
+      /* The line is getting longer than BUF so store its current
+         contents in STRINGS.  */
+      state->strings = scm_cons (scm_from_utf32_stringn (state->buf, state->index),
+                                 state->strings);
+      state->index = 0;
+    }
+
+  state->buf[state->index] = codepoint;
+
+  switch (codepoint)
+    {
+    case EOF:                   /* fall through */
+    case '\n':
+      state->delim = codepoint;
+      return 1;
+    default:
+      state->index++;
+      return 0;
+    }
+}
+
+#undef LINE_BUFFER_SIZE
 
 /*
- * %read-line 
+ * %read-line
  * truncates any terminating newline from its input, and returns
  * a cons of the string read and its terminating character.  Doing
  * so makes it easy to implement the hairy `read-line' options
  * efficiently in Scheme.
  */
 
-SCM_DEFINE (scm_read_line, "%read-line", 0, 1, 0, 
+SCM_DEFINE (scm_read_line, "%read-line", 0, 1, 0,
             (SCM port),
 	    "Read a newline-terminated line from @var{port}, allocating storage as\n"
 	    "necessary.  The newline terminator (if any) is removed from the string,\n"
@@ -120,68 +161,38 @@ SCM_DEFINE (scm_read_line, "%read-line", 0, 1, 0,
 	    "@code{(#<eof> . #<eof>)}.")
 #define FUNC_NAME s_scm_read_line
 {
-/* Threshold under which the only allocation performed is that of the
-   resulting string and pair.  */
-#define LINE_BUFFER_SIZE 256
+  struct read_line_state state = {
+    .index = 0,
+    .delim = 0,
+    .strings = SCM_EOL,
+  };
 
-  SCM line, strings, result;
-  scm_t_wchar buf[LINE_BUFFER_SIZE], delim;
-  size_t index;
+  SCM line, result;
 
   if (SCM_UNBNDP (port))
     port = scm_current_input_port ();
 
   SCM_VALIDATE_OPINPORT (1,port);
 
-  index = 0;
-  delim = 0;
-  strings = SCM_BOOL_F;
+  scm_i_getc_until (port, readline_accumulate, &state);
 
-  do
-    {
-      if (SCM_UNLIKELY (index >= LINE_BUFFER_SIZE))
-	{
-	  /* The line is getting longer than BUF so store its current
-	     contents in STRINGS.  */
-	  strings = scm_cons (scm_from_utf32_stringn (buf, index),
-			      scm_is_false (strings) ? SCM_EOL : strings);
-	  index = 0;
-	}
-      else
-	{
-	  buf[index] = scm_getc (port);
-	  switch (buf[index])
-	    {
-	    case EOF:
-	    case '\n':
-	      delim = buf[index];
-	      break;
-
-	    default:
-	      index++;
-	    }
-	}
-    }
-  while (delim == 0);
-
-  if (SCM_LIKELY (scm_is_false (strings)))
+  if (SCM_LIKELY (scm_is_null (state.strings)))
     /* The fast path.  */
-    line = scm_from_utf32_stringn (buf, index);
+    line = scm_from_utf32_stringn (state.buf, state.index);
   else
     {
       /* Aggregate the intermediary results.  */
-      strings = scm_cons (scm_from_utf32_stringn (buf, index), strings);
-      line = scm_string_concatenate (scm_reverse (strings));
+      state.strings = scm_cons (scm_from_utf32_stringn (state.buf, state.index), state.strings);
+      line = scm_string_concatenate (scm_reverse (state.strings));
     }
 
-  if (delim == EOF && scm_i_string_length (line) == 0)
+  if (state.delim == EOF && scm_i_string_length (line) == 0)
     result = scm_cons (SCM_EOF_VAL, SCM_EOF_VAL);
   else
     result = scm_cons (line,
-		       delim == EOF ? SCM_EOF_VAL : SCM_MAKE_CHAR (delim));
+		       state.delim == EOF ? SCM_EOF_VAL : SCM_MAKE_CHAR (state.delim));
 
   return result;
-#undef LINE_BUFFER_SIZE
 }
 #undef FUNC_NAME
 

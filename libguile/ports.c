@@ -2009,6 +2009,62 @@ scm_getc (SCM port)
 }
 #undef FUNC_NAME
 
+/* Accumulate characters by calling ACCUMULATE(codepoint, DATA) until it
+   returns a non-zero value.  This is faster than calling `scm_getc()'
+   in a loop.  */
+void
+scm_i_getc_until (SCM port,
+                  int accumulate(scm_t_wchar codepoint, void *),
+                  void *data)
+{
+  SCM position = SCM_PORT (port)->position;
+  long line = scm_to_int (scm_port_position_line (position));
+  long column = scm_to_int (scm_port_position_column (position));
+
+  while (1)
+    {
+      scm_t_wchar codepoint;
+      size_t len = 0;
+      size_t cur;
+      SCM buf;
+
+      codepoint = peek_codepoint (port, &buf, &cur, &len);
+
+      scm_port_buffer_did_take (buf, cur, len);
+
+      switch (codepoint)
+        {
+        case EOF:
+          scm_i_clear_pending_eof (port);
+        case '\a':
+          break;
+        case '\b':
+          if (column > 0)
+            column -= 1;
+          break;
+        case '\n':
+          column = 0;
+          line += 1;
+          break;
+        case '\r':
+          column = 0;
+          break;
+        case '\t':
+          column = column + 8 - column % 8;
+          break;
+        default:
+          column += 1;
+          break;
+        }
+
+      if (accumulate (codepoint, data))
+        break;
+    }
+
+  scm_port_position_set_column (position, scm_from_int (column));
+  scm_port_position_set_line (position, scm_from_int (line));
+}
+
 SCM_DEFINE (scm_read_char, "read-char", 0, 1, 0,
            (SCM port),
 	    "Return the next character available from @var{port}, updating\n"
