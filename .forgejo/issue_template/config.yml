@@ -1,0 +1,10 @@
+blank_issues_enabled: false
+contact_links:
+
+  - name: Development Mailing List (guile-devel@gnu.org)
+    url: https://lists.gnu.org/mailman/listinfo/guile-devel
+    about: Discussion about the development of Guile.
+
+  - name: Guile Issue Tracker (please try avoid opening new issues there)
+    url: https://issues.guix.gnu.org/guile
+    about: Search in the old issues tracker
