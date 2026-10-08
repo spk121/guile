@@ -14,11 +14,11 @@ body:
     visible: [form]
     attributes:
       label: Agreement
-      description: By submitting this PR, you agree to the following (see [HACKING](https://codeberg.org/guile/guile/src/branch/main/HACKING)
+      description: By submitting this PR, you agree to the following (see [HACKING](https://codeberg.org/guile/guile/raw/branch/main/HACKING))
       options:
         - label: I certify that the code that is contributed in this PR was not generated, either fully or partially by an LLM.
           required: true
-        - label: I certify that I have the right to publish this code under the license of the project and I agree with the Developer Certification of Origin ([DCO](https://codeberg.org/guile/guile/src/branch/main/DCO)).
+        - label: I certify that I have the right to publish this code under the license of the project and I agree with the Developer Certification of Origin ([DCO](https://codeberg.org/guile/guile/raw/branch/main/DCO)).
           required: true
         - label: I agree that the maintainer will give the copyright of my contribution to the FSF (applicable only for files were I did not explicitly claim copyright).
           required: true
