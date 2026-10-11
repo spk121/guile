@@ -702,3 +702,9 @@
   (pass-if-equal "substring/shared"
       #\c
     (string-ref* (substring/shared "abc" 1) 1)))
+
+(with-test-prefix "type+range analysis"
+  (pass-if-equal #t
+      ((compile '(lambda (n) (eqv? -0.0 (if n -0.0 0.0)))) #t))
+  (pass-if-equal #f
+      ((compile '(lambda (n) (eqv? -0.0 (if n -0.0 0.0)))) #f)))

@@ -1,5 +1,5 @@
 ;;; Type analysis on CPS
-;;; Copyright (C) 2014-2021,2023-2024 Free Software Foundation, Inc.
+;;; Copyright (C) 2014-2021,2023-2024,2026 Free Software Foundation, Inc.
 ;;;
 ;;; This library is free software: you can redistribute it and/or modify
 ;;; it under the terms of the GNU Lesser General Public License as
@@ -364,12 +364,16 @@ minimum, and maximum."
                   &bignum)
               val))
      ((eqv? (imag-part val) 0)
-      (if (nan? val)
-          (values &flonum -inf.0 +inf.0)
-          (values
-           (if (exact? val) &fraction &flonum)
-           (if (rational? val) (inexact->exact (floor val)) val)
-           (if (rational? val) (inexact->exact (ceiling val)) val))))
+      (cond
+       ((nan? val)
+        (values &flonum -inf.0 +inf.0))
+       ((eqv? val -0.0)
+        (values &flonum -1 0))
+       (else
+        (values
+         (if (exact? val) &fraction &flonum)
+         (if (rational? val) (inexact->exact (floor val)) val)
+         (if (rational? val) (inexact->exact (ceiling val)) val)))))
      (else (return &complex #f))))
    ((eq? val '()) (return &special-immediate &null))
    ((eq? val #nil) (return &special-immediate &nil))
