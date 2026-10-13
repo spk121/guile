@@ -708,3 +708,15 @@
       ((compile '(lambda (n) (eqv? -0.0 (if n -0.0 0.0)))) #t))
   (pass-if-equal #f
       ((compile '(lambda (n) (eqv? -0.0 (if n -0.0 0.0)))) #f)))
+
+(with-test-prefix "effects analysis"
+  (pass-if-equal #f
+      ((compile '(begin
+                   (use-modules (srfi srfi-9))
+                   (define-record-type sym (make-sym hidden?) sym? (hidden? sym-hidden?))
+                   (lambda (key objs)
+                     (let lp ((objs objs))
+                       (cond ((null? objs) #f)
+                             ((and (sym? key) (sym-hidden? key)) 'hidden)
+                             (else (lp (cdr objs))))))))
+       0 '(1 2 3))))
