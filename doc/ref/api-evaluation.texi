@@ -705,6 +705,10 @@ available:
 @itemx --load-path=@var{dir}
 Add @var{dir} to the front of the module load path.
 
+@item -L @var{dir}
+@itemx --load-compiled-path=@var{dir}
+Add @var{dir} to the front of the module compiled load path.
+
 @item -o @var{ofile}
 @itemx --output=@var{ofile}
 Write output bytecode to @var{ofile}.  By convention, bytecode file
