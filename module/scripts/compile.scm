@@ -59,7 +59,11 @@
                 (lambda (opt name arg result)
                   (show-version)
                   (exit 0)))
-
+        (option '(#\C "load-compiled-path") #t #f
+		(lambda (opt name arg result)
+		  (let ((cload-path (assoc-ref result 'cload-path)))
+		    (alist-cons 'cload-path (cons arg cload-path)
+				result))))
 	(option '(#\L "load-path") #t #f
 		(lambda (opt name arg result)
 		  (let ((load-path (assoc-ref result 'load-path)))
@@ -154,6 +158,7 @@ options."
 	     ;; default option values
              `((input-files)
 	       (load-path)
+               (cload-path)
                (warning-level . ,(default-warning-level))
                (optimization-level . ,(default-optimization-level))
                (warnings unsupported-warning))))
@@ -214,30 +219,35 @@ There is NO WARRANTY, to the extent permitted by law.~%"))
          (target          (or (assoc-ref options 'target) %host-type))
 	 (input-files     (assoc-ref options 'input-files))
 	 (output-file     (assoc-ref options 'output-file))
-	 (load-path       (assoc-ref options 'load-path)))
+	 (load-path       (assoc-ref options 'load-path))
+         (cload-path      (assoc-ref options 'cload-path)))
     (when (or help? (null? input-files))
       (format #t "Usage: compile [OPTION] FILE...
 Compile each Guile source file FILE into a Guile object.
 
-  -h, --help           print this help message
+  -h, --help                   print this help message
 
-  -L, --load-path=DIR  add DIR to the front of the module load path
-  -o, --output=OFILE   write output to OFILE
-  -x EXTENSION         add EXTENSION to the set of source file extensions
+  -L, --load-path=DIR          add DIR to the front of the module load path
+  -C, --load-compiled-path=DIR add DIR to the front of the module compiled
+                               load path
+  -o, --output=OFILE           write output to OFILE
+  -x EXTENSION                 add EXTENSION to the set of source file
+                               extensions
 
-  -W, --warn=WARNING   emit warnings of type WARNING; use `--warn=help'
-                       for a list of available warnings
-  -O, --optimize=OPT   specify optimization passes to run; use `-Ohelp'
-                       for a list of available optimizations
+  -W, --warn=WARNING           emit warnings of type WARNING; use `--warn=help'
+                               for a list of available warnings
+  -O, --optimize=OPT           specify optimization passes to run; use `-Ohelp'
+                               for a list of available optimizations
 
-  --r6rs, --r7rs       compile in an environment whose default bindings,
-                       reader options, and load paths are adapted for
-                       specific Scheme standards; see \"R6RS Support\"
-                       and \"R7RS Support\" in the manual, for full details
+  --r6rs, --r7rs               compile in an environment whose default
+                               bindings,reader options, and load paths are
+                               adapted for specific Scheme standards; see
+                               \"R6RS Support\" and \"R7RS Support\" in the
+                               manual, for full details
 
-  -f, --from=LANG      specify a source language other than `scheme'
-  -t, --to=LANG        specify a target language other than `bytecode'
-  -T, --target=TRIPLET produce bytecode for host TRIPLET
+  -f, --from=LANG              specify a source language other than `scheme'
+  -t, --to=LANG                specify a target language other than `bytecode'
+  -T, --target=TRIPLET         produce bytecode for host TRIPLET
 
 Note that auto-compilation will be turned off.
 
@@ -258,6 +268,7 @@ Report bugs to <~A>.~%"
     (compute-compiler from to optimization-level warning-level compile-opts)
 
     (set! %load-path (append load-path %load-path))
+    (set! %load-compiled-path (append cload-path %load-compiled-path))
     (set! %load-should-auto-compile #f)
 
     (when (and output-file
