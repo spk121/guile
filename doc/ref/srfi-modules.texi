@@ -934,6 +934,12 @@ set of elements pass, then the return value is @code{#f}.
 @end example
 @end deffn
 
+Note that due to historical reasons, there is a @code{list-index}
+procedure defined in core Guile, which is available without importing
+@code{srfi srfi-1}, but does not operate in the same way.  This function
+will be deprecated and removed in the near future.  Users should refrain
+from using it.
+
 @deffn {Scheme Procedure} member x lst [=]
 Return the first sublist of @var{lst} whose @sc{car} is equal to
 @var{x}.  If @var{x} does not appear in @var{lst}, return @code{#f}.
