@@ -37,7 +37,6 @@ loading, evaluating, and compiling Scheme code at run time.
 * Comments::
 * Block Comments::
 * Case Sensitivity::
-* Keyword Syntax::
 * Reader Extensions::
 @end menu
 
@@ -287,10 +286,6 @@ options, @xref{Scheme Read}.
 It is also possible to disable (or enable) case sensitivity within a
 single file by placing the reader directives @code{#!fold-case} (or
 @code{#!no-fold-case}) within the file itself.
-
-@node Keyword Syntax
-@subsubsection Keyword Syntax
-
 
 @node Reader Extensions
 @subsubsection Reader Extensions
