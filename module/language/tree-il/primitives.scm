@@ -545,7 +545,7 @@
   (x y z ... last) (* (* x y . z) last))
   
 (define-primitive-expander -
-  (x) (- 0 x)
+  (x) (neg x)
   (x y) (- x y)
   (x y z ... last) (- (- x y . z) last))
   

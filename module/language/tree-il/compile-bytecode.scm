@@ -395,6 +395,9 @@
        ;; Reify primitives.
        (($ <primitive-ref> src name) (reify-primref src name))
 
+       (($ <primcall> src 'neg (a))
+        (make-primcall src '- (list (make-const src 0) a)))
+
        ;; Invert >= and >.
        (($ <primcall> src '>= (a b)) (reify-branch src '<= (list b a)))
        (($ <primcall> src '>  (a b)) (reify-branch src '<  (list b a)))

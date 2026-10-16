@@ -3505,7 +3505,19 @@ VM_NAME (scm_thread *thread)
       NEXT (1);
     }
 
-  VM_DEFINE_OP (169, unused_169, NULL, NOP)
+  /* fneg dst:12 a:12
+   *
+   * Store the negation of A into DST.  The operand and the result are
+   * unboxed double-precision floating-point numbers.
+   */
+  VM_DEFINE_OP (169, fneg, "fneg", DOP1 (X8_S12_S12))
+    {
+      uint8_t dst, a;
+      UNPACK_12_12 (op, dst, a);
+      SP_SET_F64 (dst, - SP_REF_F64 (a));
+      NEXT (1);
+    }
+
   VM_DEFINE_OP (170, unused_170, NULL, NOP)
   VM_DEFINE_OP (171, unused_171, NULL, NOP)
   VM_DEFINE_OP (172, unused_172, NULL, NOP)

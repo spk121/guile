@@ -159,6 +159,9 @@ as with many SRFI-13 functions.
 
 * Bug fixes
 
+** Sometimes `(- 0.0)' returns `0.0' instead of `-0.0'
+  (<https://codeberg.org/guile/guile/issues/310>)
+
 ** Export and document `weak-vector-length'
 
 ** `eval' does not have a continuation barrier anymore

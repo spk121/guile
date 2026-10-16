@@ -1656,6 +1656,11 @@ Subtract the @code{f64} value @var{b} from @var{a}, and store the
 @code{f64} result to @var{dst}.
 @end deftypefn
 
+@deftypefn Instruction {} fneg s12:@var{dst} s12:@var{a}
+Store into @var{dst} the negation of the @code{f64} value @var{a}.
+@code{f64} result to @var{dst}.
+@end deftypefn
+
 @deftypefn Instruction {} fmul s8:@var{dst} s8:@var{a} s8:@var{b}
 Multiply the @code{f64} values @var{a} and @var{b}, and store the
 @code{f64} result to @var{dst}.

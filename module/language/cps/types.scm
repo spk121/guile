@@ -1286,8 +1286,10 @@ minimum, and maximum."
         (define! result &s64 &s64-min &s64-max))))
 
 (define-simple-type-checker (sub &number &number))
+(define-simple-type-checker (neg &number &number))
 (define-simple-type-checker (sub/immediate &number))
 (define-type-checker (fsub a b) #t)
+(define-type-checker (fneg a) #t)
 (define-type-checker (usub a b) #t)
 (define-type-inferrer (sub a b result)
   (define-binary-result! (&type a) (&type b) result #t
@@ -1302,6 +1304,16 @@ minimum, and maximum."
   (define! result &f64
     (- (&min a) (&max b))
     (- (&max a) (&min b))))
+(define-type-inferrer (neg a result)
+  (define! result (logior (&type a)
+                          (&type (- 0 (&max a)))
+                          (&type (- 0 (&min a))))
+    (- 0 (&max a))
+    (- 0 (&min a))))
+(define-type-inferrer (fneg a result)
+  (define! result &f64
+    (- -0.0 (&max a))
+    (- -0.0 (&min a))))
 (define-type-inferrer (usub a b result)
   ;; Handle wraparound.
   (let ((min (- (&min/0 a) (&max/u64 b))))

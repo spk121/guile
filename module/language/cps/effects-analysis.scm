@@ -711,6 +711,7 @@ the LABELS that are clobbered by the effects of LABEL."
   ((div . _)                       &type-check)
   ((fadd . _))
   ((fsub . _))
+  ((fneg . _))
   ((fmul . _))
   ((fdiv . _))
   ((uadd . _))

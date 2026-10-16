@@ -566,6 +566,7 @@ DEFINE_CLOBBER_RECORDING_EMITTER_R_R(mulr, gpr)
 DEFINE_CLOBBER_RECORDING_EMITTER_R_R(mulr_d, fpr)
 DEFINE_CLOBBER_RECORDING_EMITTER_R_R(divr_d, fpr)
 DEFINE_CLOBBER_RECORDING_EMITTER_R(absr_d, fpr)
+DEFINE_CLOBBER_RECORDING_EMITTER_R(negr_d, fpr)
 DEFINE_CLOBBER_RECORDING_EMITTER_R(sqrtr_d, fpr)
 DEFINE_CLOBBER_RECORDING_EMITTER_R_I(andi, gpr)
 DEFINE_CLOBBER_RECORDING_EMITTER_R_R(andr, gpr)
@@ -3320,6 +3321,18 @@ compile_fsub (scm_jit_state *j, uint32_t dst, uint32_t a, uint32_t b)
 }
 static void
 compile_fsub_slow (scm_jit_state *j, uint32_t dst, uint32_t a, uint32_t b)
+{
+}
+
+static void
+compile_fneg (scm_jit_state *j, uint32_t dst, uint32_t a)
+{
+  emit_sp_ref_f64 (j, JIT_F0, a);
+  emit_negr_d (j, JIT_F0, JIT_F0);
+  emit_sp_set_f64 (j, dst, JIT_F0);
+}
+static void
+compile_fneg_slow (scm_jit_state *j, uint32_t dst, uint32_t a)
 {
 }
 

@@ -416,6 +416,18 @@
       ($continue kassume src
         ($primcall 'word-ref/immediate '(string . 3) (str))))))
 
+;; precondition: none
+(define-primcall-lowerer (neg cps k src #f (a))
+  (with-cps cps
+    (letv zero)
+    (letk kop
+          ($kargs ('zero) (zero)
+            ($continue k src
+              ($primcall 'sub #f (zero a)))))
+    (build-term
+      ($continue kop src
+        ($const 0)))))
+
 ;; precondition: s a string, uidx in range.  result unboxed.
 (define-primcall-lowerer (string-ref cps k src #f (s uidx))
   (define stringbuf-f-wide #x400)

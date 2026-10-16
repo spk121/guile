@@ -5588,3 +5588,29 @@
 
   (pass-if "= real and complex"
     (= 1.0 (make-rectangular 1.0 0.0))))
+
+;;; Tree-IL used to expand `(- x)' to `(- 0 x)'.  This results in the VM
+;;; calling: `fsub 0.0 x' when the compiler could specialize the
+;;; operation.
+;;;
+;;; This works well for all numbers, except for when `x = 0.0', in which
+;;; case the results is 0.0.
+;;;
+;;; Now Tree-IL will expand `(- x)' to `(neg x)`.  This is later
+;;; translated into `(- 0 x)` when emitting bytecode from either Tree-IL
+;;; or CPS, except when number specialization is done, in which case it
+;;; compiles to to the `fneg x` primcall.
+;;;
+;;; See https://codeberg.org/guile/guile/issues/310
+(with-test-prefix "bug (- 0.0) returns 0.0"
+
+  (define (test-expr expr level)
+    (compile expr #:optimization-level level))
+
+  (for-each
+   (lambda (level)
+     (pass-if-equal (format #f "O~a" level)
+         -0.0
+         ((compile '(lambda (n) (- (if n 0.0 1.0)))
+                    #:optimization-level level) #t)))
+   (iota 3)))
