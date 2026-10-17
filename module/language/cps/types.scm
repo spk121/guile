@@ -406,6 +406,11 @@ minimum, and maximum."
 (define *type-checkers* (make-hash-table))
 (define *type-inferrers* (make-hash-table))
 
+(define (register-type-inferrer! name inferrer)
+  (if (hashq-get-handle *type-inferrers* name)
+      (error "duplicate type inferrer" name)
+      (hashq-set! *type-inferrers* name inferrer)))
+
 (define-syntax-rule (define-type-helper name)
   (define-syntax-parameter name
     (lambda (stx)
@@ -466,8 +471,7 @@ minimum, and maximum."
        (<= (&max arg) max)))
 
 (define-syntax-rule (define-type-inferrer* (name param succ var ...) body ...)
-  (hashq-set!
-   *type-inferrers*
+  (register-type-inferrer!
    'name
    (lambda (in succ param var ...)
      (let ((out in))
@@ -561,8 +565,12 @@ minimum, and maximum."
     ...))
 (define-syntax-rule (define-type-inferrer-aliases orig alias ...)
   (let ((check (hashq-ref *type-inferrers* 'orig)))
-    (hashq-set! *type-inferrers* 'alias check)
-    ...))
+    (cond
+     (check
+      (register-type-inferrer! 'alias check) ...)
+     (else
+      (error "defining aliases `~a' inferrer before the original `~a' inferrer is defined"
+             '(alias ...) 'orig)))))
 (define-syntax-rule (define-type-aliases orig alias ...)
   (begin
     (define-type-checker-aliases orig alias ...)
@@ -682,7 +690,6 @@ minimum, and maximum."
   (define-predicate-inferrer (predicate val true?)
     (restrict! val (if true? type (lognot type)) -inf.0 +inf.0)))
 
-(define-simple-predicate-inferrer bignum? &bignum)
 (define-simple-predicate-inferrer bitvector? &bitvector)
 (define-simple-predicate-inferrer bytevector? &bytevector)
 (define-simple-predicate-inferrer immutable-bytevector? &immutable-bytevector)
@@ -690,7 +697,6 @@ minimum, and maximum."
 (define-simple-predicate-inferrer char? &char)
 (define-simple-predicate-inferrer compnum? &complex)
 (define-simple-predicate-inferrer flonum? &flonum)
-(define-simple-predicate-inferrer fixnum? &fixnum)
 (define-simple-predicate-inferrer fluid? &fluid)
 (define-simple-predicate-inferrer fracnum? &fraction)
 (define-simple-predicate-inferrer immutable-vector? &immutable-vector)
@@ -724,8 +730,6 @@ minimum, and maximum."
 (define-simple-predicate-inferrer exact? &exact-number)
 (let ((&inexact-number (logior &flonum &complex)))
   (define-simple-predicate-inferrer inexact? &inexact-number))
-
-(define-type-inferrer-aliases eq? heap-numbers-equal?)
 
 (define-predicate-inferrer (procedure? val true?)
   ;; Besides proper procedures, structs and smobs can also be applicable
@@ -1044,12 +1048,17 @@ minimum, and maximum."
   (define-exact-integer! result (&min/0 u64) (&max/u64 u64)))
 (define-type-aliases u64->scm u64->scm/unlikely)
 
+(define-type-checker (s64->scm s64)
+  #t)
+(define-type-inferrer (s64->scm s64 result)
+  (define-exact-integer! result (&min/s64 s64) (&max/s64 s64)))
+(define-type-aliases s64->scm s64->scm/unlikely)
+
 (define-type-checker (scm->s64 scm)
   (check-type scm &exact-integer &s64-min &s64-max))
 (define-type-inferrer (scm->s64 scm result)
   (restrict! scm &exact-integer &s64-min &s64-max)
   (define! result &s64 (&min/s64 scm) (&max/s64 scm)))
-(define-type-aliases s64->scm s64->scm/unlikely)
 (define-type-inferrer/param (load-s64 param result)
   (define! result &s64 param param))
 
