@@ -22,6 +22,7 @@
   #:use-module (test-suite lib)
   #:use-module (ice-9 match)
   #:use-module (system base compile)
+  #:use-module (system foreign)
   #:use-module (ice-9 session))
 
 (define (find-module mod)
@@ -117,7 +118,22 @@
         (allow-other-keys? . #f)
         (rest . #f))
        #t)
-      (_ #f))))
+      (_ #f)))
+
+  (pass-if "foreign procedures"
+    (let* ((ptr (procedure->pointer int (lambda (x) (+ x 7)) (list int)))
+           (proc (pointer->procedure int ptr (list int))))
+      (catch #t
+        (lambda ()
+          (match (procedure-arguments proc)
+            (((required _)
+              (optional)
+              (keyword)
+              (allow-other-keys? . #f)
+              (rest . #f))
+             #t)
+            (_ #f)))
+        (lambda args #f)))))
 
 ;;; Local Variables:
 ;;; eval: (put 'pass-if-valid-arguments 'scheme-indent-function 1)

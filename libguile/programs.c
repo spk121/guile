@@ -175,7 +175,9 @@ SCM_DEFINE (scm_primitive_call_ip, "primitive-call-ip", 1, 0, 0,
 {
   uintptr_t ip;
 
-  SCM_MAKE_VALIDATE (1, prim, PRIMITIVE_P);
+  SCM_ASSERT_TYPE (SCM_PROGRAM_P (prim)
+                   && scm_i_primitive_code_p (SCM_PROGRAM_CODE (prim)),
+                   prim, 1, FUNC_NAME, "primitive code");
 
   ip = scm_i_primitive_call_ip (prim);
   return ip ? scm_from_uintptr_t (ip) : SCM_BOOL_F;
