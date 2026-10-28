@@ -249,6 +249,56 @@ define_from_posix_type (scm_from_gid_t, gid_t);
 
 
 
+static struct scm_atfork_handlers *atfork_handlers_list;
+
+SCM
+scm_atfork (struct scm_atfork_handlers *handlers)
+{
+  handlers->next = atfork_handlers_list;
+  atfork_handlers_list = handlers;
+  return SCM_BOOL_T;
+}
+
+static void
+run_atfork_prepare_handlers (void)
+{
+  struct scm_atfork_handlers *handlers = atfork_handlers_list;
+
+  while (handlers)
+    {
+      if (handlers->prepare)
+        handlers->prepare ();
+      handlers = handlers->next;
+    }
+}
+
+static void
+run_atfork_child_handlers (void)
+{
+  struct scm_atfork_handlers *handlers = atfork_handlers_list;
+
+  while (handlers)
+    {
+      if (handlers->child)
+        handlers->child ();
+      handlers = handlers->next;
+    }
+}
+
+static void
+run_atfork_parent_handlers (void)
+{
+  struct scm_atfork_handlers *handlers = atfork_handlers_list;
+
+  while (handlers)
+    {
+      if (handlers->parent)
+        handlers->parent ();
+      handlers = handlers->next;
+    }
+}
+
+
 SCM_SYMBOL (sym_read_pipe, "read pipe");
 SCM_SYMBOL (sym_write_pipe, "write pipe");
 
@@ -1339,7 +1389,16 @@ SCM_DEFINE (scm_execle, "execle", 2, 0, 1,
 static void *
 do_fork (void *ret)
 {
-  pid_t pid = fork ();
+  pid_t pid;
+
+  run_atfork_prepare_handlers ();
+
+  pid = fork ();
+
+  if (pid == 0)
+    run_atfork_child_handlers ();
+  else
+    run_atfork_parent_handlers ();
 
   if (pid == 0)
     {
@@ -2298,6 +2357,8 @@ do_clone (void *args)
   child_tid = NULL;
   tls = 0;
 
+  run_atfork_prepare_handlers ();
+
   /* clone(2):
 
      On x86‐32, and several other common architectures (including score,
@@ -2323,6 +2384,11 @@ do_clone (void *args)
 #else
   ret = syscall (SYS_clone, flags, stack, parent_tid, child_tid, tls);
 #endif
+
+  if (ret == 0)
+    run_atfork_child_handlers ();
+  else
+    run_atfork_parent_handlers ();
 
   if (ret == 0)
     {

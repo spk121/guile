@@ -2095,6 +2095,20 @@ This procedure has been renamed from @code{fork} to avoid a naming conflict
 with the scsh fork.
 @end deffn
 
+@deftypefn {C Function} SCM scm_atfork (struct scm_atfork_handlers *handlers)
+Register @var{handlers} to be run while forking.  This is anologous to
+@code{pthread_atfork(3p)}, but @var{handlers} must stay alive for the
+entire lifetime of the program.  The returned value is always @code{#t}.
+
+Note that the handlers are executed outside of Guile mode.  Also, one
+good way to ensure the proper lifetime of@var{handlers} is to declare it
+with static storage.
+
+Note that these handlers are run when calling @code{primitive-fork} and
+@code{clone} (Linux only).
+@end deftypefn
+
+
 @deffn {Scheme Procedure} spawn @var{program} @var{arguments} @
        [#:environment=(environ)] @
        [#:input=(current-input-port)] @

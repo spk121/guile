@@ -45,6 +45,7 @@
 #include "numbers.h"
 #include "pairs.h"
 #include "ports.h"
+#include "posix.h"
 #include "simpos.h"
 #include "smob.h"
 #include "stackchk.h"
@@ -445,6 +446,8 @@ scm_gc_unregister_roots (SCM *b, unsigned long n)
 void
 scm_storage_prehistory ()
 {
+  static struct scm_atfork_handlers handlers;
+
   GC_set_all_interior_pointers (0);
   GC_set_finalize_on_demand (1);
 
@@ -461,6 +464,15 @@ scm_storage_prehistory ()
      spawn any marker threads.  */
   setenv ("GC_MARKERS", "1", 1);
 #endif
+
+  /* We manually do our own fork handlers calling.  */
+  GC_set_handle_fork (-1);
+
+  handlers.prepare = GC_atfork_prepare;
+  handlers.parent = GC_atfork_parent;
+  handlers.child = GC_atfork_child;
+
+  scm_atfork (&handlers);
 
   GC_INIT ();
 

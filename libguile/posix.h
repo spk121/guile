@@ -27,6 +27,14 @@
 
 
 
+struct scm_atfork_handlers
+{
+  struct scm_atfork_handlers *next;
+  void (*prepare)(void);
+  void (*child)(void);
+  void (*parent)(void);
+};
+
 SCM_API SCM scm_tcsetpgrp (SCM port, SCM pgid);
 SCM_API SCM scm_tcgetpgrp (SCM port);
 SCM_API SCM scm_ctermid (void);
@@ -92,6 +100,7 @@ SCM_API SCM scm_sethostname (SCM name);
 SCM_API SCM scm_gethostname (void);
 SCM_API SCM scm_getaffinity (SCM pid);
 SCM_API SCM scm_setaffinity (SCM pid, SCM cpu_set);
+SCM_API SCM scm_atfork (struct scm_atfork_handlers *handlers);
 SCM_INTERNAL void scm_init_posix (void);
 
 SCM_INTERNAL scm_i_pthread_mutex_t scm_i_locale_mutex;
