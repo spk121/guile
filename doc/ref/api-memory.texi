@@ -363,6 +363,11 @@ the same way @code{list->vector} would.
 Return @code{#t} if @var{obj} is a weak vector.
 @end deffn
 
+@deffn {Scheme Procedure} weak-vector-length wvect
+@deffnx {C Function} scm_weak_vector_length (wvect)
+Return the length of the weak vector @var{wvect}.
+@end deffn
+
 @deffn {Scheme Procedure} weak-vector-ref wvect k
 @deffnx {C Function} scm_weak_vector_ref (wvect, k)
 Return the @var{k}th element of the weak vector @var{wvect}, or

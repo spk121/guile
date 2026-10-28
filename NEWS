@@ -152,6 +152,8 @@ as with many SRFI-13 functions.
 
 * Bug fixes
 
+** Export and document `weak-vector-length'
+
 ** `eval' does not have a continuation barrier anymore
   (<https://codeberg.org/guile/guile/issues/290>)
 
