@@ -2,6 +2,7 @@
 # include <config.h>
 #endif
 
+#include <errno.h>
 #include <sched.h>
 #include <sys/syscall.h>
 #include <unistd.h>
@@ -15,23 +16,24 @@
 #include "scmsigs.h"
 #include "version.h"
 
-struct scm_clone_args
+struct scm_clone
 {
-  long ret;
+  pid_t pid;
+  int saved_errno;
   unsigned long cflags;
 };
 
 /* Like `do_fork`, but for `clone`.  */
 static void *
-do_clone (void *args)
+do_clone (void *arg)
 {
-  struct scm_clone_args *cargs = args;
-  long ret;
+  struct scm_clone *clone_struct = arg;
   unsigned long flags;
   void *stack;
   int *parent_tid;
   unsigned long tls;
   int *child_tid;
+  pid_t pid;
 
   /* Since we are using the raw `clone` syscall as explained below, this
      ensures correct operation. Quoting `man 2 clone`:
@@ -46,7 +48,7 @@ do_clone (void *args)
      the parent's memory because of the use of the CLONE_VM flag, then
      no copy-on-write duplication occurs and chaos is likely to
      result.)  */
-  flags = cargs->cflags & ~CLONE_VM;
+  flags = clone_struct->cflags & ~CLONE_VM;
 
   /* clone(2): The raw clone() system call corresponds more closely to
      fork(2) in that execution in the child continues from the point of
@@ -74,23 +76,26 @@ do_clone (void *args)
      different from the descriptions above.  For details, see the kernel
      (and glibc) source.  */
 #if (defined(__s390__) || defined(__s390x__) || defined(__cris__))
-  ret = syscall (SYS_clone, stack, flags, parent_tid, child_tid, tls);
+  pid = syscall (SYS_clone, stack, flags, parent_tid, child_tid, tls);
 #elif defined(__MICROBLAZE__)
-  ret = syscalll (SYS_clone, flags, stack, 0, parent_tid, child_tid, tls);
+  pid = syscall (SYS_clone, flags, stack, 0, parent_tid, child_tid, tls);
 #elif defined(__m68k__) || defined(__sparc__) || defined(__sparc) || defined(__ADSPBLACKFIN__)
-  ret = -1;
+  pid = -1;
   errno = ENOSYS;               /* If someone needs support for these,
                                    please open an issue.  */
 #else
-  ret = syscall (SYS_clone, flags, stack, parent_tid, child_tid, tls);
+  pid = syscall (SYS_clone, flags, stack, parent_tid, child_tid, tls);
 #endif
 
-  if (ret == 0)
+  clone_struct->pid = pid;
+  clone_struct->saved_errno = errno;
+
+  if (pid == 0)
     scm_run_atfork_child ();
   else
     scm_run_atfork_parent ();
 
-  if (ret == 0)
+  if (pid == 0)
     {
       /* The child process must not share its sleep pipe with the
          parent.  Close it and create a new one.  */
@@ -109,7 +114,6 @@ do_clone (void *args)
         abort ();
     }
 
-  cargs->ret = ret;
   return NULL;
 }
 
@@ -122,24 +126,32 @@ SCM_DEFINE (scm_clone, "clone", 1, 0, 0,
             "The return value is the process ID of the child, or @code{0} in the child.")
 #define FUNC_NAME s_scm_clone
 {
-  struct scm_clone_args args =
+  struct scm_clone clone_struct =
     {
       .cflags = scm_to_ulong (flags)
     };
 
   scm_i_finalizer_pre_fork ();
   scm_i_signals_pre_fork ();
+
   scm_i_ensure_finalizer_quiescent ();
   scm_i_ensure_signal_quiescent ();
 
-  scm_without_guile (do_clone, &args);
+  scm_without_guile (do_clone, &clone_struct);
 
-  if (args.ret == -1)
-    SCM_SYSERROR;
+  scm_i_ensure_finalizer_quiescent ();
+  scm_i_ensure_signal_quiescent ();
 
   scm_i_signals_post_fork ();
+  scm_i_finalizer_post_fork ();
 
-  return scm_from_long (args.ret);
+  if (clone_struct.pid == -1)
+    {
+      errno = clone_struct.saved_errno;
+      SCM_SYSERROR;
+    }
+
+  return scm_from_long (clone_struct.pid);
 }
 #undef FUNC_NAME
 

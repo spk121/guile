@@ -1381,15 +1381,23 @@ SCM_DEFINE (scm_execle, "execle", 2, 0, 1,
 
 #ifdef HAVE_FORK
 
+struct scm_fork
+{
+  pid_t pid;
+  int saved_errno;
+};
+
 /* Create a process and perform post-fork cleanups in the child.  */
 static void *
-do_fork (void *ret)
+do_fork (void *arg)
 {
+  struct scm_fork *fork_struct = arg;
   pid_t pid;
 
   scm_run_atfork_prepare ();
 
-  pid = fork ();
+  fork_struct->pid = pid = fork ();
+  fork_struct->saved_errno = errno;
 
   if (pid == 0)
     scm_run_atfork_child ();
@@ -1410,7 +1418,6 @@ do_fork (void *ret)
         abort ();
     }
 
-  * (pid_t *) ret = pid;
   return NULL;
 }
 
@@ -1423,8 +1430,7 @@ SCM_DEFINE (scm_fork, "primitive-fork", 0, 0, 0,
 	    "with the scsh fork.")
 #define FUNC_NAME s_scm_fork
 {
-  int pid;
-  int saved_errno;
+  struct scm_fork fork_struct;
 
   if (scm_ilength (scm_all_threads ()) != 1)
     /* Other threads may be holding on to resources that Guile needs --
@@ -1446,25 +1452,24 @@ SCM_DEFINE (scm_fork, "primitive-fork", 0, 0, 0,
   scm_i_finalizer_pre_fork ();
   scm_i_signals_pre_fork ();
 
-  /* It is very important that neither the finalizer and the signal
-     delivery threads are spawned again before the fork.  */
   scm_i_ensure_finalizer_quiescent ();
   scm_i_ensure_signal_quiescent ();
 
-  scm_without_guile (do_fork, &pid);
+  scm_without_guile (do_fork, &fork_struct);
 
-  saved_errno = errno;
+  scm_i_ensure_finalizer_quiescent ();
+  scm_i_ensure_signal_quiescent ();
 
   scm_i_signals_post_fork ();
   scm_i_finalizer_post_fork ();
 
-  if (pid == -1)
+  if (fork_struct.pid == -1)
     {
-      errno = saved_errno;
+      errno = fork_struct.saved_errno;
       SCM_SYSERROR;
     }
 
-  return scm_from_int (pid);
+  return scm_from_int (fork_struct.pid);
 }
 #undef FUNC_NAME
 #endif /* HAVE_FORK */
