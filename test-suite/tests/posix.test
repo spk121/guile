@@ -502,59 +502,6 @@
               (apply format (append (list #f (list-ref args 2)) (list-ref args 3))))))))
 
 ;;
-;; clone
-;;
-
-(with-test-prefix "clone"
-  (unless (defined? 'clone)
-    (throw 'unsupported))
-
-  ;; The following two functions are taken from Guix:
-  ;; https://codeberg.org/guix/guix/src/commit/6942a865b41597d2a9309e3fd1732f07b52e8b46/gnu/build/linux-container.scm#L40-L49
-  (define (user-namespace-supported?)
-    "Return #t if user namespaces are supported on this system."
-    (file-exists? "/proc/self/ns/user"))
-
-  (define (unprivileged-user-namespace-supported?)
-    "Return #t if user namespaces can be created by unprivileged users."
-    (let ((userns-file "/proc/sys/kernel/unprivileged_userns_clone"))
-      (if (file-exists? userns-file)
-          (eqv? #\1 (call-with-input-file userns-file read-char))
-          (user-namespace-supported?))))
-
-  (define (pid-ns-ino pid kind)
-    (stat:ino (stat (string-append "/proc/" (number->string pid) "/ns/" kind))))
-
-  (unless (and (user-namespace-supported?) (unprivileged-user-namespace-supported?))
-    (throw 'unsupported))
-
-  (pass-if "basic usage"
-    (begin
-      (match (socketpair AF_UNIX SOCK_STREAM 0)
-        ((parent . child)
-           (match (clone (logior CLONE_NEWUSER CLONE_NEWNET))
-             (0
-               (read-line child)
-               (primitive-exit 0))
-             (child
-               (let* ((parent-userns-ino (pid-ns-ino (getpid) "user"))
-                     (parent-netns-ino (pid-ns-ino (getpid) "net"))
-                     (parent-pidns-ino (pid-ns-ino (getpid) "pid"))
-                     (child-userns-ino (pid-ns-ino child "user"))
-                     (child-netns-ino (pid-ns-ino child "net"))
-                     (child-pidns-ino (pid-ns-ino child "pid")))
-                 (display "ok\r\n" parent)
-                 (close parent)
-                 (and
-                   (not (= parent-userns-ino child-userns-ino))
-                   (not (= parent-netns-ino child-netns-ino))
-                   (= parent-pidns-ino child-pidns-ino)))))))))
-
-  (pass-if-exception "wrong flags"
-      exception:out-of-range
-    (clone -1)))
-
-;;
 ;; crypt
 ;;
 

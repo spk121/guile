@@ -1,0 +1,160 @@
+#ifdef HAVE_CONFIG_H
+# include <config.h>
+#endif
+
+#include <sched.h>
+#include <sys/syscall.h>
+#include <unistd.h>
+
+#include "extensions.h"
+#include "finalizers.h"
+#include "gsubr.h"
+#include "linux.h"
+#include "numbers.h"
+#include "posix.h"
+#include "scmsigs.h"
+#include "version.h"
+
+struct scm_clone_args
+{
+  long ret;
+  unsigned long cflags;
+};
+
+/* Like `do_fork`, but for `clone`.  */
+static void *
+do_clone (void *args)
+{
+  struct scm_clone_args *cargs = args;
+  long ret;
+  unsigned long flags;
+  void *stack;
+  int *parent_tid;
+  unsigned long tls;
+  int *child_tid;
+
+  /* Since we are using the raw `clone` syscall as explained below, this
+     ensures correct operation. Quoting `man 2 clone`:
+
+     In contrast to the glibc wrapper, the raw clone() system call
+     accepts NULL as a stack argument (and clone3() likewise allows
+     cl_args.stack to be NULL).  In this case, the child uses a
+     duplicate of the parent's stack.  (Copy-on-write semantics ensure
+     that the child gets separate copies of stack pages when either
+     process modifies the stack.) In this case, for correct operation,
+     the CLONE_VM option should not be specified. (If the child shares
+     the parent's memory because of the use of the CLONE_VM flag, then
+     no copy-on-write duplication occurs and chaos is likely to
+     result.)  */
+  flags = cargs->cflags & ~CLONE_VM;
+
+  /* clone(2): The raw clone() system call corresponds more closely to
+     fork(2) in that execution in the child continues from the point of
+     the call.  As such, the fn and arg arguments of the clone() wrapper
+     function are omitted.  */
+  stack = NULL;
+  parent_tid = NULL;
+  child_tid = NULL;
+  tls = 0;
+
+  scm_run_atfork_prepare ();
+
+  /* clone(2):
+
+     On x86‐32, and several other common architectures (including score,
+     ARM, ARM 64, PA‐RISC, arc, Power PC, xtensa, and MIPS), the order
+     of the last two arguments is reversed:
+
+     On the cris and s390 architectures, the order of the first two
+     arguments is reversed.
+
+     On the microblaze architecture, an additional argument is supplied.
+
+     The argument‐passing conventions on blackfin, m68k, and sparc are
+     different from the descriptions above.  For details, see the kernel
+     (and glibc) source.  */
+#if (defined(__s390__) || defined(__s390x__) || defined(__cris__))
+  ret = syscall (SYS_clone, stack, flags, parent_tid, child_tid, tls);
+#elif defined(__MICROBLAZE__)
+  ret = syscalll (SYS_clone, flags, stack, 0, parent_tid, child_tid, tls);
+#elif defined(__m68k__) || defined(__sparc__) || defined(__sparc) || defined(__ADSPBLACKFIN__)
+  ret = -1;
+  errno = ENOSYS;               /* If someone needs support for these,
+                                   please open an issue.  */
+#else
+  ret = syscall (SYS_clone, flags, stack, parent_tid, child_tid, tls);
+#endif
+
+  if (ret == 0)
+    scm_run_atfork_child ();
+  else
+    scm_run_atfork_parent ();
+
+  if (ret == 0)
+    {
+      /* The child process must not share its sleep pipe with the
+         parent.  Close it and create a new one.  */
+      int err;
+      scm_thread *t = SCM_I_CURRENT_THREAD;
+
+      /* If `CLONE_FILES` is passed, this would effectively close the
+         pipe for the parent as well, which we don't want.  */
+      if ((flags & CLONE_FILES) == 0)
+        {
+          close (t->sleep_pipe[0]);
+          close (t->sleep_pipe[1]);
+        }
+      err = pipe2 (t->sleep_pipe, O_CLOEXEC);
+      if (err != 0)
+        abort ();
+    }
+
+  cargs->ret = ret;
+  return NULL;
+}
+
+SCM_DEFINE (scm_clone, "clone", 1, 0, 0,
+            (SCM flags),
+            "Create a child process with precise control over which pieces of\n"
+            "nthe process execution context to share with it.\n"
+            "Linux-specific.  Raise a @code{system-error} exception on error.\n"
+            "See @code{clone(2)} for available @code{CLONE_*} flags.\n"
+            "The return value is the process ID of the child, or @code{0} in the child.")
+#define FUNC_NAME s_scm_clone
+{
+  struct scm_clone_args args =
+    {
+      .cflags = scm_to_ulong (flags)
+    };
+
+  scm_i_finalizer_pre_fork ();
+  scm_i_signals_pre_fork ();
+  scm_i_ensure_finalizer_quiescent ();
+  scm_i_ensure_signal_quiescent ();
+
+  scm_without_guile (do_clone, &args);
+
+  if (args.ret == -1)
+    SCM_SYSERROR;
+
+  scm_i_signals_post_fork ();
+
+  return scm_from_long (args.ret);
+}
+#undef FUNC_NAME
+
+
+static void
+scm_init_linux_builtins (void)
+{
+#include "linux.x"
+}
+
+void
+scm_init_linux (void)
+{
+  scm_c_register_extension ("libguile-" SCM_EFFECTIVE_VERSION,
+                            "scm_init_linux_builtins",
+                            (scm_t_extension_init_func) scm_init_linux_builtins,
+                            NULL);
+}

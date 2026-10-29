@@ -92,6 +92,7 @@
 #include "ioext.h"
 #include "jit.h"
 #include "keywords.h"
+#include "linux.h"
 #include "list.h"
 #include "load.h"
 #include "loader.h"
@@ -446,6 +447,9 @@ scm_i_init_guile (void *base)
   scm_init_filesys ();     /* Requires smob_prehistory */
 #ifdef HAVE_POSIX
   scm_init_posix ();
+#endif
+#ifdef __linux__
+  scm_init_linux ();
 #endif
 #ifdef ENABLE_REGEX
   scm_init_regex_posix (); /* Requires smob_prehistory */

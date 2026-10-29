@@ -57,6 +57,16 @@ AC_LANG([C])
 dnl Some more checks for Win32
 AC_CANONICAL_HOST
 
+AS_CASE([$host_os],
+	[*linux*], [OSTYPE="linux"],
+	[*freebsd*], [OSTYPE="freebsd"],
+	[*solaris*], [OSTYPE="solaris"],
+	[*cygwin*], [OSTYPE="cygwin"],
+	[*mingw*], [OSTYPE="mingw"],
+	[OSTYPE="unknown"]
+)
+AC_SUBST(OSTYPE)
+
 AC_PROG_INSTALL
 AC_PROG_CC
 gl_EARLY
@@ -379,6 +389,10 @@ fi
 
 if test "$enable_debug_malloc" = yes; then
    AC_LIBOBJ([debug-malloc])
+fi
+
+if test "$OSTYPE" = "linux"; then
+   AC_LIBOBJ([linux])
 fi
 
 AC_CHECK_LIB(uca, __uc_get_ar_bsp)

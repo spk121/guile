@@ -471,6 +471,7 @@ BUILT_SOURCES = cpp-E.c cpp-SIG.c $(BUILT_INCLUDES) \
 EXTRA_libguile_@GUILE_EFFECTIVE_VERSION@_la_SOURCES = \
     syscalls.h					\
     dynl.c regex-posix.c			\
+    linux.c					\
     posix.c net_db.c socket.c			\
     debug-malloc.c				\
     posix-w32.c					\
@@ -661,6 +662,7 @@ modinclude_HEADERS =				\
 	iselect.h				\
 	jit.h					\
 	keywords.h				\
+	linux.h					\
 	list.h					\
 	load.h					\
 	loader.h				\

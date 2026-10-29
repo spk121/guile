@@ -77,6 +77,7 @@ SCM_TESTS = tests/00-initial-env.test		\
 	    tests/import.test			\
 	    tests/interp.test			\
 	    tests/keywords.test			\
+	    tests/linux.test			\
 	    tests/list.test			\
 	    tests/load.test			\
 	    tests/match.test			\
