@@ -3,7 +3,7 @@
 @cindex Linux
 This section documents Linux-specific interfaces that complement POSIX
 (@pxref{POSIX}). The interfaces described here are only available on
-Linux-based systems.
+Linux-based systems and can be found in @code{(system linux)}.
 
 @menu
 * Process management::
@@ -31,7 +31,9 @@ is not possible to use @code{clone} with @code{CLONE_SIGHAND} as well.
 As an example, to create a child process in new user and network namespaces:
 
 @lisp
-(use-modules (ice-9 match))
+(use-modules
+ (ice-9 match)
+ (system linux))
 (match (clone (logior CLONE_NEWUSER CLONE_NEWPID))
   (0
     (display "child: hello from a new user and process namespace!\n")
