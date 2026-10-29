@@ -66,6 +66,7 @@ AS_CASE([$host_os],
 	[OSTYPE="unknown"]
 )
 AC_SUBST(OSTYPE)
+AM_CONDITIONAL([IS_LINUX], [test $OSTYPE = "linux"])
 
 AC_PROG_INSTALL
 AC_PROG_CC

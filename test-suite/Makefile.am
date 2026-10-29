@@ -77,7 +77,6 @@ SCM_TESTS = tests/00-initial-env.test		\
 	    tests/import.test			\
 	    tests/interp.test			\
 	    tests/keywords.test			\
-	    tests/linux.test			\
 	    tests/list.test			\
 	    tests/load.test			\
 	    tests/match.test			\
@@ -208,6 +207,10 @@ SCM_TESTS = tests/00-initial-env.test		\
 	    tests/web-response.test		\
 	    tests/web-server.test		\
 	    tests/web-uri.test
+
+if IS_LINUX
+SCM_TESTS += tests/linux.test
+endif
 
 EXTRA_DIST = \
 	guile-test \
