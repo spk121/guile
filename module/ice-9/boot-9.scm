@@ -3336,8 +3336,88 @@ deterministic."
                       (make-modules-in root name)))))))))))
 
 
-(define (try-load-module name version)
-  (try-module-autoload name version))
+(define try-load-module
+  (let ((module-loading-stack (make-parameter '())))
+    (lambda (name version)
+
+      (define loading-stack (module-loading-stack))
+
+      (define (try-it)
+        (parameterize ((module-loading-stack (cons name loading-stack)))
+          (try-module-autoload name version)))
+
+      ;; We only set the exception handler for the first
+      ;; `try-load-module', i.e. the first `resolve-module'.
+      ;;
+      ;; This is not strictly necessary but it imposes less performance
+      ;; penalty on loading module tree.
+      (if (null? loading-stack)
+          (with-exception-handler
+              (lambda (exn)
+
+                ;; The module in which the exception happened.  We know
+                ;; that VNAME is not bound in it.
+                (define module (current-module))
+
+                (define (unbound-variable?)
+                  (eq? (exception-kind exn) 'unbound-variable))
+
+                ;; Arguments to unbound-variable exceptions are:
+                ;;
+                ;;  (subr message message-args data)
+                ;;
+                ;; Unfortunatelly, DATA does not contain the variable
+                ;; name so we need to extract it from MESSAGE-ARGS.  It
+                ;; should a symbol and be the head of it.
+                ;;
+                ;; We are being paranoid here and assume the worst.
+                (define (unbound-variable-exception-variable-name)
+                  (and (unbound-variable?)
+                       (let* ((x (exception-args exn))
+                              (x (and (pair? x) (cdr x)))
+                              (x (and (pair? x) (cdr x)))
+                              (x (and (pair? x) (car x)))
+                              (x (and (pair? x) (car x))))
+                         (and (symbol? x) x))))
+
+                (define vname
+                  (unbound-variable-exception-variable-name))
+
+                (define (raise-circular-references-exception chain)
+                  (let ((chain (string-join (map object->string chain) " -> ")))
+                    (raise-exception
+                     (make-exception
+                      (make-exception-from-throw
+                       (exception-kind exn)
+                       `(#f "Circular references (~A) leads to unbound variable: ~S"
+                            ,(list chain vname)
+                            #f))))))
+
+                ;; Walk the loading stack up until we find a module that
+                ;; has a variable defined with VNAME but that is not
+                ;; bound.
+                (define (find-circular-references up down)
+                  (unless (null? up)
+                    (let* ((next (car up))
+                           (next-m (resolve-module next #f #:ensure #f))
+                           (up (cdr up))
+                           (down (cons next down)))
+                      (when (and (module? next-m) (not (eq? next-m module)))
+                        (and=> (module-variable next-m vname)
+                               (lambda (v)
+                                 ;; Can the variable be actually bound
+                                 ;; here?  That would be surprising.
+                                 (unless (variable-bound? v)
+                                   (raise-circular-references-exception down)))))
+                      (find-circular-references up down))))
+
+                (when (and (module? module) (symbol? vname))
+                  (find-circular-references (module-loading-stack) '()))
+
+                ;; Re-raise the original exception if the above failed.
+                (raise-exception exn))
+            try-it)
+          (try-it)))))
 
 (define (reload-module m)
   "Revisit the source file corresponding to the module @var{m}."
