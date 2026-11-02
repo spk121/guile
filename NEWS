@@ -9,6 +9,9 @@ Changes in 3.0.12 (since 3.0.11)
 
 * Notable changes
 
+** Circular imports that lead to `unbound-variable' are now better reported
+  (<https://codeberg.org/guile/guile/issues/250>)
+
 ** File I/O are now more responsive to asyncs
 
 ** New `scm_atfork()' C procedure
