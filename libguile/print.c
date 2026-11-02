@@ -32,6 +32,7 @@
 
 #include "alist.h"
 #include "arrays.h"
+#include "async.h"
 #include "atomic.h"
 #include "bitvectors.h"
 #include "boolean.h"
@@ -865,6 +866,11 @@ write_string (const void *str, int narrow_p, size_t len, SCM port)
   for (i = 0; i < len; ++i)
     {
       scm_t_wchar ch;
+
+      /* Improve responsiveness to asyncs.  */
+      if (((i + 1) % 256) == 0)
+        scm_async_tick ();
+
       if (narrow_p)
         ch = (scm_t_wchar) ((unsigned char *) (str))[i];
       else
