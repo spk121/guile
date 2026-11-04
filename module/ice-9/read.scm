@@ -1118,8 +1118,12 @@ WARNING: Consider using extended symbols notation: #{~A}#\n"
            (else ch)))
         ((#\newline)
          (lp (next) (maybe-1+ linum*) 0))
-        ((#\space #\return #\ff #\tab)
+        ((#\space #\return #\ff)
          (lp (next) linum* (maybe-1+ column*)))
+        ((#\tab)
+         (lp (next) linum* (and column*
+                                (- (+ column* 8)
+                                   (modulo column* 8)))))
         (else ch))))
 
   (let ((ch (next-non-whitespace)))
