@@ -727,12 +727,12 @@ given `tree-il' element."
           ((module-variable mod name)
            ;; The variable is an import.  At the time of use, the
            ;; name is bound to the import.
-           'import)
+           (cons 'import (module-import-interface mod name)))
           ((and=> (module-public-interface mod)
                   (lambda (interface)
                     (module-variable interface name)))
            ;; The variable is re-exported from another module.
-           'import)
+           (cons 'import (module-import-interface mod name)))
           (else
            ;; Variable unbound in the module.
            'unbound))))))
@@ -832,8 +832,8 @@ given `tree-il' element."
                (else
                 (let ((def-at-end (resolve mod name defs)))
                   (match (cons def-at-use def-at-end)
-                    (('import . 'import) #t)
-                    (('import . #(is-macro? def-depth def-loc))
+                    ((('import . imported-from-at-use) .  ('import . imported-from-at-end)) #t)
+                    ((('import . imported-from-at-used) . #(is-macro? def-depth def-loc))
                      ;; At use, the binding was an import, but later
                      ;; had a local definition.  Warn as this could
                      ;; pose a hazard when reloading the module, as the
@@ -843,7 +843,7 @@ given `tree-il' element."
                      ;; that case.
                      (when (and non-idempotent-definition-enabled
                                 (zero? use-depth) (zero? def-depth))
-                       (warning 'non-idempotent-definition use-loc name)))
+                       (warning 'non-idempotent-definition def-loc name imported-from-at-used)))
                     (('unbound . 'unbound)
                      ;; No binding at all; probably an error at
                      ;; run-time, but we just warn at compile-time.
@@ -857,7 +857,14 @@ given `tree-il' element."
                      ;; definitely occurs before the definition.
                      (when (and use-before-definition-enabled
                                 (zero? use-depth))
-                       (warning 'use-before-definition use-loc name)))
+                       (let* ((defs (use-before-def-info-defs info))
+                              (key (cons mod name))
+                              (def-src (and=> (vhash-assoc key defs)
+                                              (match-lambda
+                                                ((key . #(is-macro? depth src))
+                                                 src)))))
+
+                         (warning 'use-before-definition use-loc name def-src))))
                     (('unknown-module . _)
                      ;; Could issue a warning here that for whatever
                      ;; reason, we weren't able to reason about what
@@ -991,7 +998,16 @@ given `tree-il' element."
         (if (not matches?)
             (warning 'arity-mismatch src
                      (or name (with-output-to-string (lambda () (write proc))))
-                     lexical?)))))
+                     lexical?
+                     (match proc
+                       ((? procedure?)
+                        (false-if-exception
+                         (match (program-source proc 0)
+                           ((ip filename linum . column)
+                            (vector filename linum column)))))
+                       (($ <lambda> src)
+                        src)
+                       (_ #f)))))))
   #t)
 
 (define arity-analysis

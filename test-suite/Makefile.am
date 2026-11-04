@@ -277,4 +277,5 @@ AM_SCM_LOG_FLAGS = --no-auto-compile
 SR64_LOG_DRIVER = $(srcdir)/driver
 TEST_LOG_DRIVER = $(srcdir)/driver
 
-EXTRA_DIST += $(LALR_EXTRA) $(LALR_TESTS) tests/sxml-match-tests.ss driver
+EXTRA_DIST += $(LALR_EXTRA) $(LALR_TESTS) tests/sxml-match-tests.ss driver \
+              tests/analyze-example.scm tests/analyze-example-snapshot.txt

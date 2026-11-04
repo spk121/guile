@@ -137,6 +137,7 @@ SOURCES =					\
   ice-9/binary-ports.scm			\
   ice-9/buffered-input.scm			\
   ice-9/calling.scm				\
+  ice-9/colors.scm				\
   ice-9/command-line.scm			\
   ice-9/common-list.scm				\
   ice-9/control.scm				\
