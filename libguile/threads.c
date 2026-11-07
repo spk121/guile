@@ -1693,8 +1693,7 @@ scm_std_select (int nfds,
 int
 scm_pthread_mutex_lock (scm_i_pthread_mutex_t *mutex)
 {
-  int res = scm_i_pthread_mutex_lock (mutex);
-  return res;
+  return scm_i_pthread_mutex_unchecked_lock (mutex);
 }
 
 static void

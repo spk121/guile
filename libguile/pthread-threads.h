@@ -27,6 +27,8 @@
 
 #include <pthread.h>
 #include <sched.h>
+#include <stdio.h>
+#include <stdlib.h>
 
 /* Threads 
 */
@@ -57,8 +59,33 @@
 #define scm_i_pthread_mutex_init            pthread_mutex_init
 #define scm_i_pthread_mutex_destroy         pthread_mutex_destroy
 #define scm_i_pthread_mutex_trylock         pthread_mutex_trylock
-#define scm_i_pthread_mutex_lock            pthread_mutex_lock
-#define scm_i_pthread_mutex_unlock          pthread_mutex_unlock
+
+#define scm_i_pthread_mutex_unchecked_lock pthread_mutex_lock
+
+#define scm_i_pthread_mutex_lock(mutexptr)                              \
+  ({                                                                    \
+    const __auto_type mp___ = (mutexptr);                               \
+    const int rc___ = pthread_mutex_lock (mp___);                       \
+    if (SCM_UNLIKELY (rc___))                                           \
+      {                                                                 \
+        fprintf(stderr, "guile: pthread_mutex_lock failed (%d)", rc___); \
+        abort();                                                        \
+      }                                                                 \
+    0;                                                                  \
+})
+
+#define scm_i_pthread_mutex_unlock(mutexptr)                            \
+  ({                                                                    \
+    const __auto_type mp___ = (mutexptr);                               \
+    const int rc___ = pthread_mutex_unlock (mp___);                     \
+    if (SCM_UNLIKELY (rc___))                                           \
+      {                                                                 \
+        fprintf(stderr, "guile: pthread_mutex_unlock failed (%d)", rc___); \
+        abort();                                                        \
+      }                                                                 \
+    0;                                                                  \
+  })
+
 extern pthread_mutexattr_t scm_i_pthread_mutexattr_recursive[1];
 
 /* Condition variables

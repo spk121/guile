@@ -129,6 +129,8 @@ scm_i_pthread_mutex_lock (scm_i_pthread_mutex_t *m)
   return 0;
 }
 
+#define scm_i_pthread_mutex_unchecked_lock(x) scm_i_pthread_mutex_lock(x)
+
 static inline int
 scm_i_pthread_mutex_unlock (scm_i_pthread_mutex_t *m)
 {
