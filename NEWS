@@ -315,6 +315,10 @@ Previously they might return the wrong answer, for example producing
 Previously it, and by extension `scm_take_locale_string' would not free
 the pointer if decoding failed.
 
+** `scm_strndup' now only copies up to strlen(str) when `n' is greater
+
+Previously it would always copy `n' bytes.
+
 * Documentation updates
 
 ** Document applicable structs
