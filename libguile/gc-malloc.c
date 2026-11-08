@@ -266,8 +266,14 @@ char *
 scm_strndup (const char *str, size_t n)
 {
   char *dst = scm_malloc (n + 1);
+  size_t l = strlen (str);
+
+  if (l > n)
+    l = n;
+
   memcpy (dst, str, n);
   dst[n] = 0;
+
   return dst;
 }
 
