@@ -1223,6 +1223,14 @@ Constructor and predicate for @code{&programming-error} exception
 objects.
 @end deffn
 
+@deftp {Exception Type} &assertion-failure
+An exception type denoting assertiong violations.
+@end deftp
+@deffn {Scheme Procedure} make-assertion-failure
+@deffnx {Scheme Procedure} assertion-failure? obj
+Constructor and predicate for @code{&assertion-failure} exception objects.
+@end deffn
+
 @deftp {Exception Type} &non-continuable
 An exception type denoting errors that proceed from inside a program:
 type mismatches and so on.
