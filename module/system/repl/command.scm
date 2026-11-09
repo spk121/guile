@@ -93,8 +93,11 @@
   (cdr info))
 
 (define (command-usage c)
-  (let ((doc (command-doc c)))
-    (substring doc 0 (string-index doc #\newline))))
+  (let* ((doc (command-doc c))
+         (k (string-index doc #\newline)))
+    (if k
+        (substring doc 0 k)
+        doc)))
 
 (define (command-summary c)
   (let* ((doc (command-doc c))

@@ -219,7 +219,8 @@ online help (@code{,help}) for more information.
 * Profile Commands::            
 * Debug Commands::              
 * Inspect Commands::            
-* System Commands::             
+* System Commands::
+* Custom Commands ::
 @end menu
 
 @node Help Commands
@@ -516,6 +517,54 @@ Set the default value of a REPL option.  This function is particularly
 useful in a user's init file.  @xref{Init File}.
 @end deffn
 
+
+@node Custom Commands
+@subsubsection Custom Commands
+
+You can also define meta-commands yourself.  For example, you can define
+custom meta-commands in your @file{.guile}.  You could also provide some
+custom meta-commands if your program as a REPL mode.
+
+To define a custom meta-command, you will need to import
+@code{define-meta-command} from @code{system repl command}.
+
+@lisp
+scheme@@(guile-user)> (use-module (system repl command))
+scheme@@(guile-user)> (define-meta-command ((echo my) repl . args) "echo ARGS ...\nPrint ARGS with `pk'" (pk args))
+scheme@@(guile-user)> ,help
+...
+
+Command Groups:
+
+ ,help all                         - List all commands
+ ,help module                      - List module commands
+ ,help language                    - List language commands
+ ,help compile                     - List compile commands
+ ,help profile                     - List profile commands
+ ,help debug                       - List debug commands
+ ,help inspect                     - List inspect commands
+ ,help system                      - List system commands
+ ,help my                          - List my commands
+
+Type `,help -c COMMAND' to show documentation of a particular command.
+scheme@@(guile-user)> ,help my
+My Commands [abbrev]:
+
+ ,echo ARGS ...                    - Print ARGS with `pk'
+scheme@@(guile-user)> ,help echo
+Usage: echo ARGS ...
+Print ARGS with `pk'
+scheme@@(guile-user)> ,echo foo bar 1 2 3
+
+;;; ((foo bar 1 2 3))
+@end lisp
+
+In the previous example, we are defining a meta-command named `echo'
+under the category `my'.  A meta-command always accept the REPL object
+where the evaluation is happening followed by the arguments passed.
+
+Note that although there are categories, the name of the command is not
+protected under it and so collision is possible.
 
 @node Error Handling
 @subsection Error Handling
