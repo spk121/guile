@@ -148,9 +148,7 @@ content of the library section of the Report, but is mostly intended to
 provide supplementary information about Guile's implementation of the
 R6RS standard libraries.  For complete documentation, design rationales
 and further examples, we advise you to consult the ``Standard 
-Libraries'' section of the Report (@pxref{Standard Libraries,
-R6RS Standard Libraries,, r6rs, The Revised^6 Report on the Algorithmic
-Language Scheme}).
+Libraries'' section of the (@url{https://r6rs.org, The Revised⁶ Report on the Algorithmic Language Scheme}).
 
 @menu
 * Library Usage::               What to know about Guile's library support.
@@ -2166,7 +2164,7 @@ is not itself a fixnum.
 @deffnx {Scheme Procedure} fxdiv0 fx1 fx2
 @deffnx {Scheme Procedure} fxmod0 fx1 fx2
 These procedures implement number-theoretic division on fixnums;
-@xref{(rnrs base)}, for a description of their semantics.
+@xref{rnrs base}, for a description of their semantics.
 @end deffn
 
 @deffn {Scheme Procedure} fx+/carry fx1 fx2 fx3
@@ -2352,7 +2350,7 @@ Returns the absolute value of @var{fl}.
 @deffnx {Scheme Procedure} fldiv0 fl1 fl2
 @deffnx {Scheme Procedure} flmod0 fl1 fl2
 These procedures implement number-theoretic division on flonums;
-@xref{(rnrs base)}, for a description for their semantics.
+@xref{rnrs base}, for a description for their semantics.
 @end deffn
 
 @deffn {Scheme Procedure} flnumerator fl
@@ -2382,7 +2380,7 @@ library.  @xref{Arithmetic}, for documentation.
 @deffnx {Scheme Procedure} flatan fl1 fl2
 These procedures, which compute the usual transcendental functions, are
 the flonum variants of the procedures provided by the R6RS base library
-(@pxref{(rnrs base)}).
+(@pxref{rnrs base}).
 @end deffn
 
 @deffn {Scheme Procedure} flsqrt fl
