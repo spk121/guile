@@ -256,10 +256,10 @@ function, @code{j0}:
 #include <math.h>
 #include <libguile.h>
 
-SCM
+static SCM
 j0_wrapper (SCM x)
 @{
-  return scm_from_double (j0 (scm_to_double (x, "j0")));
+  return scm_from_double (j0 (scm_to_double (x)));
 @}
 
 void
@@ -273,12 +273,12 @@ The C source file would then need to be compiled into a shared library.
 On GNU/Linux, the compiler invocation might look like this:
 
 @smallexample
-gcc -shared -o bessel.so -fPIC bessel.c
+gcc $(pkg-config --cflags-only-I guile-3.0) -shared -o bessel.so -fPIC bessel.c
 @end smallexample
 
 A good default place to put shared libraries that extend Guile is into
 the extensions dir.  From the command line or a build script, invoke
-@code{pkg-config --variable=extensionsdir
+@code{pkg-config --variable=extensiondir
 guile-@value{EFFECTIVE-VERSION}} to print the extensions dir.
 @xref{Parallel Installations}, for more details.
 
