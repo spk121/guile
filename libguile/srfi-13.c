@@ -3120,10 +3120,13 @@ SCM_DEFINE (scm_string_split, "string-split", 2, 0, 0,
       if (narrow)
         {
           const char *buf = scm_i_string_chars (str);
+          const scm_t_wchar c = SCM_CHAR(char_pred);
+          if (c > 255 || c < 0)
+            return scm_list_1 (str);
           while (idx >= 0)
             {
               last_idx = idx;
-              while (idx > 0 && buf[idx-1] != (char) SCM_CHAR(char_pred))
+              while (idx > 0 && buf[idx-1] != (char) c)
                 idx--;
               if (idx >= 0)
                 {
@@ -3135,10 +3138,11 @@ SCM_DEFINE (scm_string_split, "string-split", 2, 0, 0,
       else
         {
           const scm_t_wchar *buf = scm_i_string_wide_chars (str);
+          const scm_t_wchar c = SCM_CHAR(char_pred);
           while (idx >= 0)
             {
               last_idx = idx;
-              while (idx > 0 && buf[idx-1] != SCM_CHAR(char_pred))
+              while (idx > 0 && buf[idx-1] != c)
                 idx--;
               if (idx >= 0)
                 {
