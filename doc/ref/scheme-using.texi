@@ -245,6 +245,39 @@ Without any argument, a list of help commands and command groups
 are displayed.
 @end deffn
 
+@lisp
+scheme@@(guile-user)> ,help
+Help Commands [abbrev]:
+
+ ,help [all | GROUP | [-c] COMMAND]
+                              [,h] - Show help.
+ ,show [TOPIC]                     - Gives information about Guile.
+ ,apropos REGEXP              [,a] - Find bindings/modules/packages.
+ ,describe OBJ                [,d] - Show description/documentation.
+
+Command Groups:
+
+ ,help all                         - List all commands
+ ,help module                      - List module commands
+ ,help language                    - List language commands
+ ,help compile                     - List compile commands
+ ,help profile                     - List profile commands
+ ,help debug                       - List debug commands
+ ,help inspect                     - List inspect commands
+ ,help system                      - List system commands
+
+Type `,help -c COMMAND' to show documentation of a particular command.
+scheme@@(guile-user)> ,help help
+Help Commands [abbrev]:
+
+ ,help [all | GROUP | [-c] COMMAND]
+                              [,h] - Show help.
+ ,show [TOPIC]                     - Gives information about Guile.
+ ,apropos REGEXP              [,a] - Find bindings/modules/packages.
+ ,describe OBJ                [,d] - Show description/documentation.
+@end lisp
+
+
 @deffn {REPL Command} show [topic]
 Gives information about Guile.
 
@@ -255,13 +288,50 @@ and `version' (or `v').
 Without any argument, a list of topics is displayed.
 @end deffn
 
+@lisp
+scheme@@(guile-user)> ,show version
+GNU Guile 3.0.11
+Copyright (C) 1995-2024 Free Software Foundation, Inc.
+
+Guile comes with ABSOLUTELY NO WARRANTY; for details type `,show w'.
+This program is free software, and you are welcome to redistribute it
+under certain conditions; type `,show c' for details.
+@end lisp
+
 @deffn {REPL Command} apropos regexp
 Find bindings/modules/packages.
 @end deffn
 
+@lisp
+scheme@@(guile-user)> ,apropos load
+(guile): make-autoload-interface	#<procedure make-autoload-interface (module name bindings)>
+(guile): add-to-load-path
+(guile): primitive-load-path	#<procedure primitive-load-path _>
+(guile): assert-load-verbosity	#<procedure assert-load-verbosity (v)>
+(guile): autoload-in-progress!	#<procedure autoload-in-progress! (p m)>
+(guile): %load-hook	#<procedure %load-announce (file)>
+(guile): load-in-vicinity	#<procedure load-in-vicinity (dir file-name #:optional reader)>
+(guile): %load-verbosely
+...
+(guile): load-extension	#<procedure load-extension (_ _)>
+(guile): %load-extensions
+(guile): load-from-path	#<procedure load-from-path (name)>
+(guile): %load-compiled-extensions
+(guile): %load-compiled-path
+(guile): %search-load-path	#<procedure %search-load-path (_)>
+(guile): try-load-module	#<procedure try-load-module (name version)>
+@end lisp
+
 @deffn {REPL Command} describe obj
 Show description/documentation.
 @end deffn
+
+@lisp
+scheme@@(guile-user)> ,describe module-ref
+Returns the value of a variable called NAME in MODULE or any of its
+used modules.  If there is no such variable, then if the optional third
+argument DEFAULT is present, it is returned; otherwise an error is signaled.
+@end lisp
 
 @node Module Commands
 @subsubsection Module Commands
@@ -270,9 +340,31 @@ Show description/documentation.
 Change modules / Show current module.
 @end deffn
 
+@lisp
+scheme@@(guile-user)> ,module
+(guile-user)
+scheme@@(guile-user)> ,module foo
+scheme@@(foo)> ,module
+(foo)
+@end lisp
+
 @deffn {REPL Command} import module @dots{}
 Import modules / List those imported.
 @end deffn
+
+@lisp
+scheme@@(guile-user)> ,import (ice-9 ftw)
+scheme@@(guile-user)> ,import
+(guile)
+(system base compile)
+(ice-9 documentation)
+(system repl command)
+(system repl common)
+(ice-9 session)
+(ice-9 regex)
+(ice-9 threads)
+(ice-9 ftw)
+@end lisp
 
 @deffn {REPL Command} load file
 Load a file in the current module.
@@ -285,6 +377,15 @@ Reload the given module, or the current module if none was given.
 @deffn {REPL Command} binding
 List current bindings.
 @end deffn
+
+@lisp
+scheme@@(guile-user)> ,binding
+scheme@@(guile-user)> (define foo #f)
+scheme@@(guile-user)> (define (bar) #t)
+scheme@@(guile-user)> ,binding
+foo                     #<variable 7facbed3afe0 value: #f>
+bar                     #<variable 7facbe965e90 value: #<procedure bar ()>>
+@end lisp
 
 @deffn {REPL Command} in module expression
 @deffnx {REPL Command} in module command arg @dots{}
@@ -299,6 +400,13 @@ will show the bindings in the module @code{(foo bar)}.
 @deffn {REPL Command} language language
 Change languages.
 @end deffn
+
+@lisp
+scheme@@(guile-user)> ,language wisp
+Happy hacking with Wisp Scheme Syntax. See SRFI-119 for details!  To switch back, type `,L scheme'.
+wisp@@(guile-user)> ,language scheme
+Happy hacking with Scheme!  To switch back, type `,L wisp'.
+@end lisp
 
 @node Compile Commands
 @subsubsection Compile Commands
@@ -315,13 +423,123 @@ Compile a file.
 Expand any macros in a form.
 @end deffn
 
+@lisp
+scheme@@(guile-user)> ,use (ice-9 match)
+scheme@@(guile-user)> ,expand (match x ((x y) #t) (_ #f))
+$1 = (let* ((v x)
+            (failure
+             (lambda ()
+               (let ((failure
+                      (lambda ()
+                        ((@@@@ (ice-9 match) throw)
+                         'match-error
+                         "match"
+                         "no matching pattern"
+                         v)
+                        #f)))
+                 #f))))
+       (if ((@@@@ (ice-9 match) pair?) v)
+           (let ((w ((@@@@ (ice-9 match) car) v)) (x ((@@@@ (ice-9 match) cdr) v)))
+             (let ((x-1 w))
+               (if (and ((@@@@ (ice-9 match) pair?) x)
+                        ((@@@@ (ice-9 match) null?) ((@@@@ (ice-9 match) cdr) x)))
+                   (let* ((w ((@@@@ (ice-9 match) car) x)) (y w)) #t)
+                   (failure))))
+           (failure)))
+@end lisp
+
 @deffn {REPL Command} optimize exp
 Run the optimizer on a piece of code and print the result.
 @end deffn
 
+@lisp
+scheme@@(guile-user)> ,use (ice-9 match)
+scheme@@(guile-user)> ,option optimization-level 2
+scheme@@(guile-user)> ,optimize (match x ((x y) #t) (_ #f))
+$1 = (let ((v x))
+       (and (pair? v)
+            (let ((x (cdr v)))
+              (car v)
+              (and (pair? x) (null? (cdr x)) (begin (car x) #t)))))
+scheme@@(guile-user)> ,option optimization-level 1
+scheme@@(guile-user)> ,optimize (match x ((x y) #t) (_ #f))
+$2 = (let ((v x))
+       (and (pair? v)
+            (let ((x (cdr v)))
+              (car v)
+              (and (pair? x) (null? (cdr x)) (begin (car x) #t)))))
+scheme@@(guile-user)> ,option optimization-level 0
+scheme@@(guile-user)> ,optimize (match x ((x y) #t) (_ #f))
+$3 = (let ((v x))
+       (define (failure) #f)
+       (if ((@@@@ (ice-9 match) pair?) v)
+           (let ((w ((@@@@ (ice-9 match) car) v)) (x ((@@@@ (ice-9 match) cdr) v)))
+             (let ((x-1 w))
+               (if (and ((@@@@ (ice-9 match) pair?) x)
+                        ((@@@@ (ice-9 match) null?) ((@@@@ (ice-9 match) cdr) x)))
+                   (let* ((w ((@@@@ (ice-9 match) car) x)) (y w)) #t)
+                   (failure))))
+           (failure)))
+@end lisp
+
+@deffn {REPL Command} optimize-cps exp
+Run the CPS optimizer on a piece of code and print the result.
+@end deffn
+
+@lisp
+scheme@@(guile-user)> ,use (ice-9 match)
+scheme@@(guile-user)> ,option optimization-level 2
+scheme@@(guile-user)> ,optimize-cps (match x ((x y) #t) (_ #f))
+;;; warning: possibly unbound variable `x' [unbound-variable]
+L0:                                           ;                at <unknown>:3:14
+  v0 := self
+  L1(...)
+L1:
+  receive()
+  v1 := current-module()                      ; mod            at <unknown>:3:21
+  v2 := const x                               ; name           at <unknown>:3:21
+  v3 := lookup-bound(v1, v2)                  ; box            at <unknown>:3:21
+  v4 := scm-ref/immediate[(box . 1)](v3)      ; v              at <unknown>:3:21
+  heap-object?(v4) ? L7() : L19()             ;                at <unknown>:3:14
+L7():
+  pair?(v4) ? L8() : L19()                    ;                at <unknown>:3:14
+L19():
+  v10 := const #f                             ; val            at <unknown>:3:37
+  return v10                                  ;                at <unknown>:3:37
+L8():
+  v5 := scm-ref/immediate[(pair . 1)](v4)     ; x              at <unknown>:3:14
+  heap-object?(v5) ? L10() : L17()            ;                at <unknown>:3:14
+L10():
+  pair?(v5) ? L11() : L17()                   ;                at <unknown>:3:14
+L17():
+  v9 := const #f                              ; val            at <unknown>:3:37
+  return v9                                   ;                at <unknown>:3:37
+L11():
+  v6 := scm-ref/immediate[(pair . 1)](v5)     ; arg            at <unknown>:3:14
+  null?(v6) ? L13() : L15()                   ;                at <unknown>:3:14
+L15():
+  v8 := const #f                              ; val            at <unknown>:3:37
+  return v8                                   ;                at <unknown>:3:37
+L13():
+  v7 := const #t                              ; val            at <unknown>:3:30
+  return v7                                   ;                at <unknown>:3:30
+@end lisp
+
 @deffn {REPL Command} disassemble exp
 Disassemble a compiled procedure.
 @end deffn
+
+@lisp
+scheme@@(guile-user)> ,x (lambda (x) x)
+Disassembly of #<procedure 2e6c1a80 at <unknown port>:18:3 (x)> at #x2e6c19d8:
+
+   0    (instrument-entry 52)                                 at (unknown file):18:3
+   2    (assert-nargs-ee/locals 2 4)    ;; 6 slots (1 arg)
+   3    (mov 5 4)                                             at (unknown file):18:15
+   4    (reset-frame 1)                 ;; 1 slot
+   5    (handle-interrupts)
+   6    (return-values)
+@end lisp
 
 @deffn {REPL Command} disassemble-file file
 Disassemble a file.
@@ -333,6 +551,14 @@ Disassemble a file.
 @deffn {REPL Command} time exp
 Time execution.
 @end deffn
+
+@lisp
+scheme@@(guile-user)> ,time (begin (sleep 1) #t)
+$1 = #t
+;; 1.001742s real time, 0.000633s run time.  0.000000s spent in GC.
+scheme@@(guile-user)> ,time (gc)
+;; 0.002160s real time, 0.013999s run time.  0.013403s spent in GC.
+@end lisp
 
 @deffn {REPL Command} profile exp [#:hz hz=100] @
   [#:count-calls? count-calls?=#f] [#:display-style display-style=list]
@@ -457,6 +683,45 @@ reenter the REPL.
 @deffn {REPL Command} inspect exp
 Inspect the result(s) of evaluating @var{exp}.
 @end deffn
+
+@lisp
+scheme@@(guile-user)> ,inspect (lambda (x) x)
+#<procedure 19ec16…> inspect> help
+Available commands:
+
+disassemble                             (aliases: x)
+Disassemble the current object, which should be a procedure.
+
+display                                 (aliases: d)
+Print the current object using `display'.
+
+help #:OPTIONAL CMD                     (aliases: h, ?)
+Show this help message.
+
+print                                   (aliases: p)
+Print the current object using `pretty-print'.
+
+quit                                    (aliases: q, cont, continue, c)
+Quit the inspector.
+
+write                                   (aliases: w)
+Print the current object using `write'.
+
+#<procedure 19ec16…> inspect> x
+Disassembly of #<procedure 19ec16f8 at <unknown port>:12:9 (x)> at #x19ec1654:
+
+   0    (instrument-entry 51)                                 at (unknown file):12:9
+   2    (assert-nargs-ee/locals 2 0)    ;; 2 slots (1 arg)
+   3    (mov 1 0)
+   4    (reset-frame 1)                 ;; 1 slot
+   5    (handle-interrupts)
+   6    (return-values)
+#<procedure 19ec16…> inspect> w
+#<procedure 19ec16f8 at <unknown port>:12:9 (x)>
+#<procedure 19ec16…> inspect> p
+#<procedure 19ec16f8 at <unknown port>:12:9 (x)>
+#<procedure 19ec16…> inspect> quit
+@end lisp
 
 @deffn {REPL Command} pretty-print exp
 Pretty-print the result(s) of evaluating @var{exp}.
