@@ -63,6 +63,47 @@ top-level such as:
 
 * Releasing
 
+** Check for ABI changes
+
+One easy way to detect this is by running =abidiff= from =libabigail= like so:
+
+#+begin_example
+  abidiff --debug-info-dir1 /gnu/store/w08211ipafxh8fyisp14gvn3xr8kzj7g-guile-3.0.11-debug/lib/debug /gnu/store/4kp7dc3jp6jc1q6a6zx7i229kslcxack-guile-3.0.11/lib/libguile-3.0.so.1.7.1 ./prefix/lib/libguile-3.0.so.1.7.1
+#+end_example
+
+In this example, we are comparing the ABI of Guile 3.0.11 against the
+ABI of the local version of Guile.  If debug-symbols are stripped, it is
+necassary to use the =--debug-info-dir{1,2}= options.
+
+The results should look like this:
+
+#+begin_example
+  Functions changes summary: 0 Removed, 0 Changed (3 filtered out), 6 Added functions
+  Variables changes summary: 0 Removed, 0 Changed, 0 Added variable
+
+  6 Added functions:
+
+    [A] 'function SCM scm_atfork(scm_atfork_handlers*)'    {scm_atfork@@GUILE_2.0}
+    [A] 'function SCM scm_clone(SCM)'    {scm_clone@@GUILE_2.0}
+    [A] 'function void scm_dynwind_deref_free(void*)'    {scm_dynwind_deref_free@@GUILE_2.0}
+    [A] 'function SCM scm_from_mpz(__mpz_struct*)'    {scm_from_mpz@@GUILE_2.0}
+    [A] 'function void scm_to_mpz(SCM, __mpz_struct*)'    {scm_to_mpz@@GUILE_2.0}
+    [A] 'function SCM scm_unshare(SCM)'    {scm_unshare@@GUILE_2.0}
+#+end_example
+
+It is always okay to add functions.  However, depending on the version
+change, it is not okay to modify the signatures of existing functions
+like here:
+
+#+begin_example
+  ...
+  1 function with incompatible sub-type changes:
+
+    [C] 'function SCM scm_sys_string_dump(SCM)' at strings.c:864:1 has some sub-type changes:
+      parameter 2 of type 'typedef SCM' was added
+  ...
+#+end_example
+
 ** Update `GUILE-VERSION'
 
 For stable releases, make sure to update the SONAME appropriately.  To
