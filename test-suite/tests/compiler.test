@@ -267,6 +267,13 @@
             (list->vector (iota 300)))))
 
 (with-test-prefix "regression tests"
+
+  (pass-if-equal "#82219" 5
+    ((compile
+      '(lambda (x) (unless (integer? x) (throw 'bad))
+          (floor x)))
+     5+0i))
+
   (pass-if-equal "#18583" 1
     (compile
      '(begin

@@ -1917,7 +1917,9 @@ where (A0 <= A <= A1) and (B0 <= B <= B1)."
                ((type<=? in &flonum) &flonum)
                ((type<=? in &exact-integer) in)
                ((logtest in &fraction)
-                (logior (logand in (lognot &fraction)) &exact-integer)))))
+                (logior (logand in (lognot &fraction)) &exact-integer))
+               (else
+                in))))
     (define! result out (&min x) (&max x))))
 (define-type-checker (ffloor x) #t)
 (define-type-inferrer (ffloor x result)

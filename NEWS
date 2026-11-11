@@ -159,6 +159,9 @@ as with many SRFI-13 functions.
 
 * Bug fixes
 
+** Fix missing type inferrence for floor/ceil functions
+  (<https://bugs.gnu.org/82219>)
+
 ** Sometimes `(- 0.0)' returns `0.0' instead of `-0.0'
   (<https://codeberg.org/guile/guile/issues/310>)
 
