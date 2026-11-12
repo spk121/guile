@@ -565,8 +565,13 @@ guilify_self_2 (SCM dynamic_state)
 
   t->block_asyncs = 0;
 
-  /* See note in finalizers.c:queue_finalizer_async().  */
-  GC_invoke_finalizers ();
+  /* See note in finalizers.c:queue_finalizer_async().
+
+     However, we don't need to run the finalizers if we are the
+     finalizer thread itself.  This also avoid certain classes of
+     problem like deadlock.  */
+  if (!scm_i_is_finalizer_thread (t))
+    GC_invoke_finalizers ();
 }
 
 
