@@ -155,6 +155,61 @@ SCM_DEFINE (scm_clone, "clone", 1, 0, 0,
 }
 #undef FUNC_NAME
 
+struct scm_unshare
+{
+  int flags;
+  int err;
+  int saved_errno;
+};
+
+static void *
+do_unshare (void *arg)
+{
+  struct scm_unshare *unshare_struct = arg;
+
+  unshare_struct->err = unshare (unshare_struct->flags);
+  unshare_struct->saved_errno = errno;
+
+  return NULL;
+}
+
+SCM_DEFINE (scm_unshare, "unshare", 1, 0, 0,
+            (SCM flags),
+            "Disassociate parts of the process execution context\n"
+            "Linux-specific.  Raise a @code{system-error} exception on error.\n"
+            "See @code{unshare(2)} for available @code{CLONE_*} flags.\n"
+            "The return value is unspecified.")
+#define FUNC_NAME s_scm_unshare
+{
+  struct scm_unshare unshare_struct =
+    {
+      .flags = scm_to_int (flags),
+    };
+
+  scm_i_finalizer_pre_fork ();
+  scm_i_signals_pre_fork ();
+
+  scm_i_ensure_finalizer_quiescent ();
+  scm_i_ensure_signal_quiescent ();
+
+  scm_without_guile (do_unshare, &unshare_struct);
+
+  scm_i_ensure_finalizer_quiescent ();
+  scm_i_ensure_signal_quiescent ();
+
+  scm_i_signals_post_fork ();
+  scm_i_finalizer_post_fork ();
+
+  if (unshare_struct.err)
+    {
+      errno = unshare_struct.saved_errno;
+      SCM_SYSERROR;
+    }
+
+  return SCM_UNSPECIFIED;
+}
+#undef FUNC_NAME
+
 
 static void
 scm_init_linux_builtins (void)

@@ -41,5 +41,11 @@ As an example, to create a child process in new user and network namespaces:
   (child
     (display "parent: created a new child\n")))
 @end lisp
+@end deffn
 
+@deffn {Scheme Procedure} unshare [flags]
+@deffnx {C Function} scm_unshare (flags)
+@cindex unshare
+Disassociate parts of the process execution context.  See @command{man 2
+unshare}.
 @end deffn

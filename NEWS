@@ -18,7 +18,7 @@ Changes in 3.0.12 (since 3.0.11)
 
 ** New `scm_atfork()' C procedure
 
-** Linux support for `clone' system call
+** Linux support for `clone' and `'unshare' system calls
 
 ** `eval-in-sanbox' no longer has a continuation barrier
 

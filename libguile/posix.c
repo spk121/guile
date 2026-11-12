@@ -2862,19 +2862,6 @@ scm_init_posix ()
 #ifdef AT_EACCESS
   scm_c_define ("AT_EACCESS", scm_from_int (AT_EACCESS));
 #endif
-#ifdef __linux__
-  scm_c_define ("CLONE_FILES", scm_from_ulong (CLONE_FILES));
-  scm_c_define ("CLONE_FS", scm_from_ulong (CLONE_FS));
-  scm_c_define ("CLONE_NEWCGROUP", scm_from_ulong (CLONE_NEWCGROUP));
-  scm_c_define ("CLONE_NEWIPC", scm_from_ulong (CLONE_NEWIPC));
-  scm_c_define ("CLONE_NEWNET", scm_from_ulong (CLONE_NEWNET));
-  scm_c_define ("CLONE_NEWNS", scm_from_ulong (CLONE_NEWNS));
-  scm_c_define ("CLONE_NEWPID", scm_from_ulong (CLONE_NEWPID));
-  scm_c_define ("CLONE_NEWTIME", scm_from_ulong (CLONE_NEWTIME));
-  scm_c_define ("CLONE_NEWUSER", scm_from_ulong (CLONE_NEWUSER));
-  scm_c_define ("CLONE_NEWUTS", scm_from_ulong (CLONE_NEWUTS));
-  scm_c_define ("CLONE_SYSVSEM", scm_from_ulong (CLONE_SYSVSEM));
-#endif /* __linux__ */
 
 #include "cpp-SIG.c"
 #include "posix.x"
