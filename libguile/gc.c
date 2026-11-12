@@ -466,7 +466,7 @@ scm_storage_prehistory ()
 #endif
 
   /* We manually do our own fork handlers calling.  */
-  GC_set_handle_fork (-1);
+  GC_set_handle_fork (0);
 
   handlers.prepare = GC_atfork_prepare;
   handlers.parent = GC_atfork_parent;
