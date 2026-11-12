@@ -75,3 +75,23 @@
   (pass-if-exception "wrong flags"
       exception:out-of-range
     (clone -1)))
+
+;;;
+;;; unshare
+;;;
+
+(with-test-prefix "unshare"
+
+  (pass-if-equal "NEWUSER"
+      EXIT_SUCCESS
+    (let ((cpid (primitive-fork)))
+      (cond
+       ((zero? cpid)
+        (with-exception-handler
+            (lambda (exn)
+              (primitive-_exit EXIT_FAILURE))
+          (lambda ()
+            (unshare CLONE_NEWUSER)
+            (primitive-_exit EXIT_SUCCESS))))
+       (else
+        (cdr (waitpid cpid)))))))
