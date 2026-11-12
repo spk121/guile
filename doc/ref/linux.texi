@@ -48,4 +48,7 @@ As an example, to create a child process in new user and network namespaces:
 @cindex unshare
 Disassociate parts of the process execution context.  See @command{man 2
 unshare}.
+
+Note that due to the nature of the garbage collector works, flags
+requiring a single thread should only be used in forked children.
 @end deffn
