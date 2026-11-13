@@ -98,7 +98,7 @@
                        tag)
                     ...)))))))))
 
-(define-tags immediate-tags
+(define-tags immediate-tags             ;define visit-immediate-tags
   ;;                                    321076543210    321076543210
   (fixnum           fixnum?                     #b11            #b10)
   (heap-object      heap-object?               #b111           #b000)
@@ -121,7 +121,7 @@
   (false+nil        false?            #b111011111111  #b000000000100)
   (null+false+nil   nil?              #b110011111111  #b000000000100))
 
-(define-tags heap-tags
+(define-tags heap-tags                  ;define visit-heap-tags
   ;;                                                  321076543210         321076543210
   (pair                 pair?                                  #b1                  #b0)
   (struct               struct?                              #b111                #b001)
