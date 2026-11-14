@@ -894,7 +894,7 @@ enum scm_tc8_tags
 #elif defined(__GNUC__)
 # define scm_i_compiler_barrier() __asm__ __volatile__ ("" : : : "memory")
 #else
-# define scm_remember_upto_here_1 (SCM_BOOL_F)
+# define scm_i_compiler_barrier() scm_remember_upto_here_1 (SCM_BOOL_F)
 #endif
 
 /* Thread-local storage (TLS).  */
