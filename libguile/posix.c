@@ -212,7 +212,7 @@ char *getlogin (void);
   static inline SCM                             \
   name (type x)                                 \
   {                                             \
-    if (SCM_IS_TYPE_SIGNED (type))              \
+    if (TYPE_SIGNED (type))                     \
       return scm_from_int64 (x);                \
     return scm_from_uint64 (x);                 \
   }
