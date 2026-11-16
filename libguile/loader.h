@@ -37,10 +37,16 @@
 /* The word size marker in objcode.  */
 #define SCM_OBJCODE_WORD_SIZE  SCM_CPP_STRINGIFY (SIZEOF_VOID_P)
 
+/* A Guile whose bytecode version is MAJOR.MINOR can load bytecode
+   written by any previous Guile in that series, i.e. MAJOR.[0,MINOR].
+   It writes bytecode with version MAJOR.MINOR.  If ever bytecode or
+   behavior is added, bump MINOR, to prevent older Guile from being
+   confused.  */
+
 /* Major and minor versions must be single characters. */
 #define SCM_OBJCODE_MAJOR_VERSION 4
 #define SCM_OBJCODE_MINIMUM_MINOR_VERSION 2
-#define SCM_OBJCODE_MINOR_VERSION 7
+#define SCM_OBJCODE_MINOR_VERSION 8
 #define SCM_OBJCODE_MAJOR_VERSION_STRING        \
   SCM_CPP_STRINGIFY(SCM_OBJCODE_MAJOR_VERSION)
 #define SCM_OBJCODE_MINOR_VERSION_STRING        \
