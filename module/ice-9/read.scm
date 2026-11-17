@@ -245,6 +245,8 @@
   ;; We keep track of the location of the currently read expression with
   ;; global variables because they are only read on error path and so we
   ;; want to avoid register allocation pressure for the happy path.
+  ;;
+  ;; Be careful, BODY should return a single value.
   (define-syntax-rule (with-position l c body)
     (let ((l* linum)
           (c* column))
@@ -1061,7 +1063,7 @@ WARNING: Consider using extended symbols notation: #{~A}#\n"
        ((and (eqv? ch #\|) (eqv? (peek) #\#))
         ;; Done.
         (next)
-        (values))
+        #t)
        ((and (eqv? ch #\#) (eqv? (peek) #\|))
         ;; A nested comment.
         (next)
