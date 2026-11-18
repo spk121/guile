@@ -48,15 +48,20 @@
                           (user-namespace-supported?)
                           (unprivileged-user-namespace-supported?))
                      (throw 'unsupported)))
-    (pass-if "basic usage"
-      (match (socketpair AF_UNIX SOCK_STREAM 0)
-        ((parent . child)
-         (match (catch #t
-                       (lambda () (clone (logior CLONE_NEWUSER CLONE_NEWNET)))
-                       (lambda ex
-                         (when (= EPERM (system-error-errno ex))
-                           (throw 'unsupported))
-                         (apply throw ex)))
+    (match (socketpair AF_UNIX SOCK_STREAM 0)
+      ((parent . child)
+       (let ((pid #f))
+         (pass-if "cloning"
+           (catch #t
+                  (lambda ()
+                    (set! pid (clone (logior CLONE_NEWUSER CLONE_NEWNET)))
+                    #t)
+                  (lambda ex
+                    (when (= EPERM (system-error-errno ex))
+                      (throw 'unsupported))
+                    (apply throw ex))))
+         (match pid
+           (#f #f)
            (0
             (read-line child)
             (primitive-exit 0))
@@ -69,10 +74,9 @@
                    (child-pidns-ino (pid-ns-ino child "pid")))
               (display "ok\r\n" parent)
               (close parent)
-              (and
-               (not (= parent-userns-ino child-userns-ino))
-               (not (= parent-netns-ino child-netns-ino))
-               (= parent-pidns-ino child-pidns-ino)))))))))
+              (pass-if (not (= parent-userns-ino child-userns-ino)))
+              (pass-if (not (= parent-netns-ino child-netns-ino)))
+              (pass-if-equal parent-pidns-ino child-pidns-ino))))))))
 
   (pass-if-exception "wrong flags"
       exception:out-of-range
