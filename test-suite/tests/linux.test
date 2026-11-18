@@ -81,17 +81,21 @@
 ;;;
 
 (with-test-prefix "unshare"
-
-  (pass-if-equal "NEWUSER"
-      EXIT_SUCCESS
-    (let ((cpid (primitive-fork)))
-      (cond
-       ((zero? cpid)
-        (with-exception-handler
-            (lambda (exn)
-              (primitive-_exit EXIT_FAILURE))
-          (lambda ()
-            (unshare CLONE_NEWUSER)
-            (primitive-_exit EXIT_SUCCESS))))
-       (else
-        (cdr (waitpid cpid)))))))
+  (let* ((unsupported 77) ;; cf. standalone tests
+         (result (let ((cpid (primitive-fork)))
+                   (cond
+                    ((zero? cpid)
+                     (catch #t
+                            (lambda ()
+                              (unshare CLONE_NEWUSER)
+                              (primitive-_exit EXIT_SUCCESS))
+                            (lambda exn
+                              (when (= EPERM (system-error-errno exn))
+                                (primitive-_exit unsupported))
+                              (primitive-_exit EXIT_FAILURE))))
+                    (else
+                     (cdr (waitpid cpid)))))))
+    (pass-if-equal "NEWUSER" EXIT_SUCCESS
+      (if (= (status:exit-val result) unsupported)
+          (throw 'unsupported)
+          result))))
