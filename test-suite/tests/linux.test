@@ -51,7 +51,12 @@
     (pass-if "basic usage"
       (match (socketpair AF_UNIX SOCK_STREAM 0)
         ((parent . child)
-         (match (clone (logior CLONE_NEWUSER CLONE_NEWNET))
+         (match (catch #t
+                       (lambda () (clone (logior CLONE_NEWUSER CLONE_NEWNET)))
+                       (lambda ex
+                         (when (= EPERM (system-error-errno ex))
+                           (throw 'unsupported))
+                         (apply throw ex)))
            (0
             (read-line child)
             (primitive-exit 0))
