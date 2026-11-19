@@ -568,8 +568,15 @@
         '(0 42 42 0)
       (let* ((size   (sizeof (list int64 uint8)))
              (bv     (make-bytevector (* 2 size) 0)))
-        (write-c-struct bv (sizeof int64) ((42 int64) (42 uint8)))
+        (write-c-struct bv (sizeof int64) ((42 uint8) (42 int64)))
         (read-c-struct bv 0 ((a int64) (b uint8) (c int64) (d uint8)) list)))
+
+    (pass-if-equal "write-c-struct with offset/big"
+        '(0 42 42 0)
+      (let* ((size   (sizeof (list int64 uint8)))
+             (bv     (make-bytevector (* 2 size) 0)))
+        (write-c-struct bv (sizeof int64) ((42 uint8) (42 int64)) 'big)
+        (read-c-struct bv 0 ((a int64) (b uint8) (c int64) (d uint8)) list 'big)))
 
     (pass-if-exception "write-c-struct with too-small bytevector"
         exception:miscellaneous-error
