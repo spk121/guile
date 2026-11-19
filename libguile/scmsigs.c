@@ -1,4 +1,4 @@
-/* Copyright 1995-2002, 2004, 2006-2009, 2011, 2013-2014, 2017-2018, 2023-2024
+/* Copyright 1995-2002, 2004, 2006-2009, 2011, 2013-2014, 2017-2018, 2023-2024, 2026
      Free Software Foundation, Inc.
 
    This file is part of Guile.
@@ -257,6 +257,10 @@ signal_delivery_thread (void *data)
 static void*
 run_signal_delivery_thread (void *arg)
 {
+#if HAVE_PTHREAD_SETNAME_NP
+  pthread_setname_np (pthread_self (), "guile-signal");
+#endif
+
   return scm_with_guile (signal_delivery_thread, arg);
 }
 

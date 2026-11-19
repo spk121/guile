@@ -1,4 +1,4 @@
-/* Copyright 2012-2014,2018-2020,2022,2025
+/* Copyright 2012-2014,2018-2020,2022,2025-2026
      Free Software Foundation, Inc.
 
    This file is part of Guile.
@@ -298,6 +298,13 @@ run_finalization_thread (void *arg)
 {
   scm_atomic_set_pointer ((void **) &finalizer_thread,
                           (void *) pthread_self ());
+
+#if HAVE_PTHREAD_SETNAME_NP
+  /* Note: On Linux this uses prctl(2) PR_SET_NAME and the name
+     including trailing zero must be at most 16 bytes, which it is.  */
+  pthread_setname_np (pthread_self (), "guile-finalizer");
+#endif
+
   void *res = scm_with_guile (finalization_thread_proc, arg);
   scm_atomic_set_pointer ((void **) &finalizer_thread, NULL);
   return res;

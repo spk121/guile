@@ -1277,12 +1277,13 @@ case "$with_threads" in
     #         all; specific to MacOS X
     #     pthread_attr_get_np - "np" meaning "non portable" says it
     #         all; specific to FreeBSD
+    #     pthread_setname_np - likewise, "non portable"
     #     pthread_sigmask - not available on mingw
     #     pthread_cancel - not available on Android (Bionic libc)
     #
     AC_CHECK_FUNCS([pthread_attr_getstack pthread_getattr_np		\
       pthread_get_stackaddr_np pthread_attr_get_np pthread_sigmask	\
-      pthread_cancel])
+      pthread_cancel pthread_setname_np])
 
     # Apple Silicon JIT code arena needs to be unprotected before writing.
     AC_CHECK_FUNCS([pthread_jit_write_protect_np])
