@@ -36,11 +36,13 @@
                                     get-string-n)
   #:use-module (srfi srfi-1)
   #:use-module (srfi srfi-9)
-  #:use-module (ice-9 match)
   #:use-module (ice-9 colors)
+  #:use-module (ice-9 match)
   #:use-module (system syntax)
   #:export (*current-warning-port*
             *current-warning-prefix*
+            current-diagnostic-flags
+            default-diagnostic-flags
             warning
 
             warning-type? warning-type-name warning-type-description
@@ -92,6 +94,29 @@
 (define *current-warning-prefix*
   ;; Prefix string when emitting a warning.
   (make-fluid ";;; "))
+
+(define default-diagnostic-flags
+  (make-parameter '(colors hyperlink note pretty-source)))
+
+;;; Control how diagnostic messages are printed.
+(define current-diagnostic-flags
+  (make-parameter (default-diagnostic-flags)))
+
+(define (diagnostic-flag? flag)
+  (let ((flags (current-diagnostic-flags)))
+    (and (list? flags) (memq flag flags) #t)))
+
+(define (make-colorizer* . args)
+  (or
+   (and (diagnostic-flag? 'colors)
+        (apply make-colorizer args))
+   (lambda (str . rest) str)))
+
+(define (make-hyperlinker* . args)
+  (or
+   (and (diagnostic-flag? 'hyperlink)
+        (apply make-hyperlinker args))
+   (lambda (name . rest) name)))
 
 (define-record-type <warning-type>
   (make-warning-type name description printer)
@@ -219,14 +244,15 @@
 ;;; It might fail but we don't want any exception to clobber the actual
 ;;; message.
 (define (try-emit-source-line port colorize location source-printer)
-  (false-if-exception
-   (match location
-     (#(filename linum column)
-      (read-expr=>
-       filename linum column
-       (lambda (line expr)
-         (source-printer port colorize linum column line expr))))
-     (_ #f))))
+  (when (diagnostic-flag? 'pretty-source)
+    (false-if-exception
+     (match location
+       (#(filename linum column)
+        (read-expr=>
+         filename linum column
+         (lambda (line expr)
+           (source-printer port colorize linum column line expr))))
+       (_ #f)))))
 
 (define (bolderize colorize args)
   (define (->string x)
@@ -243,8 +269,8 @@
                switch
                location
                (source-print? #t))
-  (let ((colorize (make-colorizer port))
-        (hyperlinkize (make-hyperlinker port)))
+  (let ((colorize (make-colorizer* port))
+        (hyperlinkize (make-hyperlinker* port)))
     (format port "~@[~a~]~@[~a: ~]~a: ~? ~@[[~a]~]\n"
             (fluid-ref *current-warning-prefix*)
             (and location (pretty-location location colorize hyperlinkize))
@@ -260,15 +286,16 @@
                (args '())
                location
                (print-source? #t))
-  (let ((colorize (make-colorizer port))
-        (hyperlinkize (make-hyperlinker port)))
-    (format port "~@[~a: ~]~a: ~?\n"
-            (and location (pretty-location location colorize hyperlinkize))
-            (colorize "note" (color cyan-fg bold))
-            fmt
-            (bolderize colorize args))
-    (when (and print-source? location)
-      (try-emit-source-line port colorize location source-printer/note))))
+  (when (diagnostic-flag? 'note)
+    (let ((colorize (make-colorizer* port))
+           (hyperlinkize (make-hyperlinker* port)))
+       (format port "~@[~a: ~]~a: ~?\n"
+               (and location (pretty-location location colorize hyperlinkize))
+               (colorize "note" (color cyan-fg bold))
+               fmt
+               (bolderize colorize args))
+       (when (and print-source? location)
+         (try-emit-source-line port colorize location source-printer/note)))))
 
 ;;; Try to read an expression at LOCATION and call PROC with the line
 ;;; containing with the expression and the expression.  Otherwise,
@@ -437,7 +464,7 @@ import."
 
          (arity-mismatch
           "report procedure arity mismatches (wrong number of arguments)"
-          ,(lambda* (port location name certain? def-location)
+          ,(lambda* (port location name certain? #:optional def-location)
              (warn port
                    (if certain?
                        "wrong number of arguments to `~a'"

@@ -141,7 +141,15 @@
                 (lambda (opt name arg result)
                   (if (assoc-ref result 'target)
                       (fail "`--target' option cannot be specified more than once")
-                      (alist-cons 'target arg result))))))
+                      (alist-cons 'target arg result))))
+        (option '("diagnostic-flags") #f #t
+                (lambda (opt name arg result)
+                  (alist-cons
+                   'diagnostic-flags
+                   (or
+                    (and arg (map string->symbol (string-split arg #\,)))
+                    '())
+                   result)))))
 
 (define (parse-args args)
   "Parse argument list @var{args} and return an alist with all the relevant
@@ -161,7 +169,8 @@ options."
                (cload-path)
                (warning-level . ,(default-warning-level))
                (optimization-level . ,(default-optimization-level))
-               (warnings unsupported-warning))))
+               (warnings unsupported-warning)
+               (diagnostic-flags . ,(default-diagnostic-flags)))))
 
 (define (show-version)
   (format #t "compile (GNU Guile) ~A~%" (version))
@@ -220,7 +229,8 @@ There is NO WARRANTY, to the extent permitted by law.~%"))
 	 (input-files     (assoc-ref options 'input-files))
 	 (output-file     (assoc-ref options 'output-file))
 	 (load-path       (assoc-ref options 'load-path))
-         (cload-path      (assoc-ref options 'cload-path)))
+         (cload-path      (assoc-ref options 'cload-path))
+         (diagnostic-flags (assoc-ref options 'diagnostic-flags)))
     (when (or help? (null? input-files))
       (format #t "Usage: compile [OPTION] FILE...
 Compile each Guile source file FILE into a Guile object.
@@ -244,6 +254,12 @@ Compile each Guile source file FILE into a Guile object.
                                adapted for specific Scheme standards; see
                                \"R6RS Support\" and \"R7RS Support\" in the
                                manual, for full details
+
+  --diagnostic-flags[=FLAGS]   set the FLAGS for diagnostic messages; usage
+                               example `--diagnostic-flags=colors,note'; if
+                               FLAGS is omitted, then disable all diagnostic
+                               features; flags are: colors, hyperlink, note,
+                               pretty-source
 
   -f, --from=LANG              specify a source language other than `scheme'
   -t, --to=LANG                specify a target language other than `bytecode'
@@ -287,16 +303,19 @@ Report bugs to <~A>.~%"
     (for-each (lambda (file)
                 (format #t "wrote `~A'\n"
                         (with-fluids ((*current-warning-prefix* ""))
-                          (with-target target
-                            (lambda ()
-                              (compile-file
-                               file
-                               #:output-file output-file
-                               #:from from
-                               #:to to
-                               #:warning-level warning-level
-                               #:optimization-level optimization-level
-                               #:opts compile-opts))))))
+                            (with-target target
+                              (lambda ()
+                                (compile-file
+                                 file
+                                 #:output-file output-file
+                                 #:from from
+                                 #:to to
+                                 #:warning-level warning-level
+                                 #:optimization-level optimization-level
+                                 #:opts
+                                 (cons*
+                                  #:diagnostic-flags diagnostic-flags
+                                  compile-opts)))))))
               input-files)))
 
 (define main compile)

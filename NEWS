@@ -11,6 +11,15 @@ Changes in 3.0.12 (since 3.0.11)
 
 ** Prettify compiler warnings à la GCC
 
+  Also diagnostic outputs can be controlled with the
+  `current-diagnostic-flags' parameter or with the
+  `--diagnostic-flags=FLAGS' when using `guild'.  When invoking the
+  toolchain directly, the prefered way is to pass:
+
+    #:opts #(#:diagnostic-flags #(flags ...))
+
+  instead of relying on `current-diagnostic-flags'.
+
 ** Circular imports that lead to `unbound-variable' are now better reported
   (<https://codeberg.org/guile/guile/issues/250>)
 

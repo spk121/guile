@@ -217,15 +217,29 @@
 ;;;
 
 (define (compute-analyzer lang warning-level opts)
+
+  (define diagnostic-flags
+    (apply (lambda* (#:key (diagnostic-flags (default-diagnostic-flags)) #:allow-other-keys)
+             diagnostic-flags)
+           opts))
+
   (level-validator warning-level)
+
   (match (language-analyzer lang)
     (#f (lambda (exp env) (values)))
-    (proc (proc warning-level
-                (let lp ((opts opts))
-                  (match opts
-                    (() '())
-                    ((#:warnings warnings . _) warnings)
-                    ((_ _ . opts) (lp opts))))))))
+    (proc
+     (define analyzer
+       (proc warning-level
+             (let lp ((opts opts))
+               (match opts
+                 (() '())
+                 ((#:warnings warnings . _) warnings)
+                 ((_ _ . opts) (lp opts))))))
+     (define (analyzer-with-diagnostic-flags . args)
+       (parameterize ((current-diagnostic-flags diagnostic-flags))
+         (apply analyzer args)))
+
+     analyzer-with-diagnostic-flags)))
 
 (define (compute-lowerer lang optimization-level opts)
   (level-validator optimization-level)

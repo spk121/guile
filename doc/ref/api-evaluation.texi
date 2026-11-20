@@ -740,6 +740,33 @@ Compile in an environment whose default bindings, reader options, and
 load paths are adapted for specific Scheme standards.  @xref{R6RS
 Support}, and @xref{R7RS Support}.
 
+@item --diagnostic-flags@var{[=FLAGS]}
+Set the diagnostic flags to @var{FLAGS}.  This allows to fine-tune how
+diagnostic messages are printed.  If @var{FLAGS} is omitted, then all
+diagnostic features are disabled.  This can be useful in situation
+where you want the output to be reproducible and easily parsable.
+
+The following flags are possible:
+
+@table @code
+@item colors
+Add colors to the output.  Colors is only added if the
+@code{current-color-policy} is either @code{always} or it is
+@code{auto} and the output port is a terminal and the environment
+variable @code{NO_COLOR} is not set or is the empty string.
+
+@item hyperlink
+Add clickable hyperlinks for source filenames.  This is governed by the
+same policy as with the @code{colors} feature.
+
+@item note
+Add notes as part of diagnostics when possible.  Notes are intented to
+give hints about diagnostics.
+
+@item pretty-source
+Try to print a pretty source location when possible.
+@end table
+
 @item -f @var{lang}
 @itemx --from=@var{lang}
 Use @var{lang} as the source language of @var{file}.  If this option is omitted,
@@ -811,6 +838,11 @@ is 2.
 @end deffn
 @deffn {Scheme Parameter} default-warning-level
 The default warning level, as an integer from 0 to 9.  The default is 1.
+@end deffn
+
+@deffn {Scheme Parameter} default-diagnostic-flags
+The default diagnostic flags, as a list of symbols.  The default is
+@code{(colors hyperlink note pretty-source)}.
 @end deffn
 
 @xref{Parameters}, for more on how to set parameters.
