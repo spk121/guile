@@ -41,21 +41,6 @@ but now it expands to:
 
 which is legal.
 
-** Quote characters in read symbols are now deprecated
-
-Warnings will be emitted by the reader when encountering symbols like:
-
-  - a'bc
-  - 123'b
-
-this does not impact extended symbols like:
-
-  - '#{a'bc}#
-  - |a'bc|
-
-Quote characters will be illegal in symbols, other than extended ones,
-in next stable series.
-
 ** Compact layout for syntax object
 
 This statically reduce the heap usage of read-syntax by 40%.

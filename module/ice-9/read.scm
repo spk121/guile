@@ -301,57 +301,23 @@
   (define (read-token ch)
     (take-until ch delimiter?))
 
-  ;; Like read-token, but return two values.
-  ;;
-  ;;  1. The same value that would be returned from read-token
-  ;;
-  ;;  2. Either #t or #f if the first returned value contains a quote
-  ;;  (') character.
-  ;;
-  ;; This is used as part of a deprecating phase where the quote
-  ;; character is not valid in symbols, except extended ones.
-  ;;
-  ;; FIXME:major-release: Remove the deprecation warnings and make it
-  ;; illegal to use a quote character for symbols other than extended
-  ;; ones.  This can be trivially done if the quote character is added
-  ;; as a delimiter of tokens.
-  (define (read-token* ch)
-    (define saw-quote? #f)
-    (values
-     (take-until ch (lambda (ch)
-                      (when (char=? #\' ch)
-                        (set! saw-quote? #t))
-                      (delimiter? ch)))
-     saw-quote?))
-
-  (define (warn-about-quoted-symbol sym)
-    (format (current-warning-port)
-            "WARNING: ~A:~S:~S: Quote character (') is deprecated in symbols: ~A
-WARNING: Consider using extended symbols notation: #{~A}#\n"
-            filename (maybe-1+ linum) column
-            sym sym))
-
   (define (read-mixed-case-symbol ch)
-    (call-with-values
-        (lambda () (read-token* ch))
-      (lambda (str saw-quote?)
-        (when saw-quote?
-          (warn-about-quoted-symbol str))
-        (let ((len (string-length str)))
-          (cond
-           ((and (eq? (keyword-style) keyword-style-postfix)
-                 (> len 1) (eqv? #\: (string-ref str (1- len))))
-            (let ((str (substring str 0 (1- len))))
-              (symbol->keyword
-               (string->symbol
-                (if (case-insensitive?)
-                    (string-downcase str)
-                    str)))))
-           (else
-            (string->symbol
-             (if (case-insensitive?)
-                 (string-downcase str)
-                 str))))))))
+    (let* ((str (read-token ch))
+           (len (string-length str)))
+      (cond
+       ((and (eq? (keyword-style) keyword-style-postfix)
+             (> len 1) (eqv? #\: (string-ref str (1- len))))
+        (let ((str (substring str 0 (1- len))))
+          (symbol->keyword
+           (string->symbol
+            (if (case-insensitive?)
+                (string-downcase str)
+                str)))))
+       (else
+        (string->symbol
+         (if (case-insensitive?)
+             (string-downcase str)
+             str))))))
 
   (define (read-parenthesized rdelim)
     (define (finish-curly-infix ret)
@@ -882,16 +848,12 @@ WARNING: Consider using extended symbols notation: #{~A}#\n"
            (error "Unknown # object: ~S" (string #\# ch))))))))
 
   (define (read-number ch)
-    (call-with-values
-        (lambda () (read-token* ch))
-      (lambda (str saw-quote?)
-        (or (string->number str)
-            (begin
-              (when saw-quote?
-                (warn-about-quoted-symbol str))
-              (string->symbol (if (case-insensitive?)
-                                  (string-downcase str)
-                                  str)))))))
+    (let ((str (read-token ch)))
+      (or (string->number str)
+          (string->symbol
+           (if (case-insensitive?)
+               (string-downcase str)
+               str)))))
 
   (define (read-expr* ch)
     (case ch
