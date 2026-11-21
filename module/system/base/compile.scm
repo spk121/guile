@@ -219,9 +219,11 @@
 (define (compute-analyzer lang warning-level opts)
 
   (define diagnostic-flags
-    (apply (lambda* (#:key (diagnostic-flags (default-diagnostic-flags)) #:allow-other-keys)
-             diagnostic-flags)
-           opts))
+    (let lp ((opts opts))
+      (match opts
+        (() (default-diagnostic-flags))
+        ((#:diagnostic-flags flags . _) flags)
+        ((_ _ . opts) (lp opts)))))
 
   (level-validator warning-level)
 
