@@ -1915,6 +1915,23 @@ scm_threads_prehistory (void *base)
   guilify_self_1 ((struct GC_stack_base *) base, 0);
 }
 
+void scm_i_set_this_thread_name (const char *name)
+{
+  (void) name;
+
+  /* This is a best effort of setting the current thread name.  */
+#if HAVE_PTHREAD_SETNAME_NP
+# if defined (__linux__) || defined (__FreeBSD__)
+  (void) pthread_setname_np (pthread_self (), name);
+#elif defined (__APPLE__)
+  (void) pthread_setname_np (name);
+#elif defined (__NetBSD__)
+  (void) pthread_setname_np (pthread_self (), "%s", (void*) name);
+# else
+# endif
+#endif
+}
+
 scm_t_bits scm_tc16_thread;
 scm_t_bits scm_tc16_mutex;
 scm_t_bits scm_tc16_condvar;

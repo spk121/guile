@@ -257,9 +257,7 @@ signal_delivery_thread (void *data)
 static void*
 run_signal_delivery_thread (void *arg)
 {
-#if HAVE_PTHREAD_SETNAME_NP
-  pthread_setname_np (pthread_self (), "guile-signal");
-#endif
+  scm_i_set_this_thread_name ("guile-signal");
 
   return scm_with_guile (signal_delivery_thread, arg);
 }

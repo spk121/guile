@@ -299,11 +299,9 @@ run_finalization_thread (void *arg)
   scm_atomic_set_pointer ((void **) &finalizer_thread,
                           (void *) pthread_self ());
 
-#if HAVE_PTHREAD_SETNAME_NP
   /* Note: On Linux this uses prctl(2) PR_SET_NAME and the name
      including trailing zero must be at most 16 bytes, which it is.  */
-  pthread_setname_np (pthread_self (), "guile-finalizer");
-#endif
+  scm_i_set_this_thread_name ("guile-finalizer");
 
   void *res = scm_with_guile (finalization_thread_proc, arg);
   scm_atomic_set_pointer ((void **) &finalizer_thread, NULL);
