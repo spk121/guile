@@ -588,22 +588,42 @@
   (define all-threads
     (@ (ice-9 threads) all-threads))
 
+  (define max-depth 2)
+
+  ;; This is a thin wrapper around `primitive-fork' to avoid a potential
+  ;; fork bomb.
+  (define primitive-fork*
+    (let ((depth 0))
+      (lambda ()
+        (cond
+         ((< depth max-depth)
+          (let ((cpid (primitive-fork)))
+            (when (zero? cpid)
+              (set! depth (1+ depth)))
+            cpid))
+         (else
+          (primitive-_exit EXIT_FAILURE))))))
+
   (define (spawn N)
     (unless (zero? N)
-      (let ((cpid (primitive-fork)))
+      (let ((cpid (primitive-fork*)))
         (cond
          ((zero? cpid)
-          (sigaction SIGINT (const #t)) ;the signal delivery thread is
+          (with-exception-handler
+              (lambda (exn)
+                (primitive-_exit EXIT_FAILURE))
+            (lambda ()
+              (sigaction SIGINT (const #t)) ;the signal delivery thread is
                                         ;spawned on first sigaction.
-          (let ((cpid (primitive-fork)))
-            (call-with-new-thread (lambda () (pause)))
-            (primitive-exit
-             (or
-              (and
-               (if (zero? cpid) #t (zero? (cdr (waitpid cpid)))) ;child succeed
-               (= (length (all-threads)) (if (provided? 'threads) 2 1)) ;this thread + dummy thread
-               EXIT_SUCCESS)
-              EXIT_FAILURE))))
+              (let ((cpid (primitive-fork*)))
+                (call-with-new-thread (lambda () (pause)))
+                (primitive-exit
+                 (or
+                  (and
+                   (if (zero? cpid) #t (zero? (cdr (waitpid cpid)))) ;child succeed
+                   (= (length (all-threads)) (if (provided? 'threads) 2 1)) ;this thread + dummy thread
+                   EXIT_SUCCESS)
+                  EXIT_FAILURE))))))
          (else
           (spawn (1- N)))))))
 
