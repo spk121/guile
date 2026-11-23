@@ -60,27 +60,32 @@ scm_atomic_ref_pointer (void **loc)
 static inline uintmax_t
 scm_atomic_ref_uintmax (uintmax_t *loc)
 {
-  return atomic_load (loc);
+  atomic_uintmax_t *a_loc = (atomic_uintmax_t *) loc;
+  return (uintmax_t) atomic_load (a_loc);
 }
 static inline int
 scm_atomic_ref_int (int *loc)
 {
-  return atomic_load (loc);
+  atomic_int *a_loc = (atomic_int *) loc;
+  return atomic_load (a_loc);
 }
 static inline void
 scm_atomic_inc_uintmax (uintmax_t *loc)
 {
-  (void) atomic_fetch_add (loc, 1);
+  atomic_uintmax_t *a_loc = (atomic_uintmax_t *) loc;
+  (void) atomic_fetch_add (a_loc, 1);
 }
 static inline void
 scm_atomic_dec_uintmax (uintmax_t *loc)
 {
-  (void) atomic_fetch_add (loc, -1);
+  atomic_uintmax_t *a_loc = (atomic_uintmax_t *) loc;
+  (void) atomic_fetch_add (a_loc, -1);
 }
 static inline void
 scm_atomic_set_int (int *loc, int val)
 {
-  atomic_store (loc, val);
+  atomic_int *a_loc = (atomic_int *) loc;
+  atomic_store (a_loc, val);
 }
 static inline void
 scm_atomic_set_scm (SCM *loc, SCM val)
