@@ -39,6 +39,7 @@
   #:use-module (srfi srfi-1)
   #:use-module (srfi srfi-13)
   #:use-module (srfi srfi-37)
+  #:use-module (ice-9 exceptions)
   #:use-module (ice-9 format)
   #:use-module (ice-9 match)
   #:export (compile))
@@ -87,6 +88,13 @@
 
         (option '(#\W "warn") #t #f
                 (lambda (opt name arg result)
+
+                  (define (add-warning warning result)
+                    (let ((warnings (assoc-ref result 'warnings)))
+                      (alist-cons 'warnings
+                                  (cons warning warnings)
+                                  (alist-delete 'warnings result))))
+
                   (match arg
                     ("help"
                      (show-warning-help)
@@ -98,10 +106,44 @@
                        (alist-cons 'warning-level n
                                    (alist-delete 'warning-level result))))
                     (_
-                     (let ((warnings (assoc-ref result 'warnings)))
-                       (alist-cons 'warnings
-                                   (cons (string->symbol arg) warnings)
-                                   (alist-delete 'warnings result)))))))
+                     (cond
+                      ((and (eqv? name #\W) (string=? "fatal-errors" arg))
+                       (alist-cons 'fatal-errors
+                                   1
+                                   result))
+                      ((and (eqv? name #\W) (string-prefix? "fatal-errors=" arg))
+                       (let* ((value (substring arg (string-length "fatal-errors=")))
+                              (n (string->number value)))
+                         (if (and (number? n) (positive? n))
+                             (alist-cons 'fatal-errors
+                                         n
+                                         result)
+                             (raise-exception
+                              (make-exception
+                               (make-external-error)
+                               (make-exception-with-origin (program-arguments))
+                               (make-exception-with-irritants
+                                `(#:arg ,(format #f "-W~A" arg)
+                                  #:value ,value))
+                               (make-exception-with-message
+                                "ARG is expecting to receive a positive number but got VALUE."))))))
+                      ((and (eqv? name #\W) (string-prefix? "no-error=" arg))
+                       (let ((werror (string->symbol (substring arg (string-length "no-error="))))
+                             (werrors (assoc-ref result 'werrors)))
+                         (alist-cons 'werrors
+                                     (acons werror #f werrors)
+                                     result)))
+                      ((and (eqv? name #\W) (string-prefix? "error=" arg))
+                       (let ((werror (string->symbol (substring arg (string-length "error="))))
+                             (werrors (assoc-ref result 'werrors)))
+                         (alist-cons 'werrors
+                                     (acons werror #t werrors)
+                                     (add-warning werror result))))
+                      ((and (eqv? name #\W) (string=? "error" arg))
+                       (alist-cons 'werrors* #t
+                                   (alist-cons 'werrors '() result)))
+                      (else
+                       (add-warning (string->symbol arg) result)))))))
 
 	(option '(#\O "optimize") #t #f
 		(lambda (opt name arg result)
@@ -170,6 +212,9 @@ options."
                (warning-level . ,(default-warning-level))
                (optimization-level . ,(default-optimization-level))
                (warnings unsupported-warning)
+               (werrors . ())
+               (werrors* . #f)
+               (fatal-errors . 0)
                (diagnostic-flags . ,(default-diagnostic-flags)))))
 
 (define (show-version)
@@ -230,6 +275,9 @@ There is NO WARRANTY, to the extent permitted by law.~%"))
 	 (output-file     (assoc-ref options 'output-file))
 	 (load-path       (assoc-ref options 'load-path))
          (cload-path      (assoc-ref options 'cload-path))
+         (werrors          (assoc-ref options 'werrors))
+         (werrors*         (assoc-ref options 'werrors*))
+         (fatal-errors     (assoc-ref options 'fatal-errors))
          (diagnostic-flags (assoc-ref options 'diagnostic-flags)))
     (when (or help? (null? input-files))
       (format #t "Usage: compile [OPTION] FILE...
@@ -246,6 +294,14 @@ Compile each Guile source file FILE into a Guile object.
 
   -W, --warn=WARNING           emit warnings of type WARNING; use `--warn=help'
                                for a list of available warnings
+  -Werror[=WARNING]            promote WARNING into an error; if WARNING is
+                               omitted, promote all enabled warnings to errors;
+                               implies `-WWARNING'
+  -Wno-error=WARNING           do not promote WARNING into error; does nothing if
+                               WARNING is not enabled
+  -Wfatal-errors[=N]           stop compiling as soon as N errors were
+                               encountered; if omitted, stop after the first
+                               error
   -O, --optimize=OPT           specify optimization passes to run; use `-Ohelp'
                                for a list of available optimizations
 
@@ -300,9 +356,38 @@ Report bugs to <~A>.~%"
       (lambda args
         (fail "interrupted by the user")))
 
+    (define error-encountered 0)
+
+    (define (warning-context next type location . args)
+
+      (define (promote-to-error?)
+        (match (assoc type werrors)
+          ((type . bool)
+           bool)
+          (#f werrors*)))
+
+      (define (fatal-error?)
+        (and (not (zero? fatal-errors))
+             (>= error-encountered fatal-errors)))
+
+      (parameterize ((promote-current-warning-to-error? (promote-to-error?)))
+        (when (promote-to-error?)
+          (set! error-encountered (1+ error-encountered)))
+        (let ((value (apply next type location args)))
+          (when (fatal-error?)
+            (format (current-error-port)
+                    "Compilation terminated due to `-Wfatal-errors=~A'\n"
+                    fatal-errors)
+            (primitive-exit EXIT_FAILURE))
+          value)))
+
+    (define current-warning-prefix
+      (fluid->parameter *current-warning-prefix*))
+
     (for-each (lambda (file)
                 (format #t "wrote `~A'\n"
-                        (with-fluids ((*current-warning-prefix* ""))
+                        (parameterize ((current-warning-prefix "")
+                                       (current-warning-context warning-context))
                             (with-target target
                               (lambda ()
                                 (compile-file
@@ -316,6 +401,10 @@ Report bugs to <~A>.~%"
                                  (cons*
                                   #:diagnostic-flags diagnostic-flags
                                   compile-opts)))))))
-              input-files)))
+              input-files)
+
+    (if (zero? error-encountered)
+        (primitive-exit EXIT_SUCCESS)
+        (primitive-exit EXIT_FAILURE))))
 
 (define main compile)

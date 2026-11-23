@@ -42,7 +42,9 @@
   #:export (*current-warning-port*
             *current-warning-prefix*
             current-diagnostic-flags
+            current-warning-context
             default-diagnostic-flags
+            promote-current-warning-to-error?
             warning
 
             warning-type? warning-type-name warning-type-description
@@ -55,6 +57,7 @@
 ;;;
 ;;; Colors
 ;;;
+(define %error-color (color red-fg bold))
 (define %warning-color (color magenta-fg bold))
 (define %note-color (color cyan-fg bold))
 
@@ -234,6 +237,9 @@
       split-expr
     print-line))
 
+(define (source-printer/error . args)
+  (apply source-printer (append args (list #:hint-color %error-color))))
+
 (define (source-printer/warning . args)
   (apply source-printer (append args (list #:hint-color %warning-color))))
 
@@ -263,23 +269,31 @@
          (colorize (->string arg) (color bold)))
        args))
 
+(define promote-current-warning-to-error?
+  (make-parameter #f))
+
 (define* (warn port fmt
                #:key
                (args '())
                switch
                location
-               (source-print? #t))
+               (source-print? #t)
+               (promote-to-error? (promote-current-warning-to-error?)))
   (let ((colorize (make-colorizer* port))
-        (hyperlinkize (make-hyperlinker* port)))
+        (hyperlinkize (make-hyperlinker* port))
+        (warning-color (if promote-to-error? %error-color %warning-color)))
     (format port "~@[~a~]~@[~a: ~]~a: ~? ~@[[~a]~]\n"
             (fluid-ref *current-warning-prefix*)
             (and location (pretty-location location colorize hyperlinkize))
-            (colorize "warning" %warning-color)
+            (colorize (if promote-to-error? "error" "warning") warning-color)
             fmt
             (bolderize colorize args)
-            (and switch (colorize switch %warning-color)))
+            (and switch (colorize switch warning-color)))
     (when (and source-print? location)
-      (try-emit-source-line port colorize location source-printer/warning))))
+      (try-emit-source-line port colorize location
+                            (if promote-to-error?
+                                source-printer/error
+                                source-printer/warning)))))
 
 (define* (note port fmt
                #:key
@@ -642,13 +656,24 @@ import."
    (else
     #f)))
 
+(define current-warning-context
+  (make-parameter #f))
+
 (define (warning type location . args)
   "Emit a warning of type TYPE for source location LOCATION (a source
 property alist) using the data in ARGS."
-  (let ((wt   (lookup-warning-type type))
-        (port (current-warning-port)))
-    (if (warning-type? wt)
-        (apply (warning-type-printer wt)
-               port (canonicalize-location location)
-               args)
-        (warning 'unsupported-warning #f type))))
+
+  (define (%warning type location . args)
+    (let ((wt (lookup-warning-type type))
+          (port (current-warning-port)))
+
+      (if (warning-type? wt)
+          (apply (warning-type-printer wt)
+                 port (canonicalize-location location)
+                 args)
+          (warning 'unsupported-warning #f type))))
+
+  (let ((context (current-warning-context)))
+    (if context
+        (apply context %warning type location args)
+        (apply %warning type location args))))

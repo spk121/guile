@@ -16,9 +16,13 @@ Changes in 3.0.12 (since 3.0.11)
   `--diagnostic-flags=FLAGS' when using `guild'.  When invoking the
   toolchain directly, the prefered way is to pass:
 
-    #:opts #(#:diagnostic-flags #(flags ...))
+    #:opts (#:diagnostic-flags (flags ...))
 
   instead of relying on `current-diagnostic-flags'.
+
+  Warnings can also be promoted to errors using the `-Werror[=WARNING]'
+  switch to `guild compile'.  Compilation can also fails using the
+  `-Wfatal-errors' switch.
 
 ** Circular imports that lead to `unbound-variable' are now better reported
   (<https://codeberg.org/guile/guile/issues/250>)

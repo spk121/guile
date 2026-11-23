@@ -723,6 +723,27 @@ Enable specific warning passes; use @code{-Whelp} for a list of
 available options.  The default is @code{-W1}, which enables a number of
 common warnings.  Pass @code{-W0} to disable all warnings.
 
+@item -Werror[=@var{warning}]
+@cindex errors, compiler
+Promote @var{warning} into an error.  This will implicitly enable the
+warning as well.  If @var{warning} is omitted, promote all warnings into
+errors.  This will not implicitly enable all warnings.
+
+When a warning is promoted to an error, the printed message can differ a
+little depending on the diagnostic flags set.  Furthermore, the
+execution of @code{guild compile} will exit with @code{EXIT_FAILURE}
+instead of @code{EXIT_SUCCESS} if any warnings promoted into errors were
+encountered during the compilation.
+
+@item -Wno-error=@var{warning}
+Demote an error to a warning.  This is the reverse of
+@code{-Werror=@var{warning}}, however this won't implicitly enable nor
+disable @var{warning}.
+
+@item -Wfatal-error[=@var{n}]
+Stop compiling as soon as @var{n} errors were encountered.  If @var{n}
+is omitted, then stop compiling on the first error encountered.
+
 @item -O @var{opt}
 @itemx --optimize=@var{opt}
 @cindex optimizations, compiler
