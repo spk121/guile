@@ -3,6 +3,7 @@
 #endif
 
 #include <errno.h>
+#include <poll.h>
 #include <sched.h>
 #include <sys/syscall.h>
 #include <unistd.h>
@@ -166,8 +167,37 @@ static void *
 do_unshare (void *arg)
 {
   struct scm_unshare *unshare_struct = arg;
+  const int flags = unshare_struct->flags;
+  const int mt_unsafe_flags = (CLONE_NEWUSER |
+                               CLONE_THREAD |
+                               CLONE_VM |
+                               CLONE_SIGHAND);
+  const int unshare_is_mt_unsafe = flags & mt_unsafe_flags;
 
-  unshare_struct->err = unshare (unshare_struct->flags);
+  int err = unshare (flags);
+
+  /* We have joined the Guile worker threads with `pthread_join' to
+     reach quiescent state.  However, it it important to understand that
+     joining the thread is done a synchronization in the kernel through
+     a wakeup to a futex word.  That wakeup is done _before_ the task is
+     removed from its namespace.  Thefore, there is a race window where
+     we have joined the thread and yet the kernel still consider that
+     the process is "multi-threaded".
+
+     Therefore, if the call to `unshare' failed, we check if its dues to
+     `EINVAL' and if there were flags that are MT unsafe.  In that case,
+     we backoff and try again.
+
+     This is not perfect.  Ideally, we would open pidfd handles with
+     `pidfd_open (gettid (), PIDFD_THREAD)' for the worker threads and
+     poll it with `POLLIN'.  */
+  if (err && (errno == EINVAL) && unshare_is_mt_unsafe)
+    {
+      (void) poll (NULL, 0, 10);
+      err = unshare (flags);
+    }
+
+  unshare_struct->err = err;
   unshare_struct->saved_errno = errno;
 
   return NULL;
