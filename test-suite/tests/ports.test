@@ -2139,6 +2139,14 @@
       "β"
     (test "UTF-8" "α" "β")))
 
+(with-test-prefix "negative positions"
+  (pass-if-equal "negative column"
+      "foo"
+      (call-with-output-string
+        (lambda (port)
+          (set-port-column! port -1)
+          (display "foo" port)))))
+
 ;;; This tests that a thread will run its asyncs while blocking on
 ;;; `port-poll'.  This is a little difficult to setup in a reproducible
 ;;; manner because we need to ensure that the thread has effectively
