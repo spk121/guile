@@ -815,7 +815,20 @@ set_element (fd_set *set, SCM *ports_ready, SCM element, int pos)
   if (fd == -1)
     *ports_ready = scm_cons (element, *ports_ready);
   else
-    FD_SET (fd, set);
+    {
+      if (SCM_UNLIKELY (!(fd < FD_SETSIZE)))
+        {
+          if (scm_is_integer (element))
+            scm_misc_error ("select", "file descriptor `~A' must less than ~A; see select(2)",
+                            scm_list_2 (element, scm_from_int (FD_SETSIZE)));
+          else
+            scm_misc_error ("select", "file descriptor of port `~A' must less than ~A; see select(2)",
+                            scm_list_2 (element, scm_from_int (FD_SETSIZE)));
+        }
+
+      FD_SET (fd, set);
+    }
+
   return fd;
 }
 
