@@ -75,6 +75,7 @@ get the relevant SRFI documents from the SRFI home page
 * SRFI-244::                    Multiple-value Definitions
 * SRFI-253::                    Data (Type-)Checking
 * SRFI-273::                    Extensions to Data (Type-)Checking
+* SRFI-282::                    Additional R7RS (Type) Predicates
 @end menu
 
 
@@ -8558,6 +8559,28 @@ not guaranteeing that.
 (check-arg (check-impl? <string>) -1) ;; error
 @end example
 @end deffn
+
+@node SRFI-282
+@subsection SRFI-282 - Additional R7RS (Type) Predicates
+@cindex SRFI-282
+
+@uref{http://srfi.schemers.org/srfi-282/srfi-282.html, SRFI-282} adds
+two more predicates to standard Scheme:
+
+@deffn {Scheme Procedure} environment? object
+Returns @code{#t} whenever given an environment @var{object}, as
+returned by @code{environment} and the like, and @code{#f} otherwise.
+Exported from @code{(srfi srfi-282 environment)} module.
+@end deffn
+
+@deffn {Scheme Procedure} parameter? object
+Returns @code{#t} whenever @var{object} is a parameter object, as
+returned by @code{make-parameter}, and @code{#f} otherwise.  Exported
+from @code{(srfi srfi-282 parameter)} module.
+@end deffn
+
+Note that each predicate resides in its own module in the interest of
+portability.  Import them separately.
 
 @c srfi-modules.texi ends here
 

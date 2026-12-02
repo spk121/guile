@@ -367,6 +367,8 @@ SOURCES =					\
   srfi/srfi-244.scm	                        \
   srfi/srfi-253.scm	                        \
   srfi/srfi-273.scm	                        \
+  srfi/srfi-282/environment.scm			\
+  srfi/srfi-282/parameter.scm			\
 						\
   statprof.scm					\
 						\
