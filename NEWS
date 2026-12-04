@@ -89,21 +89,6 @@ be removed in any release.
 
 * New interfaces and functionality
 
-** New %load-hook-with-arguments procedure
-
-This can be used in place of `%load-hook`.  Extra arguments such
-as `#:depth` are applied to the hook, exposing more details about the
-loading of modules.  More specifically, the `#:depth` keyword argument
-is used to show the depth level of the module being load in the output
-when setting `%load-verbosely-with-arguments` to #t, which makes it
-easier to inspect which module caused others to be loaded.
-
-When overriding the default `%load-hook-with-arguments` procedure, you
-should use the signature below to ensure forward compatibility:
-
-(define* (%load-hook-with-arguments file #:key (depth 0) #:allow-other-keys)
- ...)
-
 ** Guile now supports SRFI-253 and SRFI-273
 
 Guile now provides SRFI-253 (Data (Type-)Checking) value/type checking
@@ -196,15 +181,6 @@ might be in the STOPPING state in the child, leading to abort.
 
 All of these are fixed by making stronger guaranteed about worker
 threads lifetime.
-
-** `eval' does not have a continuation barrier anymore
-  (<https://codeberg.org/guile/guile/issues/290>)
-
-** getuid(2) and friends did not raise system error on invalid identities on GNU/Hurd
-  (<https://codeberg.org/guile/guile/issues/283>)
-
-** R7RS cond-expand now accept R6RS interfaces for `library'
-  (<https://codeberg.org/guile/guile/issues/78>)
 
 ** Fix flock(2) not restarting on EINTR
 
