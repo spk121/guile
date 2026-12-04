@@ -1,3 +1,9 @@
+/*
+ * SPDX-License-Identifier: LGPL-3.0-or-later
+ *
+ * SPDX-FileCopyrightText: 2026 Olivier Dion <olivier.dion@polymtl.ca>
+ */
+
 #ifdef HAVE_CONFIG_H
 # include <config.h>
 #endif
