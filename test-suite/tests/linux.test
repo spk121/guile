@@ -25,6 +25,11 @@
 ;;
 ;; clone
 ;;
+(define unavailable-set
+  (list EPERM EINVAL))
+
+(define (unavailable-error? exn)
+  (memv (system-error-errno exn) unavailable-set))
 
 (with-test-prefix "clone"
 
@@ -53,13 +58,13 @@
        (let ((pid #f))
          (pass-if "cloning"
            (catch #t
-                  (lambda ()
-                    (set! pid (clone (logior CLONE_NEWUSER CLONE_NEWNET)))
-                    #t)
-                  (lambda ex
-                    (when (= EPERM (system-error-errno ex))
-                      (throw 'unsupported))
-                    (apply throw ex))))
+             (lambda ()
+               (set! pid (clone (logior CLONE_NEWUSER CLONE_NEWNET)))
+               #t)
+             (lambda exn
+               (when (unavailable-error? exn)
+                 (throw 'unsupported))
+               (apply throw exn))))
          (match pid
            (#f #f)
            (0
@@ -96,7 +101,7 @@
                               (unshare CLONE_NEWUSER)
                               (primitive-_exit EXIT_SUCCESS))
                             (lambda exn
-                              (when (= EPERM (system-error-errno exn))
+                              (when (unavailable-error? exn)
                                 (primitive-_exit unsupported))
                               (primitive-_exit EXIT_FAILURE))))
                     (else
