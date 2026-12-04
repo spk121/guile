@@ -38,7 +38,17 @@ always represented by the same Scheme value during its lifetime, if at
 all.
 
 When this is the first thread that enters guile mode, the global state
-of Guile is initialized before calling @code{func}.
+of Guile is initialized before calling @code{func}.  Note that due to
+how the Boehm's GC (the current garbage collector used by Guile) works,
+it is better to initialize Guile with the main thread (the first one at
+process creation).  This is because the GC consider the first thread
+that do its initialization to be special.  If that thread happens to
+exit, bad things can happen.  For example, you might get the following
+error message:
+
+@quotation
+Signal delivery constantly fails...
+@end quotation
 
 The function @var{func} is called via
 @code{scm_with_continuation_barrier}; thus, @code{scm_with_guile}
