@@ -26,7 +26,7 @@
 ;; clone
 ;;
 (define unavailable-set
-  (list EPERM EINVAL))
+  (list EPERM EINVAL ENOSYS))
 
 (define (unavailable-error? exn)
   (memv (system-error-errno exn) unavailable-set))
