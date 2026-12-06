@@ -752,9 +752,14 @@
 
 
 ;;; Run a command, send some output to it, and see if it worked.
+
+;; We could have used grep for this test, but on systems without
+;; SIGPIPE, grep never exits.
 (pass-if "pipe: write"
   (let* ((filename (test-file))
-         (pipe (open-pipe (string-append "grep Mommy > " filename) "w")))
+         (awkscript
+          "awk 'BEGIN{i=1} {if (match($0,\"Mommy\")) print $0; if (i==2) exit; i++;}'")
+         (pipe (open-pipe (string-append awkscript " > " filename) "w")))
     (display "Now Jimmy lives on a mushroom cloud\n" pipe)
     (display "Mommy, why does everybody have a bomb?\n" pipe)
     (close-pipe pipe)
@@ -2044,16 +2049,23 @@
     ;; of "/dev/null".  See
     ;; <http://lists.gnu.org/archive/html/guile-devel/2012-05/msg00059.html>
     ;; for a discussion.
+    (unless (file-exists? "/dev/null")
+      ;; Filename canonicalization only works on extant files.
+      (throw 'unresolved))
     (with-load-path (cons "" (delete "/" %load-path))
       (with-fluids ((%file-port-name-canonicalization 'relative))
         (port-filename (open-input-file "/dev/null")))))
 
   (pass-if-equal "relative canonicalization with /" "dev/null"
+    (unless (file-exists? "/dev/null")
+      (throw 'unresolved))
     (with-load-path (cons "/" %load-path)
       (with-fluids ((%file-port-name-canonicalization 'relative))
         (port-filename (open-input-file "/dev/null")))))
 
   (pass-if-equal "relative canonicalization with /dev/.." "dev/null"
+    (unless (file-exists? "/dev/null")
+      (throw 'unresolved))
     (with-load-path (cons "/dev/.." %load-path)
       (with-fluids ((%file-port-name-canonicalization 'relative))
         (port-filename (open-input-file "/dev/null")))))

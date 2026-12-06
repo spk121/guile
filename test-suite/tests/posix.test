@@ -172,6 +172,8 @@
 
   (pass-if-exception "non-tty argument" exception:system-error
     ;; This used to crash in 1.8.1 and earlier.
+    (unless (defined? 'ttyname)
+      (throw 'unsupported))
     (let ((file (false-if-exception
                  (open-output-file "/dev/null"))))
       (if (not file)
@@ -201,7 +203,7 @@
 
   (pass-if-equal "AT_SYMLINK_NOFOLLOW"
       '(1 1)
-    (if (defined? 'AT_SYMLINK_NOFOLLOW)
+    (if (and (defined? 'symlink) (defined? 'AT_SYMLINK_NOFOLLOW))
         (let ((file "posix.test-utime"))
           (dynamic-wind
             (lambda ()
@@ -430,8 +432,29 @@
         (close-port (car input+output))
         (list (cdr (waitpid pid)) str))))
 
+  (pass-if-equal "awk with stdin and stdout redirects"
+      "world.\n"
+    (let* ((a+b (pipe))
+           (c+d (pipe))
+           (pid (spawn "awk" '("awk" "{print $2; exit 0;}")
+                       #:input (car a+b)
+                       #:output (cdr c+d))))
+      (close-port (car a+b))
+      (close-port (cdr c+d))
+
+      (display "Hello world.\n" (cdr a+b))
+      (close-port (cdr a+b))
+
+      (let ((str (get-string-all (car c+d))))
+        (close-port (car c+d))
+        (waitpid pid)
+        str)))
+
   (pass-if-equal "wc with stdin and stdout redirects"
       "2\n"
+    (unless (defined? 'SIGPIPE)
+      ;; This test expects a closing pipe to kill the spawned process.
+      (throw 'unsupported))
     (let* ((a+b (pipe))
            (c+d (pipe))
            (pid (spawn "wc" '("wc" "-w")

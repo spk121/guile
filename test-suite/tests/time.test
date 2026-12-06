@@ -29,7 +29,9 @@
 
   (for-each (lambda (t)
 	      (pass-if (list "in another thread after error" t)
-		(or (provided? 'threads) (throw 'unsupported))
+		(unless (and (provided? 'threads)
+                             (defined? 'alarm))
+                  (throw 'unsupported))
 
 		(alarm 5)
 		(false-if-exception (gmtime t))
@@ -277,6 +279,7 @@
       (false-if-exception (strptime "%s" "0")))
 
     (pass-if "gmtoff on GMT"
+      (unless (defined? 'strptime) (throw 'unsupported))
       (or have-strptime-%s (throw 'unsupported))
       (putenv "TZ=GMT+0")
       (tzset)
@@ -285,6 +288,7 @@
 
     (pass-if-equal "strftime fr_FR.utf8"
         '(1 2 1999)
+      (unless (defined? 'strptime) (throw 'unsupported))
       (with-locale "fr_FR.utf8"
                    (let ((tm (car (strptime "%e %B %Y" "1 février 1999"))))
                      (list (tm:mday tm)
