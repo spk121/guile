@@ -3,6 +3,14 @@ name: Ubuntu
 on:
   # Allow manual triggering
   workflow_dispatch:
+  # Run on every push to the staging work branch
+  push:
+    branches:
+      - claude/staging-squashed-17965961989675
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build:
