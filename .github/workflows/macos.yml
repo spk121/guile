@@ -23,19 +23,18 @@ jobs:
         fetch-depth: 0
     - name: Install packages
       run: >-
-        brew install bdw-gc gmp libffi libtool libunistring pkg-config readline gnu-sed automake autoconf
+        brew install bdw-gc gmp libffi libtool libunistring pkg-config readline gnu-sed automake autoconf texinfo libiconv
     - name: Configure
       run: |
         export LANG=C.UTF-8 TERM=dumb VERBOSE=true TZ=America/Los_Angeles
         mkdir `pwd`/app
         ./autogen.sh
-        export PKG_CONFIG_PATH="$(brew --prefix bdw-gc)/lib/pkgconfig:$(brew --prefix libffi)/lib/pkgconfig:$PKG_CONFIG_PATH"
-        # configure finds iconv without -liconv, but linking libguile
-        # then fails with undefined iconv symbols, so link it explicitly.
-        ./configure CFLAGS="-g -O2 -Wall -std=c2x" LIBS="-liconv" --prefix=`pwd`/app \
-          --with-libgmp-prefix="$(brew --prefix gmp)" \
-          --with-libunistring-prefix="$(brew --prefix libunistring)" \
-          --with-libreadline-prefix="$(brew --prefix readline)"
+        HOMEBREW_PREFIX="$(brew --prefix)"
+        export PKG_CONFIG_PATH="${HOMEBREW_PREFIX}/opt/gmp/lib/pkgconfig:${HOMEBREW_PREFIX}/opt/readline/lib/pkgconfig:${HOMEBREW_PREFIX}/opt/bdw-gc/lib/pkgconfig:${HOMEBREW_PREFIX}/opt/libffi/lib/pkgconfig:${HOMEBREW_PREFIX}/opt/libunistring/lib/pkgconfig:${HOMEBREW_PREFIX}/opt/libiconv/lib/pkgconfig:${PKG_CONFIG_PATH}"
+        # The system iconv is not usable by Guile; use Homebrew's libiconv.
+        export LDFLAGS="-L${HOMEBREW_PREFIX}/lib -L${HOMEBREW_PREFIX}/opt/libiconv/lib"
+        export CPPFLAGS="-I${HOMEBREW_PREFIX}/include -I${HOMEBREW_PREFIX}/opt/libiconv/include"
+        ./configure CFLAGS="-g -O2 -Wall -std=c2x" --prefix=`pwd`/app
     - name: Build
       run: |
         make -j4 V=1
