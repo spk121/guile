@@ -613,7 +613,10 @@ case $host in
 esac
 AC_SUBST(EXTRA_DEFS)
 AM_CONDITIONAL([MINGW_LIBPATH], [test x$mingw_libpath = xtrue])
-AM_CONDITIONAL([HAVE_GNU_DATE], [date --version 2>/dev/null | grep -q GNU])
+dnl  Check for the GNU-style 'date -d @SECONDS' used to make the build
+dnl  stamp, rather than for GNU date itself: other implementations, like
+dnl  uutils coreutils, support it too.
+AM_CONDITIONAL([HAVE_GNU_DATE], [date -u -d @0 +%Y >/dev/null 2>&1])
 AM_CONDITIONAL([GUILE_TOOLS_EXE], [test x$guile_tools_exe = xtrue])
 
 # Reasons for testing:
