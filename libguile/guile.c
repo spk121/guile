@@ -30,6 +30,8 @@
 
 #include <locale.h>
 #include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
 
 #ifdef HAVE_WINSOCK2_H
 #include <winsock2.h>
@@ -80,6 +82,112 @@ should_install_locale (void)
   return get_integer_from_environment ("GUILE_INSTALL_LOCALE", 1);
 }
 
+#if SCM_USE_RELATIVE_PATHS
+#define COMMAND_FILE_NAME "cmdargs.txt"
+
+/* Return a newly allocated copy of BUF with leading and trailing
+   whitespace removed, or NULL if BUF is only whitespace.  */
+static char *
+string_trim_both (const char *buf)
+{
+  const char *start = buf, *end = buf + strlen (buf);
+  char *str;
+
+  while (start < end && (start[0] == ' ' || start[0] == '\t'))
+    start++;
+  while (end > start
+         && (end[-1] == ' ' || end[-1] == '\t'
+             || end[-1] == '\r' || end[-1] == '\n'))
+    end--;
+  if (start == end)
+    return NULL;
+  str = malloc (end - start + 1);
+  if (str == NULL)
+    {
+      fprintf (stderr, "guile: out of memory\n");
+      exit (EXIT_FAILURE);
+    }
+  memcpy (str, start, end - start);
+  str[end - start] = '\0';
+  return str;
+}
+
+/* When Guile is built with relative paths and is launched with no
+   command-line arguments, look for a file named cmdargs.txt in the
+   directory that contains the executable.  If it exists, each
+   non-empty line that does not begin with '#' is a command-line
+   argument.  This allows a specific Guile program to be launched when
+   Guile is started from a windowing environment.  Returns NULL if
+   there is no such file.  */
+static char **
+read_command_file (const char *argv0, int *n)
+{
+  const char *sep, *bsep;
+  char *filename;
+  size_t dirlen;
+  FILE *fp;
+  char buf[4096];
+  char **new_argv;
+  int i = 0, n_max = 8;
+
+  /* Only search next to the executable, never in the current
+     directory.  */
+  sep = strrchr (argv0, '/');
+  bsep = strrchr (argv0, '\\');
+  if (bsep > sep)
+    sep = bsep;
+  if (sep == NULL)
+    return NULL;
+  dirlen = sep - argv0 + 1;
+  filename = malloc (dirlen + strlen (COMMAND_FILE_NAME) + 1);
+  if (filename == NULL)
+    return NULL;
+  memcpy (filename, argv0, dirlen);
+  strcpy (filename + dirlen, COMMAND_FILE_NAME);
+  fp = fopen (filename, "r");
+  free (filename);
+  if (fp == NULL)
+    return NULL;
+
+  new_argv = malloc (n_max * sizeof (char *));
+  if (new_argv == NULL || (new_argv[i++] = strdup (argv0)) == NULL)
+    {
+      fprintf (stderr, "guile: out of memory\n");
+      exit (EXIT_FAILURE);
+    }
+
+  while (fgets (buf, sizeof (buf), fp) != NULL)
+    {
+      char *str;
+
+      if (buf[0] == '#')
+        continue;
+      str = string_trim_both (buf);
+      if (str == NULL)
+        continue;
+      /* Leave room for the terminating NULL.  */
+      if (i + 1 >= n_max)
+        {
+          char **tmp;
+          n_max *= 2;
+          tmp = realloc (new_argv, n_max * sizeof (char *));
+          if (tmp == NULL)
+            {
+              fprintf (stderr, "guile: out of memory\n");
+              exit (EXIT_FAILURE);
+            }
+          new_argv = tmp;
+        }
+      new_argv[i++] = str;
+    }
+  fclose (fp);
+
+  new_argv[i] = NULL;
+  *n = i;
+  return new_argv;
+}
+#endif /* SCM_USE_RELATIVE_PATHS */
+
 int
 main (int argc, char **argv)
 {
@@ -90,6 +198,16 @@ main (int argc, char **argv)
      for the rationale.  */
   if (should_install_locale () && setlocale (LC_ALL, "") == NULL)
     fprintf (stderr, "guile: warning: failed to install locale\n");
+
+#if SCM_USE_RELATIVE_PATHS
+  if (argc == 1)
+    {
+      int n;
+      char **new_argv = read_command_file (argv[0], &n);
+      if (new_argv != NULL)
+        scm_boot_guile (n, new_argv, inner_main, 0);
+    }
+#endif
 
   scm_boot_guile (argc, argv, inner_main, 0);
   return 0; /* never reached */
