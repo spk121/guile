@@ -32,6 +32,11 @@
   (when (string-ci=? "FreeBSD" (utsname:sysname (uname)))
     (throw 'untested)))
 
+(define (skip-on-cygwin-msys)
+  (when (or (string-contains %host-type "cygwin")
+            (string-contains %host-type "msys"))
+    (throw 'unsupported)))
+
 ;; FIXME: The following exec tests are disabled since on an i386 debian with
 ;; glibc 2.3.2 they seem to interact badly with threads.test, the latter
 ;; dies with signal 32 (one of the SIGRTs).  Don't know how or why, or who's
@@ -497,6 +502,18 @@
               (if pos
                   (string-drop-right str (- (string-length str) pos))
                   str)))
+           ;; On MSYS and Cygwin, exec appends environment variables
+           ;; required for handling fake unix paths: MSYSTEM,
+           ;; SYSTEMROOT, WINDIR.  Could be more precise here and strip
+           ;; out just those variables.
+           ((or (string=? "MSYS" (string-take sysname (min 4 (string-length sysname))))
+                (string=? "CYGWIN" (string-take sysname (min 6 (string-length sysname)))))
+            (string-take str (1+ (string-index str #\newline))))
+           ;; On MinGW, exec appends TERM and HOME, for some reason.
+           ;; Could be more precise here and strip out just those
+           ;; variables.
+           ((or (string=? "MINGW" (string-take sysname (min 5 (string-length sysname)))))
+            (string-take str (1+ (string-index str #\newline))))
            (else
             str))))))
 
@@ -521,6 +538,9 @@
     ;; always replaced, so whatever.
     (skip-on-darwin)
     (skip-on-freebsd)
+    ;; Cygwin and MSYS, rather than throwing ENOENT, return the PID of a
+    ;; forked process that then immediately exits.
+    (skip-on-cygwin-msys)
     (catch 'system-error
       (lambda ()
         (spawn "this-does-not-exist" '("nope")
