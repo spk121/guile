@@ -33,6 +33,7 @@
 #include <signal.h>
 #include <io.h>
 #include <fcntl.h>
+#include <unistr.h>
 
 #include "gc.h"        /* for scm_*alloc, scm_strdup */
 #include "threads.h"   /* for scm_i_scm_pthread_mutex_lock */
@@ -227,10 +228,47 @@ void *
 dlopen_w32 (const char *name, int flags)
 {
   void *ret = NULL;
+  uint16_t *c_wpath;
+  size_t len, i;
+  int has_dir = 0;
+
   if (name == NULL || *name == '\0')
     return (void *) GetModuleHandle (NULL);
-  ret = (void *) LoadLibrary (name);
-  GetModuleHandleEx (0, name, (HMODULE *) & ret);
+
+  /* NAME is UTF-8.  LoadLibraryW expects a wide string that is either
+     an absolute path using backslashes or is just a filename.  */
+  c_wpath = u8_to_u16 ((const uint8_t *) name, strlen (name) + 1, NULL, &len);
+  if (c_wpath == NULL)
+    return NULL;
+  for (i = 0; i < len; i++)
+    {
+      if (c_wpath[i] == L'/')
+        {
+          c_wpath[i] = L'\\';
+          has_dir = 1;
+        }
+      /* The ':' is because c:foo.dll is also a relative path.  */
+      else if (c_wpath[i] == L'\\' || c_wpath[i] == L':')
+        has_dir = 1;
+    }
+  if (has_dir)
+    {
+      wchar_t buffer[4096] = L"";
+      DWORD outlen = GetFullPathNameW ((wchar_t *) c_wpath, 4096, buffer, NULL);
+      if (outlen > 0 && outlen < 4096)
+        {
+          ret = (void *) LoadLibraryW (buffer);
+          if (ret != NULL)
+            GetModuleHandleExW (0, buffer, (HMODULE *) & ret);
+        }
+    }
+  else
+    {
+      ret = (void *) LoadLibraryW ((wchar_t *) c_wpath);
+      if (ret != NULL)
+        GetModuleHandleExW (0, (wchar_t *) c_wpath, (HMODULE *) & ret);
+    }
+  free (c_wpath);
   return ret;
 }
 
