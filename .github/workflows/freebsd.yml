@@ -25,8 +25,8 @@ jobs:
     - name: Build and Run
       uses: vmactions/freebsd-vm@v1
       with:
-        release: "14.3"
         usesh: true
+        copyback: true
         prepare: >-
           pkg install -y
           texlive-base
@@ -54,6 +54,7 @@ jobs:
           pkgconf
         run: |
           export LANG=C.UTF-8 LD_LIBRARY_PATH=/usr/local/lib PKG_CONFIG_PATH=/usr/local/lib/pkgconfig PATH="/usr/local/bin:$PATH"
+          export M4=gm4
           mkdir `pwd`/app
           ./autogen.sh
           ./configure MAKE=gmake CFLAGS="-g -O2 -Wall" CPPFLAGS="-I/usr/local/include" LDFLAGS="-L/usr/local/lib" --prefix=`pwd`/app --enable-mini-gmp --with-libunistring-prefix=/usr/local --with-bdw-gc=bdw-gc-threaded
