@@ -15,15 +15,18 @@ concurrency:
 jobs:
   build:
     name: Build
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
     steps:
     - name: Checkout
       uses: actions/checkout@v4
       with:
         fetch-depth: 0
     - name: Build and Run
-      uses: vmactions/freebsd-vm@v0
+      uses: vmactions/freebsd-vm@v1
       with:
+        release: "14.3"
+        usesh: true
         prepare: >-
           pkg install -y
           texlive-base

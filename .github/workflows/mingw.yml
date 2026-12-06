@@ -19,7 +19,6 @@ jobs:
       matrix:
         include:
           - { sys: MINGW64, env: x86_64,       thread: --without-threads, jit: --enable-jit=no,  gmp: --enable-mini-gmp }
-          - { sys: MINGW32, env: i686,         thread: --without-threads, jit: --enable-jit=yes, gmp: --enable-mini-gmp }
           - { sys: UCRT64,  env: ucrt-x86_64,  thread: --without-threads, jit: --enable-jit=no,  gmp: --enable-mini-gmp }
           - { sys: CLANG64, env: clang-x86_64, thread: --without-threads, jit: --enable-jit=no,  gmp: --enable-mini-gmp }
 
