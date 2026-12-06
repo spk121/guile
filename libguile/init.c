@@ -24,6 +24,7 @@
 # include <config.h>
 #endif
 
+#include <errno.h>
 #include <fcntl.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -265,6 +266,156 @@ struct main_func_closure
 static void *invoke_main_func(void *body_data);
 
 
+#if SCM_USE_RELATIVE_PATHS
+
+#if defined (_WIN32) && !defined (__CYGWIN__)
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <unistr.h>
+#endif
+
+/* Return the current working directory in a newly allocated string, or
+   NULL on failure.  */
+static char *
+get_cwd (void)
+{
+  size_t len = 256;
+  char *buf = NULL;
+
+  while (1)
+    {
+      char *newbuf = realloc (buf, len);
+      if (newbuf == NULL)
+        break;
+      buf = newbuf;
+      if (getcwd (buf, len) != NULL)
+        return buf;
+      if (errno != ERANGE)
+        break;
+      len *= 2;
+    }
+  free (buf);
+  return NULL;
+}
+
+/* Remove the last component of the file name in S, in place.  Returns
+   0 if S has no directory component.  */
+static int
+strip_last_component (char *s)
+{
+  char *sep = strrchr (s, '/');
+#ifdef _WIN32
+  char *bsep = strrchr (s, '\\');
+  if (bsep > sep)
+    sep = bsep;
+#endif
+  if (sep == NULL)
+    return 0;
+  if (sep == s)
+    sep[1] = '\0';   /* the root directory */
+  else
+    sep[0] = '\0';
+  return 1;
+}
+
+/* Return the directory that contains the running executable as a newly
+   allocated string, or NULL if it cannot be determined.  On Windows,
+   the string is UTF-8 encoded and uses forward slashes.  */
+static char *
+get_self_path (const char *argv0)
+{
+#if defined (_WIN32) && !defined (__CYGWIN__)
+  wchar_t *path = NULL;
+  uint8_t *u8path;
+  DWORD r, sz = 1024;
+  size_t len, i;
+
+  while (1)
+    {
+      wchar_t *newpath = realloc (path, sz * sizeof (wchar_t));
+      if (newpath == NULL)
+        {
+          free (path);
+          return NULL;
+        }
+      path = newpath;
+      r = GetModuleFileNameW (NULL, path, sz);
+      if (r == 0)
+        {
+          free (path);
+          return NULL;
+        }
+      if (r < sz)
+        break;
+      sz *= 2;
+    }
+
+  u8path = u16_to_u8 ((const uint16_t *) path, r + 1, NULL, &len);
+  free (path);
+  if (u8path == NULL)
+    return NULL;
+  for (i = 0; i < len; i++)
+    if (u8path[i] == '\\')
+      u8path[i] = '/';
+  strip_last_component ((char *) u8path);
+  return (char *) u8path;
+#else
+  char *s;
+
+#if defined (__linux__) || defined (__CYGWIN__)
+  {
+    size_t blen = 256;
+
+    s = NULL;
+    while (1)
+      {
+        ssize_t len;
+        char *news = realloc (s, blen);
+        if (news == NULL)
+          break;
+        s = news;
+        len = readlink ("/proc/self/exe", s, blen);
+        if (len < 0)
+          break;
+        if ((size_t) len < blen)
+          {
+            s[len] = '\0';
+            strip_last_component (s);
+            return s;
+          }
+        blen *= 2;
+      }
+    free (s);
+  }
+#endif
+
+  /* Fall back to the directory component of argv[0].  */
+  if (argv0 == NULL || strchr (argv0, '/') == NULL)
+    return NULL;
+  if (argv0[0] == '/')
+    s = strdup (argv0);
+  else
+    {
+      char *cwd = get_cwd ();
+      if (cwd == NULL)
+        return NULL;
+      s = malloc (strlen (cwd) + 1 + strlen (argv0) + 1);
+      if (s != NULL)
+        {
+          strcpy (s, cwd);
+          strcat (s, "/");
+          strcat (s, argv0);
+        }
+      free (cwd);
+    }
+  if (s != NULL)
+    strip_last_component (s);
+  return s;
+#endif
+}
+#endif /* SCM_USE_RELATIVE_PATHS */
+
+
 /* Fire up the Guile Scheme interpreter.
 
    Call MAIN_FUNC, passing it CLOSURE, ARGC, and ARGV.  MAIN_FUNC
@@ -303,6 +454,11 @@ scm_boot_guile (int argc, char ** argv, void (*main_func) (), void *closure)
      slashes.  */
   if (argc > 0)
     scm_i_mirror_backslashes (argv[0]);
+
+#if SCM_USE_RELATIVE_PATHS
+  if (scm_i_self_path == NULL)
+    scm_i_self_path = get_self_path (argc > 0 ? argv[0] : NULL);
+#endif
 
   c.main_func = main_func;
   c.closure = closure;
@@ -379,6 +535,16 @@ scm_i_init_guile (void *base)
 {
   if (scm_initialized_p)
     return;
+
+#if SCM_USE_RELATIVE_PATHS
+  /* If Guile was not started by scm_boot_guile, or the location of the
+     executable could not be determined, fall back to the current
+     working directory.  */
+  if (scm_i_self_path == NULL)
+    scm_i_self_path = get_self_path (NULL);
+  if (scm_i_self_path == NULL)
+    scm_i_self_path = get_cwd ();
+#endif
 
   scm_storage_prehistory ();
   scm_threads_prehistory (base);  /* requires storage_prehistory */
