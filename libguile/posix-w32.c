@@ -21,6 +21,8 @@
 # include <config.h>
 #endif
 
+/* For rand_s.  */
+#define _CRT_RAND_S
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <versionhelpers.h>
@@ -33,6 +35,7 @@
 #include <signal.h>
 #include <io.h>
 #include <fcntl.h>
+#include <direct.h>
 #include <unistr.h>
 
 #include "gc.h"        /* for scm_*alloc, scm_strdup */
@@ -358,4 +361,61 @@ int
 getpagesize_w32 (void)
 {
   return 4 * 1024;
+}
+
+/* Fill STR with LEN random characters that are safe for file names,
+   followed by a NUL.  */
+static void
+generate_random_string (char *str, size_t len)
+{
+  static const char charset[] = "abcdefghijklmnopqrstuvwxyz0123456789";
+  const size_t charset_size = sizeof (charset) - 1;
+  size_t i;
+
+  for (i = 0; i < len; i++)
+    {
+      unsigned int r;
+      if (rand_s (&r) != 0)
+        r = (unsigned int) rand ();
+      str[i] = charset[r % charset_size];
+    }
+  str[len] = '\0';
+}
+
+/* Replacement for mkdtemp, which is missing on MinGW.  */
+char *
+mkdtemp (char *template)
+{
+  const int max_tries = 100;
+  size_t len;
+  char *pattern_pos;
+  int try;
+
+  if (template == NULL)
+    {
+      errno = EINVAL;
+      return NULL;
+    }
+
+  /* The template must end with "XXXXXX".  */
+  len = strlen (template);
+  if (len < 6 || strcmp (template + len - 6, "XXXXXX") != 0)
+    {
+      errno = EINVAL;
+      return NULL;
+    }
+  pattern_pos = template + len - 6;
+
+  for (try = 0; try < max_tries; try++)
+    {
+      generate_random_string (pattern_pos, 6);
+      if (_mkdir (template) == 0)
+        return template;
+      if (errno != EEXIST)
+        break;
+    }
+
+  /* Restore the template on failure.  */
+  memcpy (pattern_pos, "XXXXXX", 6);
+  return NULL;
 }
