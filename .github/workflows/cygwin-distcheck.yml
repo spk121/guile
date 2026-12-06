@@ -20,7 +20,7 @@ jobs:
     - name: Set git to Linux line endings
       run: git config --global core.autocrlf input
     - name: Checkout
-      uses: actions/checkout@v3
+      uses: actions/checkout@v4
       with:
         fetch-depth: 0
     - name: Install cygwin
@@ -48,7 +48,9 @@ jobs:
       run: make -j4 distcheck V=1
       shell: C:\cygwin\bin\bash.exe -o igncr '{0}'
     - name: Archive Source Package
-      uses: actions/upload-artifact@v3
+      uses: actions/upload-artifact@v4
       with:
         name: Source Package
-        path: guile*tar ./*.log
+        path: |
+          guile*tar*
+          ./*.log
