@@ -172,7 +172,9 @@
      (let ((path (or (%search-load-path filename) filename)))
        (hyperlinkize (colorize (location-string location) (color bold)) "file"
                      (format #f "~a~a~@[#L~d~]~@[:~d~]"
-                             (gethostname)
+                             ;; gethostname is missing on some systems,
+                             ;; like MinGW; an empty host is valid.
+                             (if (defined? 'gethostname) (gethostname) "")
                              path
                              (1+ linum)
                              (and linum (1+ column))))))
