@@ -337,60 +337,60 @@ filltime (struct tm *bd_time, int zoff, const char *zname)
   return result;
 }
 
-static const char tzvar[]    = "TZ";
-static const char tzdirvar[] = "TZDIR";
 static scm_i_pthread_mutex_t tz_lock = SCM_I_PTHREAD_MUTEX_INITIALIZER;
 
-/* if zone is set, create a temporary environment with only a TZ
-   string.  other threads or interrupt handlers shouldn't be allowed
-   to run until the corresponding restorezone is called.  hence the use
-   of a static variable for tmpenv is no big deal.  */
-static char **
+static void
+set_tz_env (const char *tz)
+{
+#ifndef _WIN32
+  if (tz)
+    setenv ("TZ", tz, 1);
+  else
+    unsetenv ("TZ");
+#else
+  /* Modifying the global environ is deprecated on Win32, and setenv
+     is not available.  "TZ=" removes TZ from the environment.  */
+  char *tz_full = scm_malloc (strlen ("TZ=") + (tz ? strlen (tz) : 0) + 1);
+  strcpy (tz_full, "TZ=");
+  if (tz)
+    strcat (tz_full, tz);
+  _putenv (tz_full);
+  free (tz_full);
+#endif
+}
+
+/* If zone is set, it overwrites or adds a TZ environment variable.
+   Other threads or interrupt handlers shouldn't be allowed to run until
+   the corresponding restorezone is called.  Returns a copy of the
+   previous value of TZ, or NULL if TZ was not set.  */
+static char *
 setzone (SCM zone, int pos, const char *subr)
 {
-  char **oldenv = 0;
+  char *oldtz = NULL;
 
   if (!SCM_UNBNDP (zone))
     {
-      static char *tmpenv[3];
-      char dummy_buf[1];
-      char *buf, *s, *tzdir;
-      size_t zone_len;
+      char *newtz;
 
-      zone_len = scm_to_locale_stringbuf (zone, dummy_buf, 0);
-      s = buf = scm_malloc (strlen(tzvar) + strlen("=") + zone_len + 1);
-      s = stpcpy (s, tzvar);
-      s = stpcpy (s, "=");
-      scm_to_locale_stringbuf (zone, s, zone_len);
-      s[zone_len] = 0;
-      tmpenv[0] = buf;
-
-      if ((tzdir = getenv (tzdirvar)))
-        {
-          s = buf = scm_malloc (strlen(tzdirvar) + strlen("=") + strlen (tzdir) + 1);
-          s = stpcpy (s, tzdirvar);
-          s = stpcpy (s, "=");
-          s = stpcpy (s, tzdir);
-          tmpenv[1] = buf;
-        }
-      else
-        tmpenv[1] = 0;
-
-      tmpenv[2] = 0;
-
-      oldenv = environ;
-      environ = tmpenv;
+      /* Modifying TZ may invalidate the string returned by getenv, so
+         copy it.  */
+      oldtz = getenv ("TZ");
+      if (oldtz)
+        oldtz = scm_strdup (oldtz);
+      newtz = scm_to_locale_string (zone);
+      set_tz_env (newtz);
+      free (newtz);
     }
-  return oldenv;
+  return oldtz;
 }
 
 static void
-restorezone (SCM zone, char **oldenv, const char *subr SCM_UNUSED)
+restorezone (SCM zone, char *oldtz, const char *subr SCM_UNUSED)
 {
   if (!SCM_UNBNDP (zone))
     {
-      free (environ[0]);
-      environ = oldenv;
+      set_tz_env (oldtz);
+      free (oldtz);
 #ifdef HAVE_TZSET
       /* for the possible benefit of user code linked with libguile.  */
       tzset();
@@ -412,7 +412,7 @@ SCM_DEFINE (scm_localtime, "localtime", 1, 1, 0,
   SCM result;
   int zoff;
   char *zname = 0;
-  char **oldenv;
+  char *oldtz;
   int err;
 
   itime = scm_to_timet (time);
@@ -422,7 +422,7 @@ SCM_DEFINE (scm_localtime, "localtime", 1, 1, 0,
   scm_dynwind_begin (0);
   scm_i_dynwind_pthread_mutex_lock (&tz_lock);
 
-  oldenv = setzone (zone, SCM_ARG2, FUNC_NAME);
+  oldtz = setzone (zone, SCM_ARG2, FUNC_NAME);
 #ifdef LOCALTIME_CACHE
   tzset ();
 #endif
@@ -455,7 +455,7 @@ SCM_DEFINE (scm_localtime, "localtime", 1, 1, 0,
   utc = gmtime (&itime);
   if (utc == NULL)
     err = errno;
-  restorezone (zone, oldenv, FUNC_NAME);
+  restorezone (zone, oldtz, FUNC_NAME);
   /* delayed until zone has been restored.  */
   errno = err;
   if (utc == NULL || ltptr == NULL)
@@ -570,7 +570,7 @@ SCM_DEFINE (scm_mktime, "mktime", 1, 1, 0,
   SCM result;
   int zoff;
   char *zname = 0;
-  char **oldenv;
+  char *oldtz;
   int err;
 
   scm_dynwind_begin (0);
@@ -582,7 +582,7 @@ SCM_DEFINE (scm_mktime, "mktime", 1, 1, 0,
 
   scm_i_dynwind_pthread_mutex_lock (&tz_lock);
 
-  oldenv = setzone (zone, SCM_ARG2, FUNC_NAME);
+  oldtz = setzone (zone, SCM_ARG2, FUNC_NAME);
 #ifdef LOCALTIME_CACHE
   tzset ();
 #endif
@@ -615,7 +615,7 @@ SCM_DEFINE (scm_mktime, "mktime", 1, 1, 0,
   if (utc == NULL)
     err = errno;
 
-  restorezone (zone, oldenv, FUNC_NAME);
+  restorezone (zone, oldtz, FUNC_NAME);
   /* delayed until zone has been restored.  */
   errno = err;
   if (utc == NULL || itime == -1)
@@ -718,7 +718,7 @@ SCM_DEFINE (scm_strftime, "strftime", 2, 0, 0,
        zone to use (for the %Z format) is to set TZ in the
        environment.  interrupts and thread switching must be deferred
        until TZ is restored.  */
-    char **oldenv = NULL;
+    char *oldtz = NULL;
     SCM zone_spec = SCM_SIMPLE_VECTOR_REF (stime, 10);
     int have_zone = 0;
 
@@ -734,7 +734,7 @@ SCM_DEFINE (scm_strftime, "strftime", 2, 0, 0,
 
 	have_zone = 1;
         scm_i_scm_pthread_mutex_lock (&tz_lock);
-	oldenv = setzone (zone, SCM_ARG2, FUNC_NAME);
+	oldtz = setzone (zone, SCM_ARG2, FUNC_NAME);
       }
 #endif
 
@@ -754,7 +754,7 @@ SCM_DEFINE (scm_strftime, "strftime", 2, 0, 0,
 #if !defined (HAVE_STRUCT_TM_TM_ZONE)
     if (have_zone)
       {
-	restorezone (zone_spec, oldenv, FUNC_NAME);
+	restorezone (zone_spec, oldtz, FUNC_NAME);
         scm_i_pthread_mutex_unlock (&tz_lock);
       }
 #endif
