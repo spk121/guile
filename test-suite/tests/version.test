@@ -20,13 +20,21 @@
 (define-module (test-version)
   #:use-module (test-suite lib))
 
+;; A release version is MAJOR.MINOR.MICRO.  A version from 'git describe'
+;; looks like MAJOR.MINOR.MICRO.N-HASH, where MICRO comes from the most
+;; recent tag, so it may lag behind (micro-version) between a version
+;; bump and the corresponding release tag.
 (pass-if "version reporting works"
   (if (string-contains (version) "UNKNOWN")
       (throw 'unsupported)
       (and (string? (major-version))
 	   (string? (minor-version))
 	   (string? (micro-version))
-	   (equal? 0 (string-contains (version)
-                                      (string-append (major-version) "."
-                                                     (minor-version) "."
-                                                     (micro-version)))))))
+	   (equal? 0 (string-contains
+                      (version)
+                      (if (string-index (version) #\-)
+                          (string-append (major-version) "."
+                                         (minor-version) ".")
+                          (string-append (major-version) "."
+                                         (minor-version) "."
+                                         (micro-version))))))))
