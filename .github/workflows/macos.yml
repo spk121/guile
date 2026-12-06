@@ -18,7 +18,7 @@ jobs:
     runs-on: macos-latest
     steps:
     - name: Checkout
-      uses: actions/checkout@v3
+      uses: actions/checkout@v4
       with:
         fetch-depth: 0
     - name: Install packages
@@ -37,7 +37,7 @@ jobs:
       run: make check V=1
     - name: Archive Test Logs
       if: success() || failure ()
-      uses: actions/upload-artifact@v3
+      uses: actions/upload-artifact@v4
       with:
         name: Test Logs
         path: ./*.log
