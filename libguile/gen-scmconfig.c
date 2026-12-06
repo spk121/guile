@@ -377,6 +377,15 @@ main (int argc, char *argv[])
   pf ("#define SCM_ENABLE_MINI_GMP 0\n");
 #endif
 
+  pf ("\n");
+  pf ("/* Define to 1 if Guile finds its files relative to the directory\n"
+      "   of the executable.  */\n");
+#if SCM_I_GSC_USE_RELATIVE_PATHS == 1
+  pf ("#define SCM_USE_RELATIVE_PATHS 1\n");
+#else
+  pf ("#define SCM_USE_RELATIVE_PATHS 0\n");
+#endif
+
   printf ("#endif\n");
 
   return 0;

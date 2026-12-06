@@ -74,7 +74,12 @@ SCM_DEFINE_STATIC (scm_dlopen, "dlopen", 2, 0, 0, (SCM name, SCM flags), "")
     handle = dlopen (NULL, c_flags);
   else
     {
+#ifdef _WIN32
+      /* dlopen_w32 expects UTF-8.  */
+      char *c_name = scm_to_utf8_string (name);
+#else
       char *c_name = scm_to_locale_string (name);
+#endif
       handle = dlopen (c_name, c_flags);
       free (c_name);
     }
