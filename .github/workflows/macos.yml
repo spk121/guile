@@ -30,7 +30,9 @@ jobs:
         mkdir `pwd`/app
         ./autogen.sh
         export PKG_CONFIG_PATH="$(brew --prefix bdw-gc)/lib/pkgconfig:$(brew --prefix libffi)/lib/pkgconfig:$PKG_CONFIG_PATH"
-        ./configure CFLAGS="-g -O2 -Wall -std=c2x" --prefix=`pwd`/app \
+        # configure finds iconv without -liconv, but linking libguile
+        # then fails with undefined iconv symbols, so link it explicitly.
+        ./configure CFLAGS="-g -O2 -Wall -std=c2x" LIBS="-liconv" --prefix=`pwd`/app \
           --with-libgmp-prefix="$(brew --prefix gmp)" \
           --with-libunistring-prefix="$(brew --prefix libunistring)" \
           --with-libreadline-prefix="$(brew --prefix readline)"
