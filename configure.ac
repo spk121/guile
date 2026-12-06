@@ -337,6 +337,11 @@ AC_ARG_WITH([64-calls],
      powerpc-ibm-aix* )
        use_64_calls=no
        ;;
+     *-*-mingw* )
+       # MinGW provides stat64, but not lstat64 or readdir64.  Large
+       # file support comes from _FILE_OFFSET_BITS instead.
+       use_64_calls=no
+       ;;
    esac])
 AC_MSG_RESULT($use_64_calls)
 case "$use_64_calls" in
