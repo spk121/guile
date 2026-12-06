@@ -7006,10 +7006,11 @@ log_of_exact_integer (SCM n)
 static SCM
 log_of_fraction (SCM n, SCM d)
 {
-  long n_size = scm_to_long (scm_integer_length (n));
-  long d_size = scm_to_long (scm_integer_length (d));
+  intptr_t n_size = scm_to_intptr_t (scm_integer_length (n));
+  intptr_t d_size = scm_to_intptr_t (scm_integer_length (d));
+  intptr_t diff = n_size - d_size;
 
-  if (labs (n_size - d_size) > 1)
+  if (diff > 1 || diff < -1)
     return (scm_difference (log_of_exact_integer (n),
 			    log_of_exact_integer (d)));
   else if (scm_is_false (scm_negative_p (n)))
