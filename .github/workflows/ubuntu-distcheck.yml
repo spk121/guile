@@ -56,6 +56,10 @@ jobs:
     - name: Make Source Package
       run: |
         gunzip *.tar.gz
+    - name: Show logs on failure
+      if: ${{ failure() }}
+      run: sh .github/show-logs.sh
+
     - name: Archive Source Package
       uses: actions/upload-artifact@v4
       with:
