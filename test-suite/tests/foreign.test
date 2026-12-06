@@ -180,12 +180,11 @@
       (with-fluids ((%default-port-conversion-strategy 'error))
         (string->pointer s "ISO-8859-1"))))
 
-  (pass-if "%default-port-conversion-strategy is escape"
+  (pass-if-equal "%default-port-conversion-strategy is escape"
+      (format #f "te\\u~4,'0xniko" (char->integer #\ĥ))
     (let ((s "teĥniko"))
-      (equal? (with-fluids ((%default-port-conversion-strategy 'escape))
-                (pointer->string (string->pointer s "ISO-8859-1")))
-              (format #f "te\\u~4,'0xniko"
-                      (char->integer #\ĥ)))))
+      (with-fluids ((%default-port-conversion-strategy 'escape))
+        (pointer->string (string->pointer s "ISO-8859-1")))))
 
   (pass-if "%default-port-conversion-strategy is substitute"
     (let ((s "teĥniko")
