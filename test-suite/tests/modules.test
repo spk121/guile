@@ -546,8 +546,11 @@
   ;; simply try to resolve a variable that is not defined to trigger the
   ;; recursion bug.  In older versions of Guile, this results in
   ;; stack-overflow.
-  (let ((cpid (primitive-fork)))
+  (let ((cpid (if (provided? 'fork) (primitive-fork) #f)))
     (cond
+     ((not cpid)
+      (pass-if "module using itself"
+        (throw 'unsupported)))
      ((zero? cpid)
       (with-exception-handler
           (lambda (exn)
