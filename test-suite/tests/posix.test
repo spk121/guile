@@ -666,7 +666,10 @@
                                         ;spawned on first sigaction.
               (let ((cpid (primitive-fork*)))
                 (call-with-new-thread (lambda () (pause)))
-                (primitive-exit
+                ;; Use _exit, so that the child does not flush output
+                ;; buffered by the parent before the fork, such as the
+                ;; "Running posix.test" line when stdout is a pipe.
+                (primitive-_exit
                  (or
                   (and
                    (if (zero? cpid) #t (zero? (cdr (waitpid cpid)))) ;child succeed
