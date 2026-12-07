@@ -1011,7 +1011,7 @@ SCM_DEFINE (scm_sys_symbol_dump, "%symbol-dump", 1, 0, 0, (SCM sym),
   e1 = scm_cons (scm_from_latin1_symbol ("symbol"),
                  sym);
   e2 = scm_cons (scm_from_latin1_symbol ("hash"),
-                 scm_from_ulong (scm_i_symbol_hash (sym)));
+                 scm_from_uintptr_t (scm_i_symbol_hash (sym)));
   e3 = scm_cons (scm_from_latin1_symbol ("interned"),
                  scm_symbol_interned_p (sym));
   buf = SYMBOL_STRINGBUF (sym);
