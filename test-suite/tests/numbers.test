@@ -3544,6 +3544,19 @@
     (pass-if (eqv?   fixnum-min (/ (/ fixnum-min -1) -1)))
     (pass-if (equal? fixnum-min (/ (/ fixnum-min -1) -1))))
 
+  ;; Fixnum divisors wider than an unsigned long (on LLP64 platforms
+  ;; such as 64-bit Windows) were truncated, so that 2^32 became 0.
+  (with-test-prefix "bignum by wide fixnum"
+    (pass-if-equal "2^70 / 2^32" (expt 2 38) (/ (expt 2 70) (expt 2 32)))
+    (pass-if-equal "2^70 / -2^32" (- (expt 2 38))
+      (/ (expt 2 70) (- (expt 2 32))))
+    (pass-if-equal "3^50 (2^32+1) / (2^32+1)" (expt 3 50)
+      (/ (* (expt 3 50) (1+ (expt 2 32))) (1+ (expt 2 32))))
+    (pass-if-equal "(2^70+1) / 2^32"
+        (list (1+ (expt 2 70)) (expt 2 32))
+      (let ((q (/ (1+ (expt 2 70)) (expt 2 32))))
+        (list (numerator q) (denominator q)))))
+
   (pass-if "documented?"
     (documented? /))
 
