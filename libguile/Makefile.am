@@ -489,19 +489,23 @@ guile_tools_LDADD = libguile-@GUILE_EFFECTIVE_VERSION@.la $(gnulib_library)
 guile_tools_LDFLAGS = $(GUILE_CFLAGS)
 endif
 
-## delete guile-snarf.awk from the installation bindir, in case it's
-## lingering there due to an earlier guile version not having been
-## wiped out.
-install-exec-hook:
-	rm -f $(DESTDIR)$(bindir)/guile-snarf.awk
-
 ## Instantiate a template.
 INSTANTIATE =									\
   $(SED) -e 's,[@]pkgdatadir[@],$(pkgdatadir),g'				\
          -e 's,[@]pkglibdir[@],$(pkglibdir),g'					\
          -e 's,[@]GUILE_EFFECTIVE_VERSION[@],$(GUILE_EFFECTIVE_VERSION),g'
 
-install-data-hook: libguile-@GUILE_EFFECTIVE_VERSION@-gdb.scm install-libLTLIBRARIES
+## Automake installs libraries, which go in libdir, with install-exec,
+## and runs install-exec-hook only once they are installed.  Install the
+## GDB support file there rather than in install-data-hook, which can
+## run in parallel with install-exec: making install-data-hook depend on
+## install-libLTLIBRARIES instead would install the libraries twice at
+## the same time, which can corrupt them.
+install-exec-hook: libguile-@GUILE_EFFECTIVE_VERSION@-gdb.scm
+## delete guile-snarf.awk from the installation bindir, in case it's
+## lingering there due to an earlier guile version not having been
+## wiped out.
+	rm -f $(DESTDIR)$(bindir)/guile-snarf.awk
 ## We want to install libguile-X.Y-gdb.scm as SOMETHING-gdb.scm.
 ## SOMETHING is the full name of the final library.  We want to ignore
 ## symlinks, the .la file, and any previous -gdb.py file.  This is
