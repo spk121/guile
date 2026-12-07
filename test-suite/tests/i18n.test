@@ -745,6 +745,9 @@
        (lambda ()
          (let* ((fr (make-locale LC_ALL %french-utf8-locale-name))
                 (str (string-trim-both (monetary-amount->locale-string 0. #f fr))))
+           (when (locale-currency-symbol-precedes-positive? #f fr)
+             ;; Locales that put EUR first are erroneous.
+             (throw 'unresolved))
            (or (string=? "0,00 +€" str)
                (string=? "0,00 €" str))))))
 
@@ -808,6 +811,9 @@
          (lambda ()
            (let* ((fr (make-locale LC_ALL %french-locale-name))
                   (str (monetary-amount->locale-string 0. #f fr)))
+             (when (locale-currency-symbol-precedes-positive? #f fr)
+               ;; Locales that put EUR first are erroneous.
+               (throw 'unresolved))
              (or (string=? "0,00 +EUR " str)
                  (string=? "0,00 €" str)  ; Possible when CP1252 or ISO-8859-15
                  )))))
