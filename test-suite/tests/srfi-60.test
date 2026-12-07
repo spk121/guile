@@ -480,3 +480,22 @@
 (with-test-prefix "list->integer"
   (pass-if (eqv? 0 (booleans->integer)))
   (pass-if (eqv? 6 (booleans->integer #t #t #f))))
+
+;;; On LLP64 targets such as 64-bit Windows, `long' is narrower than a
+;;; fixnum.  Check fixnums that do not fit in 32 bits, comparing with the
+;;; same operation on bignums made by shifting up by 100 bits.
+(with-test-prefix "wide fixnums"
+  (for-each
+   (lambda (n)
+     (pass-if-equal (list 'rotate-bit-field n)
+         (rotate-bit-field (ash n 100) 5 103 140)
+       (ash (rotate-bit-field n 5 3 40) 100))
+     (pass-if-equal (list 'reverse-bit-field n)
+         (reverse-bit-field (ash n 100) 103 140)
+       (ash (reverse-bit-field n 3 40) 100))
+     (when (>= n 0)
+       (pass-if-equal (list 'list->integer n)
+           n (list->integer (integer->list n)))))
+   (list 3 -3 (expt 2 31) (- (expt 2 31)) (1- (expt 2 32)) (expt 2 32)
+         (+ (expt 2 32) 7) (- (+ (expt 2 40) 12345)) (expt 2 50)
+         most-positive-fixnum most-negative-fixnum)))
