@@ -50,6 +50,13 @@ value and call THUNK."
 (defmacro with-tz (tz . body)
   `(with-tz* ,tz (lambda () ,@body)))
 
+;; Whether the C library's localtime applies daylight saving time for
+;; TZ=EST5EDT.  On Windows, it can report DST without applying the
+;; offset, for instance when the system time zone has none.
+(define local-dst-works?
+  (with-tz "EST5EDT"
+    (eqv? (* 4 3600) (tm:gmtoff (localtime 991396800)))))  ; 2001-06-01
+
 (define (test-integral-time-structure date->time)
   "Test whether the given DATE->TIME procedure creates a time
 structure with integral seconds.  (The seconds shall be maintained as
@@ -72,6 +79,8 @@ incomplete numerical tower implementation.)"
   (pass-if (format #f "~A respects local DST if no TZ-OFFSET given"
 		   time->date)
 	   (let ((time (date->time (make-date 0 0 0 12 1 6 2001 0))))
+	     (unless local-dst-works?
+	       (throw 'unresolved))
 	     ;; on 2001-06-01, there should be 4 hours zone offset
 	     ;; between EST (EDT) and GMT
 	     (= (date-zone-offset
@@ -154,6 +163,8 @@ incomplete numerical tower implementation.)"
               (date->time-utc now))))
 
   (pass-if "string->date respects local DST if no time zone is read"
+	   (unless local-dst-works?
+	     (throw 'unresolved))
 	   (time=? (date->time-utc
 		    (with-tz "EST5EDT"
 		      (string->date "2001-06-01@08:00" "~Y-~m-~d@~H:~M")))
