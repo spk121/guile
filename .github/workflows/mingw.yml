@@ -92,10 +92,13 @@ jobs:
     - name: Run Unit Tests
       run: |
         # Threaded builds have hung in some tests.  Give each test file
-        # at most 10 minutes, so that one hang doesn't use up the job's
-        # time, and show-logs.sh then prints the logs of the files that
-        # were killed (they have no .trs result).
+        # or standalone test program at most 10 minutes, so that one
+        # hang doesn't use up the job's time, and show-logs.sh then
+        # prints the logs of the tests that were killed (they have no
+        # .trs result).  LOG_DRIVER runs the standalone programs, such
+        # as test-pthread-create; the others run the .test files.
         make -k check V=1 \
+          'LOG_DRIVER=timeout -k 30 600 $(SHELL) $(top_srcdir)/build-aux/test-driver' \
           'TEST_LOG_DRIVER=timeout -k 30 600 $(srcdir)/driver' \
           'SR64_LOG_DRIVER=timeout -k 30 600 $(srcdir)/driver'
       shell: msys2 -o igncr '{0}'
