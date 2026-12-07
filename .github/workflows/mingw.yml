@@ -60,7 +60,9 @@ jobs:
         export LANG=C.UTF-8 TERM=dumb VERBOSE=true TZ=America/Los_Angeles
         mkdir `pwd`/app
         ./autogen.sh
-        ./configure CFLAGS="-g -O2 -Wall -fpermissive" ${{matrix.thread}} ${{matrix.jit}} ${{matrix.gmp}} --prefix=`pwd`/app
+        # Experiment: does a larger main-thread stack (Windows default: 1 MiB)
+        # avoid the stage1 segfault compiling compile-cps.scm?
+        ./configure CFLAGS="-g -O2 -Wall -fpermissive" LDFLAGS="-Wl,--stack,8388608" ${{matrix.thread}} ${{matrix.jit}} ${{matrix.gmp}} --prefix=`pwd`/app
       shell: msys2 -o igncr '{0}'
     - name: Make
       run: |
