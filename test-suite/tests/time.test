@@ -278,12 +278,18 @@
     (define have-strptime-%s
       (false-if-exception (strptime "%s" "0")))
 
+    ;; Cygwin's strptime can reject "%s" after TZ is set to these
+    ;; values, although have-strptime-%s found it supported.
+    (define (strptime-%s-or-unresolved str)
+      (or (false-if-exception (strptime "%s" str))
+          (throw 'unresolved)))
+
     (pass-if "gmtoff on GMT"
       (unless (defined? 'strptime) (throw 'unsupported))
       (or have-strptime-%s (throw 'unsupported))
       (putenv "TZ=GMT+0")
       (tzset)
-      (let ((tm (car (strptime "%s" "86400"))))
+      (let ((tm (car (strptime-%s-or-unresolved "86400"))))
 	(eqv? 0 (tm:gmtoff tm))))
 
     (pass-if-equal "strftime fr_FR.utf8"
@@ -309,5 +315,5 @@
       (or have-strptime-%s (throw 'unsupported))
       (putenv "TZ=EST+5")
       (tzset)
-      (let ((tm (car (strptime "%s" "86400"))))
+      (let ((tm (car (strptime-%s-or-unresolved "86400"))))
 	(eqv? (* 5 3600) (tm:gmtoff tm))))))
