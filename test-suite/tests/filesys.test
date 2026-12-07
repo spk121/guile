@@ -34,6 +34,24 @@
 (define (test-directory2)
   (data-file-name "filesys-test-dir2.tmp"))
 
+;; The permissions of a newly created file or directory are its mode
+;; masked by the umask, unless the parent directory has a default ACL,
+;; which takes precedence over the umask.  That happens on Cygwin, with
+;; inherited Windows ACLs.  These procedures return the permissions that
+;; open and mkdir give a new file or directory in the test directory,
+;; for comparison with those given by openat and mkdirat.
+(define (new-directory-perms . mode)
+  (apply mkdir (test-directory) mode)
+  (let ((perms (stat:perms (stat (test-directory)))))
+    (rmdir (test-directory))
+    perms))
+
+(define (new-file-perms . mode)
+  (close-port (apply open (test-file) (logior O_WRONLY O_CREAT) mode))
+  (let ((perms (stat:perms (stat (test-file)))))
+    (delete-file (test-file))
+    perms))
+
 (define (skip-on-darwin)
   (when (string-ci=? "darwin" (utsname:sysname (uname)))
     (throw 'untested)))
@@ -656,7 +674,7 @@ pairs with #\newline."
        (stat:type (stat (test-directory))))))
   (maybe-delete-directory)
 
-  (pass-if-equal "explicit perms" (logand #o111 (lognot (umask)))
+  (pass-if-equal "explicit perms" (new-directory-perms #o111)
     (skip-if-unsupported)
     (call-with-port
      (open "." O_RDONLY)
@@ -665,16 +683,7 @@ pairs with #\newline."
        (stat:perms (stat (test-directory))))))
   (maybe-delete-directory)
 
-  ;; The permissions of a new directory are normally #o777 masked by the
-  ;; umask, but a default ACL on the parent directory takes precedence
-  ;; over the umask, as on Cygwin with inherited Windows ACLs.  So compare
-  ;; with the permissions that mkdir gives.
-  (pass-if-equal "create, implicit perms"
-      (begin
-        (mkdir (test-directory))
-        (let ((perms (stat:perms (stat (test-directory)))))
-          (rmdir (test-directory))
-          perms))
+  (pass-if-equal "create, implicit perms" (new-directory-perms)
     (skip-if-unsupported)
     (call-with-port
      (open "." O_RDONLY)
@@ -876,7 +885,7 @@ pairs with #\newline."
 
   (%delete-file (test-file))
 
-  (pass-if-equal "O_CREAT/O_WRONLY" (list #t (logand (lognot (umask)) #o666) "w")
+  (pass-if-equal "O_CREAT/O_WRONLY" (list #t (new-file-perms) "w")
     (skip-if-unsupported)
     (call-with-relatively-opened-file
      (list (dirname (test-file)) O_RDONLY)
@@ -889,7 +898,7 @@ pairs with #\newline."
   (%delete-file (test-file))
 
   (pass-if-equal "O_CREAT/O_WRONLY, non-default mode"
-      (list #t (logand (lognot (umask)) #o700) "w")
+      (list #t (new-file-perms #o700) "w")
     (skip-if-unsupported)
     (call-with-relatively-opened-file
      (list (dirname (test-file)) O_RDONLY)
