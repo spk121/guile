@@ -818,12 +818,25 @@ set_element (fd_set *set, SCM *ports_ready, SCM element, int pos)
     {
       if (SCM_UNLIKELY (!(fd < FD_SETSIZE)))
         {
+          /* select(2) says:
+
+             According to POSIX, select() should check all specified
+             file descriptors in the three file descriptor sets, up to
+             the limit nfds-1.  However, the current implementation
+             ignores any file descriptor in these sets that is greater
+             than the maximum file descriptor number that the process
+             currently has open.  According to POSIX, any such file
+             descriptor that is specified in one of the sets should
+             result in the error EBADF.  */
+          errno = EBADF;
           if (scm_is_integer (element))
-            scm_misc_error ("select", "file descriptor `~A' must less than ~A; see select(2)",
-                            scm_list_2 (element, scm_from_int (FD_SETSIZE)));
+            scm_syserror_msg ("select", "file descriptor `~A' must less than ~A; see select(2)",
+                              scm_list_2 (element, scm_from_int (FD_SETSIZE)),
+                              EBADF);
           else
-            scm_misc_error ("select", "file descriptor of port `~A' must less than ~A; see select(2)",
-                            scm_list_2 (element, scm_from_int (FD_SETSIZE)));
+            scm_syserror_msg ("select", "file descriptor of port `~A' must less than ~A; see select(2)",
+                              scm_list_2 (element, scm_from_int (FD_SETSIZE)),
+                              EBADF);
         }
 
       FD_SET (fd, set);
