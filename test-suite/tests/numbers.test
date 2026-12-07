@@ -1162,6 +1162,22 @@
   (pass-if "documented?"
     (documented? gcd))
 
+  ;; mini-gmp's mpz_gcd truncated a limb to unsigned long, which is
+  ;; narrower than a limb on 64-bit Windows.
+  (with-test-prefix "bignums with an odd common factor"
+
+    (pass-if-equal "gcd"
+        101376
+      (gcd 1629235232907537429504 518601682895398502400))
+
+    (pass-if-equal "lcm"
+        8334557820572181275858734195251609600
+      (lcm 1629235232907537429504 518601682895398502400))
+
+    (pass-if-equal "fraction is reduced"
+        16071212445820879/5115625817702400
+      (+ 357201535487/113700787200 857/4561108992)))
+
   (with-test-prefix "(n)"
 
     (pass-if "n = -2"
