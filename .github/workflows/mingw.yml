@@ -91,7 +91,13 @@ jobs:
       shell: msys2 -o igncr '{0}'
     - name: Run Unit Tests
       run: |
-        make -k check V=1
+        # Threaded builds have hung in some tests.  Give each test file
+        # at most 10 minutes, so that one hang doesn't use up the job's
+        # time, and show-logs.sh then prints the logs of the files that
+        # were killed (they have no .trs result).
+        make -k check V=1 \
+          'TEST_LOG_DRIVER=timeout -k 30 600 $(srcdir)/driver' \
+          'SR64_LOG_DRIVER=timeout -k 30 600 $(srcdir)/driver'
       shell: msys2 -o igncr '{0}'
     - name: Show logs on failure
       if: ${{ failure() }}
