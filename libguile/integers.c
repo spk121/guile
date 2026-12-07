@@ -75,6 +75,16 @@ struct scm_bignum
    limbs.  */
 #define LIMB_IS_32_BITS (sizeof (mp_limb_t) == 4)
 
+/* The GMP functions with "_ui" in their names take `unsigned long'
+   arguments.  On LLP64 targets such as 64-bit Windows, `long' is 32
+   bits, narrower than a fixnum, so a fixnum can only be passed to them
+   if it fits.  Otherwise, convert it to a bignum.  */
+#if SCM_I_FIXNUM_BIT > SCM_LONG_BIT
+#define INUM_MAGNITUDE_FITS_ULONG_P(i) (inum_magnitude (i) <= ULONG_MAX)
+#else
+#define INUM_MAGNITUDE_FITS_ULONG_P(i) 1
+#endif
+
 static int
 bignum_size (struct scm_bignum *z)
 {
@@ -3154,6 +3164,8 @@ int
 scm_is_integer_divisible_zi (struct scm_bignum *x, scm_t_inum y)
 {
   ASSERT (y != 0);
+  if (!INUM_MAGNITUDE_FITS_ULONG_P (y))
+    return scm_is_integer_divisible_zz (x, inum_to_bignum (y));
   switch (y)
     {
     case -1:
@@ -3209,6 +3221,8 @@ scm_integer_exact_quotient_iz (scm_t_inum n, struct scm_bignum *d)
 SCM
 scm_integer_exact_quotient_zi (struct scm_bignum *n, scm_t_inum d)
 {
+  if (!INUM_MAGNITUDE_FITS_ULONG_P (d))
+    return scm_integer_exact_quotient_zz (n, inum_to_bignum (d));
   if (SCM_UNLIKELY (d == 0))
     scm_num_overflow ("quotient");
   else if (SCM_UNLIKELY (d == 1))
