@@ -581,3 +581,17 @@
   (pass-if "s8vector"
     (= 1 (srfi-4-vector-type-size #s8()))))
 
+
+;;; On LLP64 targets such as 64-bit Windows, `long' is 32 bits but GMP
+;;; limbs are 64 bits.  Check the conversion of wide 64-bit values.
+(with-test-prefix "wide 64-bit elements"
+  (for-each
+   (lambda (v)
+     (pass-if-equal (list 'u64vector v) v (u64vector-ref (u64vector v) 0)))
+   (list 0 (1- (expt 2 32)) (expt 2 32) (expt 2 61) (1- (expt 2 62))
+         (expt 2 62) (expt 2 63) (1- (expt 2 64))))
+  (for-each
+   (lambda (v)
+     (pass-if-equal (list 's64vector v) v (s64vector-ref (s64vector v) 0)))
+   (list (- (expt 2 32)) (- (expt 2 61)) (- -1 (expt 2 61)) (- (expt 2 62))
+         (- -1 (expt 2 62)) (- (expt 2 63)) (1- (expt 2 63)))))

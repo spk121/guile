@@ -5614,3 +5614,109 @@
          ((compile '(lambda (n) (- (if n 0.0 1.0)))
                     #:optimization-level level) #t)))
    (iota 3)))
+
+;;; On LLP64 targets such as 64-bit Windows, `long' is narrower than a
+;;; fixnum, and a GMP limb is wider than a `long'.  Check operations
+;;; that mix fixnums and bignums, using fixnums that do not fit in 32
+;;; bits.  Each result is compared with the same computation done with
+;;; both operands scaled by 2^100, so that only bignums are involved.
+
+(with-test-prefix "wide fixnums"
+
+  (define scale (expt 2 100))
+
+  (define fixnums
+    (list 3 -3 (1- (expt 2 31)) (- (expt 2 31)) (expt 2 31)
+          (1- (expt 2 32)) (expt 2 32) (- (expt 2 32))
+          (+ (expt 2 32) 7) (- (+ (expt 2 40) 12345)) (expt 2 50)
+          (1- (expt 2 55)) most-positive-fixnum most-negative-fixnum))
+
+  (define bignums
+    (list (+ (expt 2 70) 123456789) (- (+ (expt 2 64) 99)) (expt 3 50)
+          (- (expt 7 30)) (1+ most-positive-fixnum)
+          (1- most-negative-fixnum) (- most-negative-fixnum)))
+
+  (define (check-division name op)
+    (define (check x y)
+      (pass-if-equal (list name x y)
+          (call-with-values (lambda () (op (* x scale) (* y scale)))
+            list)
+        (call-with-values (lambda () (op x y))
+          (lambda (q r) (list q (* r scale))))))
+    (for-each (lambda (x) (for-each (lambda (y) (check x y)) fixnums))
+              bignums)
+    (for-each (lambda (x) (for-each (lambda (y) (check x y)) bignums))
+              fixnums))
+
+  (check-division 'floor/ floor/)
+  (check-division 'ceiling/ ceiling/)
+  (check-division 'truncate/ truncate/)
+  (check-division 'centered/ centered/)
+  (check-division 'round/ round/)
+  (check-division 'euclidean/ euclidean/)
+  (check-division 'floor-quotient
+                  (lambda (x y)
+                    (values (floor-quotient x y) (floor-remainder x y))))
+  (check-division 'ceiling-quotient
+                  (lambda (x y)
+                    (values (ceiling-quotient x y) (ceiling-remainder x y))))
+  (check-division 'truncate-quotient
+                  (lambda (x y)
+                    (values (truncate-quotient x y) (truncate-remainder x y))))
+  (check-division 'centered-quotient
+                  (lambda (x y)
+                    (values (centered-quotient x y) (centered-remainder x y))))
+  (check-division 'round-quotient
+                  (lambda (x y)
+                    (values (round-quotient x y) (round-remainder x y))))
+  (check-division 'quotient
+                  (lambda (x y) (values (quotient x y) (remainder x y))))
+  (check-division 'modulo
+                  (lambda (x y) (values (floor-quotient x y) (modulo x y))))
+
+  (for-each
+   (lambda (y)
+     (for-each
+      (lambda (z)
+        (pass-if-equal (list 'exact-division z y) z (/ (* z y) y))
+        (pass-if-equal (list 'lcm z y)
+            (lcm (* z scale) (* y scale))
+          (* scale (lcm z y)))
+        (pass-if-equal (list 'gcd z y)
+            (gcd (* z scale) (* y scale))
+          (* scale (gcd z y)))
+        (for-each
+         (lambda (op name)
+           (pass-if-equal (list name z y)
+               (op (ash z 100) (ash y 100))
+             (ash (op z y) 100)))
+         (list logand logior logxor) '(logand logior logxor)))
+      bignums))
+   fixnums)
+
+  (for-each
+   (lambda (n)
+     (pass-if-equal (list 'logbit? n)
+         (map (lambda (i) (logbit? (+ i 100) (ash n 100))) (iota 70))
+       (map (lambda (i) (logbit? i n)) (iota 70)))
+     (pass-if-equal (list 'ash n) (* n (expt 2 40)) (ash n 40))
+     (pass-if-equal (list 'bit-extract n)
+         (bit-extract (ash n 100) 103 190)
+       (bit-extract n 3 90))
+     (pass-if-equal (list 'expt n) (* n n n) (expt n 3)))
+   fixnums)
+
+  (pass-if-equal "expt 0 to a huge power" 0 (expt 0 (expt 2 40)))
+  (pass-if-equal "expt 1 to a huge power" 1 (expt 1 (expt 2 40)))
+
+  (let ((m most-negative-fixnum))
+    (pass-if-equal "quotient most-negative-fixnum" -1 (quotient m (- m)))
+    (pass-if-equal "remainder most-negative-fixnum" 0 (remainder m (- m)))
+    (pass-if-equal "floor-quotient most-negative-fixnum"
+        -1 (floor-quotient m (- m)))
+    (pass-if-equal "ceiling-quotient most-negative-fixnum"
+        -1 (ceiling-quotient m (- m)))
+    (pass-if-equal "truncate-quotient most-negative-fixnum"
+        -1 (truncate-quotient m (- m)))
+    (pass-if-equal "exact division by -most-negative-fixnum"
+        3 (/ (* 3 (- m)) (- m)))))
