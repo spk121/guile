@@ -54,6 +54,11 @@ jobs:
       run: |
         make -j4 V=1
       shell: msys2 -o igncr '{0}'
+    - name: GC probe (temporary diagnostic)
+      continue-on-error: true
+      run: |
+        ./meta/guile --no-auto-compile .github/gc-probe.scm
+      shell: msys2 -o igncr '{0}'
     - name: Run Unit Tests
       run: |
         make -k check V=1
