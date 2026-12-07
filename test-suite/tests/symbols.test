@@ -19,6 +19,7 @@
 (define-module (test-suite test-symbols)
   #:use-module (ice-9 documentation)
   #:use-module ((ice-9 regex) #:select (regexp-match? string-match))
+  #:use-module ((system foreign) #:select (sizeof))
   #:use-module (test-suite lib))
 
 
@@ -173,3 +174,12 @@
   (pass-if (equal? "a" (object->string (string->symbol "a"))))
   (pass-if (equal? "#{a b}#" (object->string (string->symbol "a b"))))
   (pass-if (equal? "#{\\x7d;}#" (object->string (string->symbol "}")))))
+
+(with-test-prefix "symbol-hash"
+  ;; The hash is a uintptr_t, so it must not be truncated to an
+  ;; 'unsigned long', which is 32 bits on LLP64 systems such as 64-bit
+  ;; Windows.  These values are those of wide_string_hash on
+  ;; {0x3A0, 0x3B5, 0x3C1, 0x3AF}, as in test-hashing.c.
+  (pass-if-equal "non-ASCII symbol"
+      (if (= 8 (sizeof '*)) 4029223418961680680 938126682)
+    (symbol-hash (string->symbol "\u03A0\u03B5\u03C1\u03AF"))))
