@@ -31,7 +31,7 @@ done
 for f in `find . -path ./app -prune -o -name '*.log' -print 2>/dev/null`; do
   case "$f" in */test-suite.log|*/config.log|./*.log) continue ;; esac
   if test ! -f "${f%.log}.trs"; then
-    section "$f (no result: crashed?)"
+    section "$f (no result: crashed or timed out)"
     tail -c 20000 "$f"
   fi
 done
