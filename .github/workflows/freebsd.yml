@@ -59,7 +59,7 @@ jobs:
           ./autogen.sh
           ./configure MAKE=gmake CFLAGS="-g -O2 -Wall" CPPFLAGS="-I/usr/local/include" LDFLAGS="-L/usr/local/lib" --prefix=`pwd`/app --enable-mini-gmp --with-libunistring-prefix=/usr/local --with-bdw-gc=bdw-gc-threaded
           gmake -j4 V=1
-          gmake check V=1
+          gmake -k check V=1
     - name: Show logs on failure
       if: ${{ failure() }}
       run: sh .github/show-logs.sh
