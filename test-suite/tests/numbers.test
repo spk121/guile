@@ -5644,3 +5644,60 @@
          ((compile '(lambda (n) (- (if n 0.0 1.0)))
                     #:optimization-level level) #t)))
    (iota 3)))
+
+;;; On LLP64 systems such as 64-bit Windows, `unsigned long' is 32 bits,
+;;; so the result of a GMP "_ui" division function must be converted to
+;;; a fixnum before it is negated.  Check the division of bignums by
+;;; fixnums that fit in an `unsigned long', comparing each result with
+;;; the same computation with both operands scaled by 2^100.
+
+(with-test-prefix "bignum / fixnum division"
+
+  (define scale (expt 2 100))
+
+  (define fixnums
+    (list 3 -3 2147483647 -2147483647 2147483648 -2147483648
+          4294967295 -4294967295))
+
+  (define bignums
+    (list 1180591620717411427189 -18446744073709551715
+          717897987691852588770249 -22539340290692258087863249
+          2305843009213693952 -2305843009213693953))
+
+  (define (check name op)
+    (for-each
+     (lambda (x)
+       (for-each
+        (lambda (y)
+          (pass-if-equal (list name x y)
+              (call-with-values (lambda () (op (* x scale) (* y scale)))
+                list)
+            (call-with-values (lambda () (op x y))
+              (lambda (q r) (list q (* r scale))))))
+        fixnums))
+     bignums))
+
+  (check 'floor/ floor/)
+  (check 'ceiling/ ceiling/)
+  (check 'truncate/ truncate/)
+  (check 'centered/ centered/)
+  (check 'round/ round/)
+  (check 'euclidean/ euclidean/)
+  (check 'floor-remainder
+         (lambda (x y) (values (floor-quotient x y) (floor-remainder x y))))
+  (check 'ceiling-remainder
+         (lambda (x y) (values (ceiling-quotient x y) (ceiling-remainder x y))))
+  (check 'truncate-remainder
+         (lambda (x y)
+           (values (truncate-quotient x y) (truncate-remainder x y))))
+  (check 'centered-remainder
+         (lambda (x y)
+           (values (centered-quotient x y) (centered-remainder x y))))
+  (check 'round-remainder
+         (lambda (x y) (values (round-quotient x y) (round-remainder x y))))
+  (check 'remainder (lambda (x y) (values (quotient x y) (remainder x y))))
+  (check 'modulo (lambda (x y) (values (floor-quotient x y) (modulo x y))))
+
+  (pass-if-equal "truncate-remainder of a negative bignum"
+      -1
+    (truncate-remainder -2305843009213693953 2147483648)))

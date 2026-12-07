@@ -651,7 +651,7 @@ scm_integer_floor_remainder_zi (struct scm_bignum *x, scm_t_inum y)
       if (y > 0)
         r = mpz_fdiv_ui (zx, y);
       else
-        r = -mpz_cdiv_ui (zx, -y);
+        r = - (scm_t_inum) mpz_cdiv_ui (zx, -y);
       scm_remember_upto_here_1 (x);
       return SCM_I_MAKINUM (r);
     }
@@ -904,7 +904,7 @@ scm_integer_ceiling_remainder_zi (struct scm_bignum *x, scm_t_inum y)
       alias_bignum_to_mpz (x, zx);
       scm_t_inum r;
       if (y > 0)
-        r = -mpz_cdiv_ui (zx, y);
+        r = - (scm_t_inum) mpz_cdiv_ui (zx, y);
       else
         r = mpz_fdiv_ui (zx, -y);
       scm_remember_upto_here_1 (x);
@@ -1133,7 +1133,7 @@ scm_integer_truncate_remainder_zi (struct scm_bignum *x, scm_t_inum y)
     {
       mpz_t zx;
       alias_bignum_to_mpz (x, zx);
-      scm_t_inum r = mpz_tdiv_ui (zx, (y > 0) ? y : -y) * mpz_sgn (zx);
+      scm_t_inum r = (scm_t_inum) mpz_tdiv_ui (zx, (y > 0) ? y : -y) * mpz_sgn (zx);
       scm_remember_upto_here_1 (x);
       return SCM_I_MAKINUM (r);
     }
@@ -1322,14 +1322,14 @@ scm_integer_centered_quotient_zi (struct scm_bignum *x, scm_t_inum y)
          bounds. */
       if (y > 0)
         {
-          r = - mpz_cdiv_q_ui (q, zx, y);
+          r = - (scm_t_inum) mpz_cdiv_q_ui (q, zx, y);
           scm_remember_upto_here_1 (x);
           if (r < -y / 2)
             mpz_sub_ui (q, q, 1);
         }
       else
         {
-          r = - mpz_cdiv_q_ui (q, zx, -y);
+          r = - (scm_t_inum) mpz_cdiv_q_ui (q, zx, -y);
           scm_remember_upto_here_1 (x);
           mpz_neg (q, q);
           if (r < y / 2)
@@ -1437,13 +1437,13 @@ scm_integer_centered_remainder_zi (struct scm_bignum *x, scm_t_inum y)
      the test to see if it is within the needed bounds. */
   if (y > 0)
     {
-      r = - mpz_cdiv_ui (zx, y);
+      r = - (scm_t_inum) mpz_cdiv_ui (zx, y);
       if (r < -y / 2)
         r += y;
     }
   else
     {
-      r = - mpz_cdiv_ui (zx, -y);
+      r = - (scm_t_inum) mpz_cdiv_ui (zx, -y);
       if (r < y / 2)
         r -= y;
     }
@@ -1561,7 +1561,7 @@ scm_integer_centered_divide_zi (struct scm_bignum *x, scm_t_inum y, SCM *qp, SCM
 
   if (y > 0)
     {
-      r = - mpz_cdiv_q_ui (q, zx, y);
+      r = - (scm_t_inum) mpz_cdiv_q_ui (q, zx, y);
       if (r < -y / 2)
         {
           mpz_sub_ui (q, q, 1);
@@ -1570,7 +1570,7 @@ scm_integer_centered_divide_zi (struct scm_bignum *x, scm_t_inum y, SCM *qp, SCM
     }
   else
     {
-      r = - mpz_cdiv_q_ui (q, zx, -y);
+      r = - (scm_t_inum) mpz_cdiv_q_ui (q, zx, -y);
       mpz_neg (q, q);
       if (r < y / 2)
         {
@@ -1686,7 +1686,7 @@ scm_integer_round_quotient_zi (struct scm_bignum *x, scm_t_inum y)
     }
   else
     {
-      r = - mpz_cdiv_q_ui (q, zx, -y);
+      r = - (scm_t_inum) mpz_cdiv_q_ui (q, zx, -y);
       mpz_neg (q, q);
       if (mpz_odd_p (q))
         needs_adjustment = (2*r <= y);
@@ -1825,7 +1825,7 @@ scm_integer_round_remainder_zi (struct scm_bignum *x, scm_t_inum y)
     }
   else
     {
-      r = - mpz_cdiv_q_ui (q, zx, -y);
+      r = - (scm_t_inum) mpz_cdiv_q_ui (q, zx, -y);
       if (mpz_odd_p (q))
         needs_adjustment = (2*r <= y);
       else
@@ -1944,7 +1944,7 @@ scm_integer_round_divide_zi (struct scm_bignum *x, scm_t_inum y, SCM *qp, SCM *r
     }
   else
     {
-      r = - mpz_cdiv_q_ui (q, zx, -y);
+      r = - (scm_t_inum) mpz_cdiv_q_ui (q, zx, -y);
       mpz_neg (q, q);
       if (mpz_odd_p (q))
         needs_adjustment = (2*r <= y);
