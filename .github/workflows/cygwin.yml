@@ -43,7 +43,7 @@ jobs:
       shell: C:\cygwin\bin\bash.exe -o igncr '{0}'
     - name: Make
       run: |
-        make -j4 V=1
+        make -j"$(nproc)" V=1
       shell: C:\cygwin\bin\bash.exe -o igncr '{0}'
     - name: Run Unit Tests
       run: |
