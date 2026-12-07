@@ -3260,6 +3260,8 @@ int
 scm_is_integer_divisible_zi (struct scm_bignum *x, scm_t_inum y)
 {
   ASSERT (y != 0);
+  if (!INUM_MAGNITUDE_FITS_ULONG_P (y))
+    return scm_is_integer_divisible_zz (x, inum_to_bignum (y));
   switch (y)
     {
     case -1:
