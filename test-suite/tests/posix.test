@@ -685,7 +685,10 @@
               (sigaction SIGINT (const #t)) ;the signal delivery thread is
                                         ;spawned on first sigaction.
               (let ((cpid (primitive-fork*)))
-                (call-with-new-thread (lambda () (pause)))
+                ;; Loop, because pause returns whenever the thread is
+                ;; interrupted, which would let the thread exit before
+                ;; it is counted below.
+                (call-with-new-thread (lambda () (let lp () (pause) (lp))))
                 ;; Use _exit, so that the child does not flush output
                 ;; buffered by the parent before the fork, such as the
                 ;; "Running posix.test" line when stdout is a pipe.
