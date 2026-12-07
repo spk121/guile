@@ -742,14 +742,29 @@ SCM_DEFINE (scm_strftime, "strftime", 2, 0, 0,
     tzset ();
 #endif
 
+#if defined (HAVE_STRUCT_TM_TM_ZONE)
+    /* %Z and %z come from tm_zone and tm_gmtoff.  */
+    timezone_t tz = 0;
+#else
+    /* Without tm_zone, nstrftime takes %Z and %z from TZ, which must be
+       the local time zone, set above: a null TZ would give "UTC" and
+       +0000.  */
+    timezone_t tz = tzalloc (getenv ("TZ"));
+#endif
+
     /* Use `nstrftime ()' from Gnulib, which supports all GNU extensions
        supported by glibc.  */
-    while ((len = nstrftime (tbuf, size, fmt, &t, 0, 0)) == 0)
+    while ((len = nstrftime (tbuf, size, fmt, &t, tz, 0)) == 0)
       {
         if (!INT_MULTIPLY_OK (size, 2, &size))
             scm_num_overflow (FUNC_NAME);
 	tbuf = scm_realloc (tbuf, size);
       }
+
+#if !defined (HAVE_STRUCT_TM_TM_ZONE)
+    if (tz)
+      tzfree (tz);
+#endif
 
 #if !defined (HAVE_STRUCT_TM_TM_ZONE)
     if (have_zone)
