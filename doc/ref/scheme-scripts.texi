@@ -43,7 +43,16 @@ shell scripts.)
 @item
 Immediately after those two characters must come the full pathname to
 the Guile interpreter.  On most systems, this would be
-@samp{/usr/local/bin/guile}.
+@samp{/usr/local/bin/guile}.  Note however, that you can instead invoke
+the system shell and execute Guile in a portable manner like so:
+
+@example
+#!/bin/sh
+GUILE="${GUILE:-$(command -v guile || command -v guile3.0)}"
+exec $GUILE -s "$0" "$@"
+!#
+;;; Guile script start here
+@end example
 
 @item
 Then must come a space, followed by a command-line argument to pass to
