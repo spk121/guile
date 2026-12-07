@@ -135,7 +135,9 @@
       ;; nudge the gc, though this didn't appear to be needed
       (iota 10000)
       (cond
-       ((= i 100) #f)
+       ;; With a conservative collector, a stray reference may keep the
+       ;; fluid alive, so we can't guarantee that it is collected.
+       ((= i 100) (throw 'unresolved))
        ((fluid? (g)) #t)
        (else
         ;; Note that a usleep (of any duration) here didn't work on at

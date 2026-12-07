@@ -232,6 +232,10 @@
                 (throw 'unresolved)))))
         (throw 'unresolved)))
 
+  ;; A file system that does not support holes, or that did not make
+  ;; this file sparse, may treat the whole file as data: SEEK_DATA then
+  ;; returns the offset itself and SEEK_HOLE returns the end of the
+  ;; file, which POSIX allows.
   (pass-if-equal "SEEK_DATA while in hole"
       4096
     (skip-on-darwin)
@@ -241,7 +245,10 @@
           (lambda (port)
             (catch 'system-error
               (lambda ()
-                (seek port 10 SEEK_DATA))
+                (let ((offset (seek port 10 SEEK_DATA)))
+                  (if (eqv? offset 10)
+                      (throw 'unresolved)
+                      offset)))
               (lambda _
                 (throw 'unresolved)))))
         (throw 'unresolved)))
@@ -255,7 +262,10 @@
           (lambda (port)
             (catch 'system-error
               (lambda ()
-                (seek port 10 SEEK_HOLE))
+                (let ((offset (seek port 10 SEEK_HOLE)))
+                  (if (eqv? offset 4100)
+                      (throw 'unresolved)
+                      offset)))
               (lambda _
                 (throw 'unresolved)))))
         (throw 'unresolved))))
