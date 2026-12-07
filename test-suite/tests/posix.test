@@ -669,13 +669,19 @@
                 ;; Use _exit, so that the child does not flush output
                 ;; buffered by the parent before the fork, such as the
                 ;; "Running posix.test" line when stdout is a pipe.
+                ;; Exit with a distinct status for each kind of failure,
+                ;; so that the parent can report what went wrong:
+                ;; 2 if the grandchild failed, or 10 plus the number of
+                ;; threads if there are not exactly this thread and the
+                ;; dummy thread.
                 (primitive-_exit
-                 (or
-                  (and
-                   (if (zero? cpid) #t (zero? (cdr (waitpid cpid)))) ;child succeed
-                   (= (length (all-threads)) (if (provided? 'threads) 2 1)) ;this thread + dummy thread
-                   EXIT_SUCCESS)
-                  EXIT_FAILURE))))))
+                 (let ((nthreads (length (all-threads))))
+                   (cond
+                    ((not (or (zero? cpid) (zero? (cdr (waitpid cpid)))))
+                     2)
+                    ((not (= nthreads (if (provided? 'threads) 2 1)))
+                     (+ 10 nthreads))
+                    (else EXIT_SUCCESS))))))))
          (else
           (spawn (1- N)))))))
 
@@ -684,7 +690,17 @@
       (match (waitpid WAIT_ANY)
         ((pid . status)
          (unless (zero? status)
-           (throw 'bad-status status))))
+           (throw 'bad-status status
+                  (cond
+                   ((status:exit-val status)
+                    => (lambda (code)
+                         (cond
+                          ((= code 2) 'grandchild-failed)
+                          ((>= code 10) (list 'thread-count (- code 10)))
+                          (else (list 'exit code)))))
+                   ((status:term-sig status)
+                    => (lambda (sig) (list 'signal sig)))
+                   (else 'unknown))))))
       (join (1- N))))
 
   ;; This is a stress test of primitive-fork.  It relies on stress
