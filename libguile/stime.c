@@ -724,13 +724,25 @@ SCM_DEFINE (scm_strftime, "strftime", 2, 0, 0,
 
     if (scm_is_true (zone_spec) && scm_c_string_length (zone_spec) > 0)
       {
-	/* it's not required that the TZ setting be correct, just that
-	   it has the right name.  so try something like TZ=EST0.
-	   using only TZ=EST would be simpler but it doesn't work on
-	   some OSs, e.g., Solaris.  */
+	/* Set TZ to the zone name and the offset in tm:gmtoff, e.g.
+	   TZ=EST5, so that %Z gives the name and %z the offset.  (A
+	   name alone, TZ=EST, doesn't work on some OSs, e.g.,
+	   Solaris.)  The zone has no DST rule, so the struct tm passed
+	   to nstrftime has tm_isdst cleared below.  */
+	long west = scm_to_long (SCM_SIMPLE_VECTOR_REF (stime, 9));
+	unsigned long a = west < 0 ? - (unsigned long) west : west;
+	char off[32];
+	if (a % 60)
+	  snprintf (off, sizeof off, "%s%lu:%02lu:%02lu", west < 0 ? "-" : "",
+		    a / 3600, a / 60 % 60, a % 60);
+	else if (a / 60 % 60)
+	  snprintf (off, sizeof off, "%s%lu:%02lu", west < 0 ? "-" : "",
+		    a / 3600, a / 60 % 60);
+	else
+	  snprintf (off, sizeof off, "%s%lu", west < 0 ? "-" : "", a / 3600);
 	SCM zone =
 	  scm_string_append (scm_list_2 (zone_spec,
-					 scm_from_utf8_string ("0")));
+					 scm_from_utf8_string (off)));
 
 	have_zone = 1;
         scm_i_scm_pthread_mutex_lock (&tz_lock);
@@ -754,6 +766,11 @@ SCM_DEFINE (scm_strftime, "strftime", 2, 0, 0,
 
     /* Use `nstrftime ()' from Gnulib, which supports all GNU extensions
        supported by glibc.  */
+#if !defined (HAVE_STRUCT_TM_TM_ZONE)
+    if (have_zone && t.tm_isdst > 0)
+      t.tm_isdst = 0;
+#endif
+
     while ((len = nstrftime (tbuf, size, fmt, &t, tz, 0)) == 0)
       {
         if (!INT_MULTIPLY_OK (size, 2, &size))
