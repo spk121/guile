@@ -18,6 +18,15 @@ if test -f check-guile.log; then
   tail -n 60 check-guile.log
 fi
 
+# Automake deletes test-suite.log when a test fails, so also print the
+# logs of the failed tests themselves.
+for t in `grep -l -E '^:test-result: (FAIL|ERROR|XPASS)' \
+            \`find . -name '*.trs' -not -path './app/*' 2>/dev/null\` 2>/dev/null`; do
+  f="${t%.trs}.log"
+  section "$f"
+  test -f "$f" && tail -c 100000 "$f"
+done
+
 for f in `find . -name test-suite.log -not -path './app/*' 2>/dev/null`; do
   section "$f"
   head -c 200000 "$f"
