@@ -382,6 +382,8 @@
       "bong\n"
     (let* ((port (mkstemp "T-XXXXXX"))
            (file (port-filename port)))
+      ;; Close it now: Windows cannot delete a file that is open.
+      (close-port port)
       ;; Redirect stdout and stderr to FILE.
       (define status
         (call-with-output-file file
@@ -593,6 +595,8 @@
   ;; It relies on weak sleeps for synchronization.  Unfortunatelly, I
   ;; could not think of other way of testing the intended behavior.
   (pass-if "ensure that flock restart on EINTR"
+    (unless (provided? 'fork)
+      (throw 'unsupported))
     (let ((tmp (mkstemp "/tmp/guile-test-suite-XXXXXX")))
       (dynamic-wind
         (lambda ()
@@ -714,6 +718,8 @@
   ;; of threads in Guile mode is complex and can lead to deadlock or
   ;; abort.
   (pass-if "stress test"
+    (unless (provided? 'fork)
+      (throw 'unsupported))
     (let loop ((N 0))
       (cond
        ((= N 100)

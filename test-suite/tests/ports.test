@@ -328,7 +328,10 @@
                         (line (read-line in-port)))
                    (close-port in-port)
                    (delete-file filename)
-                   (string=? line binary-test-string)))))
+                   ;; On Windows, "w" opens in text mode and writes
+                   ;; CRLF line endings.
+                   (string=? (string-trim-right line #\return)
+                             binary-test-string)))))
 
 ;;; binary mode ignores file coding declaration
 (pass-if "file: binary mode ignores file coding declaration"
@@ -349,7 +352,8 @@
                         (line2 (read-line in-port)))
                    (close-port in-port)
                    (delete-file filename)
-                   (string=? line2 binary-test-string)))))
+                   (string=? (string-trim-right line2 #\return)
+                             binary-test-string)))))
 
 ;; open-file ignores file coding declaration by default
 (pass-if "file: open-file ignores coding declaration by default"
@@ -2069,14 +2073,20 @@
         (port-filename (open-input-file "/dev/null")))))
 
   (pass-if-equal "relative canonicalization with /" "dev/null"
-    (unless (file-exists? "/dev/null")
+    ;; On Windows, /dev/null names the NUL device, which has no
+    ;; canonical file name.
+    (unless (equal? (false-if-exception (canonicalize-path "/dev/null"))
+                    "/dev/null")
       (throw 'unresolved))
     (with-load-path (cons "/" %load-path)
       (with-fluids ((%file-port-name-canonicalization 'relative))
         (port-filename (open-input-file "/dev/null")))))
 
   (pass-if-equal "relative canonicalization with /dev/.." "dev/null"
-    (unless (file-exists? "/dev/null")
+    ;; On Windows, /dev/null names the NUL device, which has no
+    ;; canonical file name.
+    (unless (equal? (false-if-exception (canonicalize-path "/dev/null"))
+                    "/dev/null")
       (throw 'unresolved))
     (with-load-path (cons "/dev/.." %load-path)
       (with-fluids ((%file-port-name-canonicalization 'relative))
