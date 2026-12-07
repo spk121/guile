@@ -71,6 +71,10 @@ struct scm_bignum
   mp_limb_t limbs[];
 };
 
+/* True if a limb holds only 32 bits, so a 64-bit value may need two
+   limbs.  */
+#define LIMB_IS_32_BITS (sizeof (mp_limb_t) == 4)
+
 static int
 bignum_size (struct scm_bignum *z)
 {
@@ -224,10 +228,11 @@ make_bignum_2 (int is_negative, mp_limb_t lo, mp_limb_t hi)
 static struct scm_bignum *
 make_bignum_from_uint64 (uint64_t val)
 {
-#if SCM_SIZEOF_LONG == 4
-  if (val > UINT32_MAX)
+  /* The width of a limb is not tied to the width of `long': on LLP64
+     targets such as 64-bit Windows, `long' is 32 bits but limbs are
+     64 bits.  */
+  if (LIMB_IS_32_BITS && val > UINT32_MAX)
     return make_bignum_2 (0, val, val >> 32);
-#endif
   return val == 0 ? make_bignum_0 () : make_bignum_1 (0, val);
 }
 
@@ -371,14 +376,14 @@ bignum_to_int64 (struct scm_bignum *z, int64_t *val)
 {
   switch (bignum_size (z))
     {
-#if SCM_SIZEOF_LONG == 4
     case -2:
-      {
-        uint64_t mag = bignum_limbs (z)[0];
-        mag |= ((uint64_t) bignum_limbs (z)[1]) << 32;
-        return negative_uint64_to_int64 (mag, val);
-      }
-#endif
+      if (LIMB_IS_32_BITS)
+        {
+          uint64_t mag = bignum_limbs (z)[0];
+          mag |= ((uint64_t) bignum_limbs (z)[1]) << 32;
+          return negative_uint64_to_int64 (mag, val);
+        }
+      return 0;
     case -1:
       return negative_uint64_to_int64 (bignum_limbs (z)[0], val);
     case 0:
@@ -386,14 +391,14 @@ bignum_to_int64 (struct scm_bignum *z, int64_t *val)
       return 1;
     case 1:
       return positive_uint64_to_int64 (bignum_limbs (z)[0], val);
-#if SCM_SIZEOF_LONG == 4
     case 2:
-      {
-        uint64_t mag = bignum_limbs (z)[0];
-        mag |= ((uint64_t) bignum_limbs (z)[1]) << 32;
-        return positive_uint64_to_int64 (mag, val);
-      }
-#endif
+      if (LIMB_IS_32_BITS)
+        {
+          uint64_t mag = bignum_limbs (z)[0];
+          mag |= ((uint64_t) bignum_limbs (z)[1]) << 32;
+          return positive_uint64_to_int64 (mag, val);
+        }
+      return 0;
     default:
       return 0;
     }
@@ -410,15 +415,15 @@ bignum_to_uint64 (struct scm_bignum *z, uint64_t *val)
     case 1:
       *val = bignum_limbs (z)[0];
       return 1;
-#if SCM_SIZEOF_LONG == 4
     case 2:
-      {
-        uint64_t mag = bignum_limbs (z)[0];
-        mag |= ((uint64_t) bignum_limbs (z)[1]) << 32;
-        *val = mag;
-        return 1;
-      }
-#endif
+      if (LIMB_IS_32_BITS)
+        {
+          uint64_t mag = bignum_limbs (z)[0];
+          mag |= ((uint64_t) bignum_limbs (z)[1]) << 32;
+          *val = mag;
+          return 1;
+        }
+      return 0;
     default:
       return 0;
     }
