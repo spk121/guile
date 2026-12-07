@@ -1,7 +1,7 @@
 (format #f "~y" 1)
 
 (define-module
-  (foo)
+  (test-suite analyze-example)
   #:use-module (ice-9 q)
   #:use-module (ice-9 ftw)
   #:use-module (ice-9 format)
