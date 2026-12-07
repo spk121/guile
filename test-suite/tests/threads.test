@@ -403,6 +403,10 @@
 
             (gc) (gc)
             (let ((m (g)))
+              ;; The GC is conservative, so a stale reference may keep M
+              ;; alive; as in guardians.test, that is not a failure.
+              (unless m
+                (throw 'unresolved))
               (and (mutex? m)
                    (eq? (mutex-owner m) (current-thread)))))))
 
