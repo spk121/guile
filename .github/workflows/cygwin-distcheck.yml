@@ -3,10 +3,7 @@ name: Cygwin Distcheck
 on:
   # Allow manual triggering
   workflow_dispatch:
-  # Run on every push to the staging work branch
-  push:
-    branches:
-      - claude/staging-squashed-17965961989675
+  # Too slow to run on every push; start it manually.
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
