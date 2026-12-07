@@ -678,16 +678,18 @@
                 ;; "Running posix.test" line when stdout is a pipe.
                 ;; Exit with a distinct status for each kind of failure,
                 ;; so that the parent can report what went wrong:
-                ;; 2 if the grandchild failed, or 10 plus the number of
-                ;; threads if there are not exactly this thread and the
-                ;; dummy thread.
+                ;; 2 if the grandchild failed, or 64 plus the number of
+                ;; threads (at most 32) if there are not exactly this
+                ;; thread and the dummy thread.  These never collide
+                ;; with 126 and 127, which the system may use when it
+                ;; cannot run the child.
                 (primitive-_exit
                  (let ((nthreads (length (all-threads))))
                    (cond
                     ((not (or (zero? cpid) (zero? (cdr (waitpid cpid)))))
                      2)
                     ((not (= nthreads (if (provided? 'threads) 2 1)))
-                     (+ 10 nthreads))
+                     (+ 64 (min nthreads 32)))
                     (else EXIT_SUCCESS))))))))
          (else
           (spawn (1- N)))))))
@@ -703,7 +705,7 @@
                     => (lambda (code)
                          (cond
                           ((= code 2) 'grandchild-failed)
-                          ((>= code 10) (list 'thread-count (- code 10)))
+                          ((<= 64 code 96) (list 'thread-count (- code 64)))
                           (else (list 'exit code)))))
                    ((status:term-sig status)
                     => (lambda (sig) (list 'signal sig)))
