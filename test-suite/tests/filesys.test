@@ -665,7 +665,16 @@ pairs with #\newline."
        (stat:perms (stat (test-directory))))))
   (maybe-delete-directory)
 
-  (pass-if-equal "create, implicit perms" (logand #o777 (lognot (umask)))
+  ;; The permissions of a new directory are normally #o777 masked by the
+  ;; umask, but a default ACL on the parent directory takes precedence
+  ;; over the umask, as on Cygwin with inherited Windows ACLs.  So compare
+  ;; with the permissions that mkdir gives.
+  (pass-if-equal "create, implicit perms"
+      (begin
+        (mkdir (test-directory))
+        (let ((perms (stat:perms (stat (test-directory)))))
+          (rmdir (test-directory))
+          perms))
     (skip-if-unsupported)
     (call-with-port
      (open "." O_RDONLY)
