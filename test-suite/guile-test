@@ -278,12 +278,25 @@ template) that is always removed on exit from f."
                                (display (string-append "Running " test "\n"))
                                (when (defined? 'setlocale)
                                  (setlocale LC_ALL "C"))
-                               (with-test-prefix test
-                                 (catch 'skip-test-suite
+                               ;; All test files share this process,
+                               ;; so don't let one file's reader
+                               ;; options, such as the postfix
+                               ;; keywords that (srfi srfi-88) enables
+                               ;; when loaded, change how later files
+                               ;; are read.
+                               (let ((saved-read-options (read-options)))
+                                 (dynamic-wind
+                                   (lambda () #t)
                                    (lambda ()
-                                     (load (test-file-name test)))
-                                   (lambda (key reason)
-                                     (format #t "Skipping test-suite: ~a" reason)))))
+                                     (with-test-prefix test
+                                       (catch 'skip-test-suite
+                                         (lambda ()
+                                           (load (test-file-name test)))
+                                         (lambda (key reason)
+                                           (format #t "Skipping test-suite: ~a"
+                                                   reason)))))
+                                   (lambda ()
+                                     (read-options saved-read-options)))))
                              tests))))
             (if (opt 'coverage #f)
                 (let-values (((coverage-data _)
