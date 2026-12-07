@@ -52,6 +52,26 @@
     (delete-file (test-file))
     perms))
 
+;; Whether symlinks work here.  They do not on MinGW, or on MSYS2
+;; unless it is configured to make native Windows symlinks; by default,
+;; MSYS2 copies the target instead.  MSYS2 reports itself as Cygwin, so
+;; check by making a symlink.
+(define symlinks-work?
+  (and (defined? 'symlink)
+       (let ((target (data-file-name "filesys-test-probe.tmp"))
+             (link (data-file-name "filesys-test-probe-link.tmp")))
+         (define (cleanup)
+           (false-if-exception (delete-file link))
+           (false-if-exception (delete-file target)))
+         (cleanup)
+         (call-with-output-file target (const #t))
+         (let ((works? (false-if-exception
+                        (begin
+                          (symlink target link)
+                          (eq? 'symlink (stat:type (lstat link)))))))
+           (cleanup)
+           works?))))
+
 (define (skip-on-darwin)
   (when (string-ci=? "darwin" (utsname:sysname (uname)))
     (throw 'untested)))
@@ -269,8 +289,7 @@ pairs with #\newline."
   (pass-if-equal "symbolic links are dereferenced" '(regular 5)
     ;; Not all systems support symlinks.
     (skip-unless-defined 'statat 'symlink)
-    ;; MSYS has nonfunctional symlinks
-    (when (string-contains %host-type "msys")
+    (unless symlinks-work?
       (throw 'unsupported))
     (unless (maybe-create-symlink)
       (throw 'unresolved))
@@ -284,8 +303,7 @@ pairs with #\newline."
       `(symlink ,(string-length "test-file"))
     ;; Not all systems support symlinks.
     (skip-unless-defined 'statat 'symlink)
-    ;; MSYS has nonfunctional symlinks
-    (when (string-contains %host-type "msys")
+    (unless symlinks-work?
       (throw 'unsupported))
 
     (unless (maybe-create-symlink)
@@ -459,10 +477,19 @@ pairs with #\newline."
 
 (with-test-prefix "chmodat"
   (call-with-output-file (test-file) (const #f))
+
+  ;; Where permissions are emulated, as on MSYS2 without ACLs, chmod
+  ;; may not set exactly the requested permissions; compare with what
+  ;; chmod gives.
+  (define chmod-perms
+    (begin
+      (chmod (test-file) #o300)
+      (stat:perms (stat (test-file)))))
+
   (chmod (test-file) #o000)
 
   (pass-if-equal "regular file"
-      #o300
+      chmod-perms
     (unless (defined? 'chmodat)
       (throw 'unsupported))
     (call-with-port
@@ -474,7 +501,7 @@ pairs with #\newline."
   (chmod (test-file) #o000)
 
   (pass-if-equal "regular file, AT_SYMLINK_NOFOLLOW"
-      #o300
+      chmod-perms
     (unless (and (defined? 'chmodat)
                  (defined? 'AT_SYMLINK_NOFOLLOW))
       (throw 'unsupported))
@@ -556,7 +583,7 @@ pairs with #\newline."
   (call-with-output-file (test-file)
     (lambda (port)
       (display "hello" port)))
-  (if (or (string-contains %host-type "msys") ; nonfunctional symlinks
+  (if (or (not symlinks-work?)
           (not (false-if-exception
 	        (begin (symlink (test-file) (test-symlink)) #t))))
 
@@ -617,8 +644,7 @@ pairs with #\newline."
   (pass-if-equal "create" (test-file)
     (unless (defined? 'symlinkat)
       (throw 'unsupported))
-    ;; MSYS has nonfunctional symlinks
-    (when (string-contains %host-type "msys")
+    (unless symlinks-work?
       (throw 'unsupported))
 
     (call-with-port
@@ -631,8 +657,7 @@ pairs with #\newline."
   (pass-if-exception "not a port" exception:wrong-type-arg
     (unless (defined? 'symlinkat)
       (throw 'unsupported))
-    ;; MSYS has nonfunctional symlinks
-    (when (string-contains %host-type "msys")
+    (unless symlinks-work?
       (throw 'unsupported))
 
     (symlinkat "bogus" (test-file) (test-symlink)))
@@ -640,8 +665,7 @@ pairs with #\newline."
   (pass-if-exception "not a file port" exception:wrong-type-arg
     (unless (defined? 'symlinkat)
       (throw 'unsupported))
-    ;; MSYS has nonfunctional symlinks
-    (when (string-contains %host-type "msys")
+    (unless symlinks-work?
       (throw 'unsupported))
 
     (symlinkat (open-input-string "") (test-file) (test-symlink)))
@@ -649,8 +673,7 @@ pairs with #\newline."
   (pass-if-exception "closed port" exception:wrong-type-arg
     (unless (defined? 'symlinkat)
       (throw 'unsupported))
-    ;; MSYS has nonfunctional symlinks
-    (when (string-contains %host-type "msys")
+    (unless symlinks-work?
       (throw 'unsupported))
 
     (symlinkat (call-with-port (open "." O_RDONLY) identity)
