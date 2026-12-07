@@ -27,6 +27,15 @@ for t in `grep -l -E '^:test-result: (FAIL|ERROR|XPASS)' \
   test -f "$f" && tail -c 100000 "$f"
 done
 
+# A test that crashes leaves a log but no .trs result.
+for f in `find . -path ./app -prune -o -name '*.log' -print 2>/dev/null`; do
+  case "$f" in */test-suite.log|*/config.log|./*.log) continue ;; esac
+  if test ! -f "${f%.log}.trs"; then
+    section "$f (no result: crashed?)"
+    tail -c 20000 "$f"
+  fi
+done
+
 for f in `find . -name test-suite.log -not -path './app/*' 2>/dev/null`; do
   section "$f"
   head -c 200000 "$f"
