@@ -17,6 +17,12 @@
 # Test that an invalid encoding in the locale (like LANG=A.A) doesn't
 # crash Guile.
 
+# The Windows C library does not consult LANG, so the locale cannot be
+# made invalid this way.
+case "$(guile -q -c '(display %host-type)')" in
+    *mingw*) exit 77 ;;
+esac
+
 unset LC_ALL
 unset LC_CTYPE
 LANG=A.A
