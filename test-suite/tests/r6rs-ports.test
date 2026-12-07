@@ -526,6 +526,19 @@ not `set-port-position!'"
                                                 #f #f)))
       (port-position port)))
 
+  (pass-if-equal "custom binary input port, set position to long offset"
+      (+ 1 (expt 2 42))
+    ;; scm_t_off must be 64 bits even where 'long' is 32 bits, as on
+    ;; LLP64 systems such as 64-bit Windows.
+    (let* ((pos  0)
+           (port (make-custom-binary-input-port "the port"
+                                                (const 0)
+                                                (lambda () pos)
+                                                (lambda (new) (set! pos new))
+                                                #f)))
+      (set-port-position! port (+ 1 (expt 2 42)))
+      pos))
+
 
   (pass-if-equal "custom binary input port buffered partial reads"
       "Hello Port!"
