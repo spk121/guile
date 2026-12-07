@@ -250,6 +250,10 @@
           (throw 'unresolved)
           (with-file-tree %top-builddir '(directory "test-EACCES" #o000
                                                     (("a") ("b")))
+            ;; Privileged users, such as an administrator on Cygwin,
+            ;; may still be able to read a #o000 directory.
+            (when (false-if-exception (begin (closedir (opendir name)) #t))
+              (throw 'unresolved))
             (let ((enter? (lambda (n s r) #t))
                   (leaf   (lambda (n s r) (cons `(leaf ,n) r)))
                   (down   (lambda (n s r) (cons `(down ,n) r)))
