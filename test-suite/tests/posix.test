@@ -719,8 +719,17 @@
   ;; The state machine of the spawned worker threads and the bookeeping
   ;; of threads in Guile mode is complex and can lead to deadlock or
   ;; abort.
+  ;;
+  ;; On Cygwin and MSYS, fork is emulated on top of Win32 primitives.
+  ;; It works well for ordinary use, but it was not designed for the
+  ;; thousands of rapid forks this test makes, under which some of the
+  ;; children fail to start (exit status 127).  So the test is not
+  ;; meaningful there.
   (pass-if "stress test"
     (unless (provided? 'fork)
+      (throw 'unsupported))
+    (when (or (string-contains %host-type "cygwin")
+              (string-contains %host-type "msys"))
       (throw 'unsupported))
     (let loop ((N 0))
       (cond
