@@ -19,6 +19,15 @@
     (show "strftime %z %Z" (lambda () (strftime "%z %Z" tm)))
     (show "mktime" (lambda () (car (mktime tm))))
     (show "mktime gmtoff" (lambda () (tm:gmtoff (cdr (mktime tm))))))
+  (when (defined? 'strptime)
+    (for-each
+     (lambda (str)
+       (show (string-append "strptime %s " str)
+             (lambda ()
+               (let ((r (strptime "%s" str)))
+                 (list (tm:year (car r)) (tm:hour (car r))
+                       (tm:gmtoff (car r)) (cdr r))))))
+     '("0" "86400" "991396800")))
   (let ((tm (localtime 0 tz)))
     (show "localtime with zone arg"
           (lambda () (list (tm:gmtoff tm) (tm:isdst tm) (tm:zone tm))))))
