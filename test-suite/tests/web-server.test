@@ -82,26 +82,30 @@
 (pass-if "server is listening"
   ;; First, wait until the server is listening, up to a few seconds.
   (if (provided? 'threads)
-      (let ((socket (socket AF_INET SOCK_STREAM 0)))
-        (let loop ((n 1))
-          (define success?
-            (catch 'system-error
-              (lambda ()
-                (format (current-error-port)
-                        "connecting to the server, attempt #~a~%" n)
-                (connect socket AF_INET INADDR_LOOPBACK %port-number)
-                (close-port socket)
-                #t)
-              (lambda args
-                (if (and (= ECONNREFUSED (system-error-errno args))
-                         (<= n 15))
-                    #f
-                    (apply throw args)))))
+      (let loop ((n 1))
+        ;; Use a new socket for each attempt: after a failed connect,
+        ;; the state of the socket is unspecified, and on macOS,
+        ;; connecting it again can fail with EISCONN.
+        (define sock (socket AF_INET SOCK_STREAM 0))
+        (define success?
+          (catch 'system-error
+            (lambda ()
+              (format (current-error-port)
+                      "connecting to the server, attempt #~a~%" n)
+              (connect sock AF_INET INADDR_LOOPBACK %port-number)
+              (close-port sock)
+              #t)
+            (lambda args
+              (close-port sock)
+              (if (and (= ECONNREFUSED (system-error-errno args))
+                       (<= n 15))
+                  #f
+                  (apply throw args)))))
 
-          (or success?
-              (begin
-                (sleep 1)
-                (loop (+ n 1))))))
+        (or success?
+            (begin
+              (sleep 1)
+              (loop (+ n 1)))))
       (throw 'unresolved)))
 
 (pass-if-equal "GET /"
