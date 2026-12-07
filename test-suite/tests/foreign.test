@@ -180,11 +180,20 @@
       (with-fluids ((%default-port-conversion-strategy 'error))
         (string->pointer s "ISO-8859-1"))))
 
-  (pass-if-equal "%default-port-conversion-strategy is escape"
-      (format #f "te\\u~4,'0xniko" (char->integer #\ĥ))
-    (let ((s "teĥniko"))
-      (with-fluids ((%default-port-conversion-strategy 'escape))
-        (pointer->string (string->pointer s "ISO-8859-1")))))
+  (pass-if "%default-port-conversion-strategy is escape"
+    (let* ((s "teĥniko")
+           (result (with-fluids ((%default-port-conversion-strategy 'escape))
+                     (pointer->string (string->pointer s "ISO-8859-1")))))
+      (or (and (member result
+                       (list (format #f "te\\u~4,'0xniko"
+                                     (char->integer #\ĥ))
+
+                             ;; The iconv of macOS transliterates instead
+                             ;; of failing, so there is nothing to escape,
+                             ;; as for the "substitute" test below.
+                             "te^hniko"))
+               #t)
+          (throw 'fail 'actual-value result))))
 
   (pass-if "%default-port-conversion-strategy is substitute"
     (let ((s "teĥniko")
