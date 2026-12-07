@@ -389,7 +389,17 @@
       (and (equal? (bytevector-u32-native-ref b 0)
                    2222222222)
            (equal? (bytevector-s32-native-ref b 0)
-                   (- 2222222222 (expt 2 32)))))))
+                   (- 2222222222 (expt 2 32))))))
+
+  ;; The range checks must reject negative values even where 'unsigned
+  ;; long' is 32 bits, as on LLP64 systems such as 64-bit Windows.
+  (pass-if-exception "bytevector-u32-set! [negative value]"
+      exception:out-of-range
+    (bytevector-u32-set! (make-bytevector 4) 0 -1 (endianness big)))
+
+  (pass-if-exception "bytevector-u32-native-set! [negative value]"
+      exception:out-of-range
+    (bytevector-u32-native-set! (make-bytevector 4) 0 -1)))
 
 
 (with-test-prefix/c&e "2.7 Operations on 64-bit Integers"

@@ -74,12 +74,17 @@
 #define INT16_T_unsigned        uint16_t
 #define INT32_T_signed          int32_t
 #define INT32_T_unsigned        uint32_t
-#define is_signed_int8(_x)      (((_x) >= -128L) && ((_x) <= 127L))
-#define is_unsigned_int8(_x)    ((_x) <= 255UL)
-#define is_signed_int16(_x)     (((_x) >= -32768L) && ((_x) <= 32767L))
-#define is_unsigned_int16(_x)   ((_x) <= 65535UL)
-#define is_signed_int32(_x)     (((_x) >= -2147483648L) && ((_x) <= 2147483647L))
-#define is_unsigned_int32(_x)   ((_x) <= 4294967295UL)
+/* These are applied to scm_t_signed_bits values.  Do not rely on the
+   conversion of a negative value to unsigned in a comparison with an
+   unsigned long constant: on LLP64 targets such as 64-bit Windows,
+   unsigned long is narrower than scm_t_signed_bits, so the constant is
+   converted to signed instead and negative values would pass.  */
+#define is_signed_int8(_x)      (((_x) >= INT8_MIN) && ((_x) <= INT8_MAX))
+#define is_unsigned_int8(_x)    (((_x) >= 0) && ((_x) <= UINT8_MAX))
+#define is_signed_int16(_x)     (((_x) >= INT16_MIN) && ((_x) <= INT16_MAX))
+#define is_unsigned_int16(_x)   (((_x) >= 0) && ((_x) <= UINT16_MAX))
+#define is_signed_int32(_x)     (((_x) >= INT32_MIN) && ((_x) <= INT32_MAX))
+#define is_unsigned_int32(_x)   (((_x) >= 0) && ((_x) <= UINT32_MAX))
 #define SIGNEDNESS_signed       1
 #define SIGNEDNESS_unsigned     0
 
