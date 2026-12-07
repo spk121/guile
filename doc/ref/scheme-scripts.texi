@@ -48,8 +48,8 @@ the system shell and execute Guile in a portable manner like so:
 
 @example
 #!/bin/sh
-GUILE="${GUILE:-$(command -v guile || command -v guile3.0)}"
-exec $GUILE -s "$0" "$@"
+GUILE="$@{GUILE:-$(command -v guile || command -v guile3.0)@}"
+exec $GUILE -s "$0" "$@@"
 !#
 ;;; Guile script start here
 @end example
