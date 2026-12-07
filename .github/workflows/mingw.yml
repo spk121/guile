@@ -87,6 +87,7 @@ jobs:
       run: |
         ./meta/guile --no-auto-compile .github/gc-probe.scm
         ./meta/guile --no-auto-compile .github/llp64-probe.scm
+        ./meta/guile --no-auto-compile .github/tz-probe.scm
       shell: msys2 -o igncr '{0}'
     - name: Run Unit Tests
       run: |
