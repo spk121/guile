@@ -107,6 +107,25 @@
 (define %top-builddir
   (canonicalize-path (getcwd)))
 
+;; Whether symlink makes symbolic links.  By default, MSYS2 copies the
+;; target instead, and fails when the target does not exist.  MSYS2
+;; reports itself as Cygwin, so check by making a symlink.
+(define symlinks-work?
+  (and (defined? 'symlink)
+       (let ((target (string-append %top-builddir "/ftw-test-probe.tmp"))
+             (link (string-append %top-builddir "/ftw-test-probe-link.tmp")))
+         (define (cleanup)
+           (false-if-exception (delete-file link))
+           (false-if-exception (delete-file target)))
+         (cleanup)
+         (call-with-output-file target (const #t))
+         (let ((works? (false-if-exception
+                        (begin
+                          (symlink target link)
+                          (eq? 'symlink (stat:type (lstat link)))))))
+           (cleanup)
+           works?))))
+
 (define %top-srcdir
   (canonicalize-path (assq-ref %guile-build-info 'top_srcdir)))
 
@@ -263,8 +282,7 @@
               (file-system-fold enter? leaf down up skip error '() name))))))
 
   (pass-if "dangling symlink and lstat"
-    (if (or (not (defined? 'symlink))
-            (string-contains %host-type "msys")) ; MSYS has nonfunctional symlinks
+    (if (not symlinks-work?)
         (throw 'unresolved)
         (with-file-tree %top-builddir '(directory "test-dangling"
                                                   (("dangling" -> "xxx")))
@@ -283,8 +301,7 @@
 
   (pass-if "dangling symlink and stat"
     ;; Same as above, but using `stat' instead of `lstat'.
-    (if (or (not (defined? 'symlink))
-            (string-contains %host-type "msys")) ; MSYS has nonfunctional symlinks
+    (if (not symlinks-work?)
         (throw 'unresolved)
         (with-file-tree %top-builddir '(directory "test-dangling"
                                                   (("dangling" -> "xxx")))
@@ -366,8 +383,7 @@
   ;; In Guile up to 2.0.6, this would return ("." ".." "link-to-dir").
   (pass-if-equal "symlink to directory"
       '("." ".." "link-to-dir" "subdir")
-    (if (or (not (defined? 'symlink))
-            (string-contains %host-type "msys")) ; MSYS has non-functional symlinks
+    (if (not symlinks-work?)
         (throw 'unresolved)
         (with-file-tree %top-builddir '(directory "test-scandir-symlink"
                                                   (("link-to-dir" -> "subdir")
