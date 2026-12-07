@@ -86,6 +86,13 @@ extern char *strptime ();
 # define timet long
 #endif
 
+/* Convert between Scheme integers and time_t.  Don't go through long,
+   which is narrower than time_t on 64-bit Windows.  */
+#define scm_from_timet(t) scm_from_int64 ((int64_t) (t))
+#define scm_to_timet(x)                                                 \
+  ((timet) scm_to_signed_integer ((x), TYPE_MINIMUM (timet),            \
+                                  TYPE_MAXIMUM (timet)))
+
 
 #if SCM_SIZEOF_LONG >= 8 && defined HAVE_CLOCK_GETTIME
 /* Nanoseconds on 64-bit systems with POSIX timers.  */
@@ -279,7 +286,7 @@ SCM_DEFINE (scm_current_time, "current-time", 0, 0, 0,
   timv = time (NULL);
   if (timv == -1)
     SCM_MISC_ERROR ("current time not available", SCM_EOL);
-  return scm_from_long (timv);
+  return scm_from_timet (timv);
 }
 #undef FUNC_NAME
 
@@ -297,14 +304,14 @@ SCM_DEFINE (scm_gettimeofday, "gettimeofday", 0, 0, 0,
   if (gettimeofday (&time, NULL))
     SCM_SYSERROR;
 
-  return scm_cons (scm_from_long (time.tv_sec),
+  return scm_cons (scm_from_timet (time.tv_sec),
 		   scm_from_long (time.tv_usec));
 #else
   timet t = time (NULL);
   if (errno)
     SCM_SYSERROR;
   else
-    return scm_cons (scm_from_long ((long)t), SCM_INUM0);
+    return scm_cons (scm_from_timet (t), SCM_INUM0);
 #endif
 }
 #undef FUNC_NAME
@@ -408,7 +415,7 @@ SCM_DEFINE (scm_localtime, "localtime", 1, 1, 0,
   char **oldenv;
   int err;
 
-  itime = SCM_NUM2LONG (1, time);
+  itime = scm_to_timet (time);
 
   /* Mutual exclusion is essential since a) setzone may install a
      temporary environment b) localtime uses a static buffer.  */
@@ -491,7 +498,7 @@ SCM_DEFINE (scm_gmtime, "gmtime", 1, 0, 0,
   struct tm bd_buf, *bd_time;
   const char *zname;
 
-  itime = SCM_NUM2LONG (1, time);
+  itime = scm_to_timet (time);
 
   /* POSIX says gmtime sets errno, but C99 doesn't say that.
      Give a sensible default value in case gmtime doesn't set it.  */
@@ -625,7 +632,7 @@ SCM_DEFINE (scm_mktime, "mktime", 1, 1, 0,
   else if (utc->tm_yday > lt.tm_yday)
     zoff += 24 * 60 * 60;
 
-  result = scm_cons (scm_from_long (itime),
+  result = scm_cons (scm_from_timet (itime),
 		     filltime (&lt, zoff, zname));
   free (zname);
 

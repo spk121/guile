@@ -19,7 +19,8 @@
 
 (define-module (test-suite test-time)
   #:use-module (test-suite lib)
-  #:use-module (ice-9 threads))
+  #:use-module (ice-9 threads)
+  #:use-module ((system foreign) #:select (sizeof)))
 
 ;;;
 ;;; gmtime
@@ -43,7 +44,17 @@
 	    ;; on 32-bit glibc all values (which fit) are fine
 	    ;; on 64-bit glibc apparently 2^63 can overflow a 32-bit tm_year
 	    (list (1- (ash 1 31)) (1- (ash 1 63))
-		  -1 (- (ash 1 31)) (- (ash 1 63)))))
+		  -1 (- (ash 1 31)) (- (ash 1 63))))
+
+  ;; time_t must not be truncated to a 'long', which is 32 bits on LLP64
+  ;; systems such as 64-bit Windows.  Some 32-bit systems still have a
+  ;; 32-bit time_t, which cannot represent this date.
+  (pass-if-equal "2100-01-01"
+      '(200 0 1 0 0 0)
+    (unless (= 8 (sizeof '*)) (throw 'unresolved))
+    (let ((tm (gmtime 4102444800)))
+      (list (tm:year tm) (tm:mon tm) (tm:mday tm)
+            (tm:hour tm) (tm:min tm) (tm:sec tm)))))
 
 ;;;
 ;;; internal-time-units-per-second
@@ -135,7 +146,13 @@
     (unless (getenv "TZDIR")
       (throw 'untested))
     (equal? #(0 0 1 1 0 70 4 0 0 -3600 "CET")
-            (localtime 0 "Europe/Prague"))))
+            (localtime 0 "Europe/Prague")))
+
+  (pass-if-equal "2100-01-01 in UTC"
+      '(200 0 1)
+    (unless (= 8 (sizeof '*)) (throw 'unresolved))
+    (let ((tm (localtime 4102444800 "UTC0")))
+      (list (tm:year tm) (tm:mon tm) (tm:mday tm)))))
 
 ;;;
 ;;; mktime
@@ -194,7 +211,14 @@
       (set-tm:mon  tm 0)
       (set-tm:year tm 100)
       (let ((tm (cdr (mktime tm "AST-10"))))
-	(eqv? (* -10 3600) (tm:gmtoff tm))))))
+	(eqv? (* -10 3600) (tm:gmtoff tm)))))
+
+  (pass-if-equal "2100-01-01 in UTC"
+      4102444800
+    (unless (= 8 (sizeof '*)) (throw 'unresolved))
+    (let ((tm (gmtime 0)))
+      (set-tm:year tm 200)
+      (car (mktime tm "UTC0")))))
 
 ;;;
 ;;; strftime
