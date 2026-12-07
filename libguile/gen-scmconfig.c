@@ -329,6 +329,12 @@ main (int argc, char *argv[])
   pf ("typedef int scm_t_off;\n");
   pf ("#define SCM_T_OFF_MAX INT_MAX\n");
   pf ("#define SCM_T_OFF_MIN INT_MIN\n");
+#elif SIZEOF_OFF_T == 8
+  /* For example, 64-bit Windows, where off_t is 64 bits with
+     _FILE_OFFSET_BITS=64 but long is 32 bits.  */
+  pf ("typedef int64_t scm_t_off;\n");
+  pf ("#define SCM_T_OFF_MAX INT64_MAX\n");
+  pf ("#define SCM_T_OFF_MIN INT64_MIN\n");
 #else
   pf ("typedef long int scm_t_off;\n");
   pf ("#define SCM_T_OFF_MAX LONG_MAX\n");
