@@ -232,7 +232,7 @@
                      #:opts '(#:warning (does-not-exist))))))
 
   (let ((snapshot-length (length snapshot))
-        (result-length (length snapshot)))
+        (result-length (length result)))
 
     (pass-if-equal "same length"
         snapshot-length
