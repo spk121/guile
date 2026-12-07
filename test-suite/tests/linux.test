@@ -85,7 +85,13 @@
 
   (pass-if-exception "wrong flags"
       exception:out-of-range
-    (clone -1)))
+    (catch 'system-error
+      (lambda () (clone -1))
+      (lambda args
+        ;; The stub used when not on Linux.
+        (if (eqv? ENOSYS (system-error-errno args))
+            (throw 'unsupported)
+            (apply throw args))))))
 
 ;;;
 ;;; unshare
