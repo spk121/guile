@@ -45,6 +45,11 @@ jobs:
       run: |
         make -j"$(nproc)" V=1
       shell: C:\cygwin\bin\bash.exe -o igncr '{0}'
+    - name: GC probe (temporary diagnostic)
+      continue-on-error: true
+      run: |
+        ./meta/guile --no-auto-compile .github/gc-probe.scm
+      shell: C:\cygwin\bin\bash.exe -o igncr '{0}'
     - name: Run Unit Tests
       run: |
         git config --global --add safe.directory /cygdrive/d/a/guile/guile
