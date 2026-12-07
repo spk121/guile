@@ -54,19 +54,33 @@ jobs:
           mingw-w64-${{matrix.env}}-libiconv
           mingw-w64-${{matrix.env}}-readline
           mingw-w64-${{matrix.env}}-libunistring
+          mingw-w64-${{matrix.env}}-gdb
           texinfo
     - name: Configure
       run: |
         export LANG=C.UTF-8 TERM=dumb VERBOSE=true TZ=America/Los_Angeles
         mkdir `pwd`/app
         ./autogen.sh
-        # Experiment: does a larger main-thread stack (Windows default: 1 MiB)
-        # avoid the stage1 segfault compiling compile-cps.scm?
-        ./configure CFLAGS="-g -O2 -Wall -fpermissive" LDFLAGS="-Wl,--stack,8388608" ${{matrix.thread}} ${{matrix.jit}} ${{matrix.gmp}} --prefix=`pwd`/app
+        ./configure CFLAGS="-g -O2 -Wall -fpermissive" ${{matrix.thread}} ${{matrix.jit}} ${{matrix.gmp}} --prefix=`pwd`/app
       shell: msys2 -o igncr '{0}'
     - name: Make
       run: |
         make -j4 V=1
+      shell: msys2 -o igncr '{0}'
+    - name: Backtrace of stage1 crash
+      # Rerun the stage1 compilation of compile-cps.scm under gdb when the
+      # build failed before producing it, to get a backtrace of the crash.
+      if: ${{ failure() }}
+      run: |
+        test -f stage1/language/tree-il/compile-cps.go && exit 0
+        cd stage1
+        GUILE_BOOTSTRAP_STAGE=stage1 ../meta/build-env sh -c '
+          PATH="$(pwd)/../libguile/.libs:$PATH"
+          gdb -batch -ex "set pagination off" -ex run -ex bt -ex "info registers" \
+            --args ../libguile/.libs/guile.exe -e "(@@ (guild) main)" -s ../meta/guild \
+              compile --target=x86_64-w64-mingw32 \
+              -W1 -O2 -Ono-cross-module-inlining -L ../module \
+              -o compile-cps-debug.go ../module/language/tree-il/compile-cps.scm'
       shell: msys2 -o igncr '{0}'
     - name: Run Unit Tests
       run: |
