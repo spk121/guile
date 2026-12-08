@@ -178,11 +178,32 @@ static scm_i_pthread_mutex_t finalization_thread_lock =
 static pthread_t finalization_thread;
 static int finalization_thread_is_running = 0;
 
+/* Nonzero if a byte telling the finalization thread to run finalizers
+   is in the pipe and not yet read.  The GC can ask for finalizers to
+   be run more often than the finalization thread reads the pipe, and
+   one byte is enough for any number of requests.  If every request
+   wrote a byte, the pipe could fill up (on MinGW, its buffer is only
+   4096 bytes), and a write by the finalization thread itself, when a
+   finalizer allocates, would then block forever.  */
+static uint32_t finalizers_notified = 0;
+
+static int
+set_finalizers_notified (uint32_t from, uint32_t to)
+{
+  uint32_t expected = from;
+  while (!scm_atomic_compare_and_swap_uint32 (&finalizers_notified,
+                                              &expected, to))
+    if (expected != from)
+      return 0;
+  return 1;
+}
+
 static void
 notify_finalizers_to_run (void)
 {
   char byte = 0;
-  full_write (finalization_pipe[1], &byte, 1);
+  if (set_finalizers_notified (0, 1))
+    full_write (finalization_pipe[1], &byte, 1);
 }
 
 static void
@@ -199,6 +220,7 @@ reset_finalization_pipe (void)
   close (finalization_pipe[1]);
   finalization_pipe[0] = -1;
   finalization_pipe[1] = -1;
+  set_finalizers_notified (1, 0);
 }
 
 struct finalization_pipe_data
@@ -274,6 +296,9 @@ finalization_thread_proc (void *arg)
           switch (data.byte)
             {
             case 0:
+              /* Clear the flag first, so that a request made while
+                 the finalizers run writes another byte.  */
+              set_finalizers_notified (1, 0);
               scm_run_finalizers ();
               break;
             case 1:
