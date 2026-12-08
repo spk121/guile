@@ -3,7 +3,7 @@ dnl   Process this file with autoconf to produce configure.
 dnl
 
 define(GUILE_CONFIGURE_COPYRIGHT,[[
-Copyright 1998-2023 Free Software Foundation, Inc.
+Copyright 1998-2023, 2026 Free Software Foundation, Inc.
 
 This file is part of Guile.
 
@@ -594,7 +594,7 @@ AC_CHECK_HEADERS([crt_externs.h])
 #   isblank - available as a GNU extension or in C99
 #   _NSGetEnviron - Darwin specific
 #   strcoll_l, newlocale, uselocale, utimensat, futimens, fchmodat,
-#   unlinkat, fchownat, fstatat, openat - POSIX.1-2008
+#   linkat, unlinkat, fchownat, fstatat, openat - POSIX.1-2008
 #   strtol_l - non-POSIX, found in glibc
 #   fork - unavailable on Windows
 #   sched_getaffinity, sched_setaffinity - GNU extensions (glibc)
@@ -605,9 +605,9 @@ AC_CHECK_HEADERS([crt_externs.h])
 #
 AC_CHECK_FUNCS([DINFINITY DQNAN cexp chsize clog clog10 ctermid         \
   fesetround ftime ftruncate fchown fchownat fchmod fchdir readlinkat	\
-  fchmodat symlinkat mkdirat renameat unlinkat getcwd geteuid getsid	\
+  fchmodat symlinkat mkdirat renameat unlinkat linkat getcwd    	\
   gettimeofday getuid getgid gmtime_r ioctl lstat mkdir mkdtemp mknod   \
-  nice readlink rmdir setegid seteuid                            \
+  nice readlink rmdir setegid seteuid  geteuid getsid                   \
   setuid setgid setpgid setsid sigaction siginterrupt stat64  \
   strptime symlink sync sysconf tcgetpgrp tcsetpgrp uname waitpid       \
   strdup usleep on_exit chown link fcntl ttyname getpwent \

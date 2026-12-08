@@ -963,6 +963,30 @@ link, the link may or may not be followed depending on the
 system.
 @end deffn
 
+@deffn {Scheme Procedure} linkat olddir oldfile newdir newfile [flags]
+@deffnx {C Function} scm_linkat (olddir, oldfile, newdir, newfile, flags)
+Like @code{link}, but resolve @var{oldfile} relative to the
+@var{olddir} file descriptor, and resolve @var{newfile}
+relative to the @var{newdir} file descriptor.
+
+If @var{flags} contains @code{AT_EMPTY_PATH}, then
+@var{oldfile} can be the empty string, in which case
+@var{olddir} can be a file descriptor referring to a
+file and obtained with @code{O_TMPFILE} or
+@code{O_PATH}.
+
+If the @code{AT_SYMLINK_FOLLOW} flag is set in
+@var{flags} and the file identified by @var{olddir}
+and @var{oldfile} is a symbolic link, then
+@code{linkat} follows the symbolic link and creates
+a link to its target.  Otherwise, @code{linkat}
+creates a link to the symbolic link itself;
+
+@quotation Important
+This is not supported by all file systems though.
+@end quotation
+@end deffn
+
 @deffn {Scheme Procedure} symlink oldpath newpath
 @deffnx {C Function} scm_symlink (oldpath, newpath)
 Create a symbolic link named @var{newpath} with the value (i.e., pointing to)

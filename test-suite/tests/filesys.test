@@ -855,3 +855,32 @@
 
   (when (file-exists? (test-file))
     (delete-file (test-file))))
+
+(with-test-prefix "linkat"
+  (define (skip-if-unsupported)
+    (unless (and (defined? 'linkat)
+                 (defined? 'O_TMPFILE)
+                 (not (zero? O_TMPFILE)))
+      (throw 'unsupported)))
+
+  (pass-if-equal "O_TMPFILE + linkat"
+      "Hello!\n"
+    (skip-if-unsupported)
+
+    ;; Create an anonymous file under TMPDIR and later give it a name
+    ;; using 'linkat'.
+    (let* ((tmpdir (or (getenv "TMPDIR") "/tmp"))
+           (port (open tmpdir (logior O_TMPFILE O_WRONLY))))
+      (display "Hello!\n" port)
+      (force-output port)
+      (let ((tmpdir-port (open tmpdir (logior O_DIRECTORY O_RDONLY)))
+            (file (string-append "guile-filesys-test-"
+                                 (number->string (getpid)))))
+        (linkat port "" tmpdir-port file AT_EMPTY_PATH)
+        (close-port tmpdir-port)
+
+        (let ((result
+               (call-with-input-file (string-append tmpdir "/" file)
+                 get-string-all)))
+          (delete-file (string-append tmpdir "/" file))
+          result)))))

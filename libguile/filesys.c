@@ -1,4 +1,4 @@
-/* Copyright 1996-2002,2004,2006,2009-2019,2021
+/* Copyright 1996-2002,2004,2006,2009-2019,2021,2026
      Free Software Foundation, Inc.
    Copyright 2021 Maxime Devos <maximedevos@telenet.be>
    Copyright 2024, 2025 Tomas Volf <~@wolfsden.cz>
@@ -737,6 +737,56 @@ SCM_DEFINE (scm_link, "link", 2, 0, 0,
   return SCM_UNSPECIFIED;
 }
 #undef FUNC_NAME
+
+#ifdef HAVE_LINKAT
+SCM_DEFINE (scm_linkat, "linkat", 4, 1, 0,
+            (SCM olddir, SCM oldfile, SCM newdir, SCM newfile, SCM flags),
+            "Like @code{link}, but resolve @var{oldfile} relative to the\n"
+            "@var{olddir} file descriptor, and resolve @var{newfile}\n"
+            "relative to the @var{newdir} file descriptor.\n"
+            "\n"
+            "If @var{flags} contains @code{AT_EMPTY_PATH}, then\n"
+            "@var{oldfile} can be the empty string, in which case\n"
+            "@var{olddir} can be a file descriptor referring to a file and\n"
+            "obtained with @code{O_TMPFILE} or @code{O_PATH}.\n"
+            "\n"
+            "If the @code{AT_SYMLINK_FOLLOW} flag is set in @var{flags}\n"
+            "and the file identified by @var{olddir} and @var{oldfile} is\n"
+            "a symbolic link, then @code{linkat} follows the symbolic link\n"
+            "and creates a link to its target.  Otherwise, @code{linkat}\n"
+            "creates a link to the symbolic link itself; this is not\n"
+            "supported by all file systems though.\n")
+#define FUNC_NAME s_scm_linkat
+{
+  int ans;
+  int olddir_fdes, newdir_fdes;
+  int c_flags;
+
+  if (SCM_UNBNDP (flags))
+    c_flags = 0;
+  else
+    c_flags = scm_to_int (flags);
+
+  SCM_VALIDATE_OPFPORT (SCM_ARG1, olddir);
+  SCM_VALIDATE_OPFPORT (SCM_ARG3, newdir);
+  olddir_fdes = SCM_FPORT_FDES (olddir);
+  newdir_fdes = SCM_FPORT_FDES (newdir);
+
+  STRING2_SYSCALL (oldfile, c_oldfile,
+                   newfile, c_newfile,
+                   ans = linkat (olddir_fdes, c_oldfile,
+                                 newdir_fdes, c_newfile,
+                                 c_flags));
+  scm_remember_upto_here_1 (olddir);
+  scm_remember_upto_here_1 (newdir);
+
+  if (ans != 0)
+    SCM_SYSERROR;
+
+  return SCM_UNSPECIFIED;
+}
+#undef FUNC_NAME
+#endif
 
 
 /* {Navigating Directories}
