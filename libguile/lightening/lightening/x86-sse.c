@@ -168,6 +168,25 @@ movsdrm(jit_state_t *_jit, int32_t rs, int32_t md, int32_t mb, int32_t mi, int32
   ssexrx(_jit, 0xf2, X86_SSE_MOV1, md, mb, mi, ms, rs);
 }
 
+/* MOVUPS: move all 128 bits of an XMM register to or from memory,
+   with no alignment requirement.  */
+static void
+movupsmr(jit_state_t *_jit, int32_t md, int32_t rb, int32_t ri, int32_t ms, int32_t rd)
+{
+  rex(_jit, 0, 0, rd, ri, rb);
+  ic(_jit, 0x0f);
+  ic(_jit, X86_SSE_MOV);
+  rx(_jit, rd, md, rb, ri, ms);
+}
+static void
+movupsrm(jit_state_t *_jit, int32_t rs, int32_t md, int32_t mb, int32_t mi, int32_t ms)
+{
+  rex(_jit, 0, 0, rs, mi, mb);
+  ic(_jit, 0x0f);
+  ic(_jit, X86_SSE_MOV1);
+  rx(_jit, rs, md, mb, mi, ms);
+}
+
 static void
 movr_f(jit_state_t *_jit, int32_t r0, int32_t r1)
 {

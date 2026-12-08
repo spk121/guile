@@ -67,6 +67,7 @@ jobs:
         ./configure CFLAGS="-g -O2 -Wall -fpermissive" ${{matrix.thread}} ${{matrix.jit}} ${{matrix.gmp}} --prefix=`pwd`/app
       shell: msys2 -o igncr '{0}'
     - name: Make
+      id: make
       run: |
         make -j4 V=1
       shell: msys2 -o igncr '{0}'
@@ -82,6 +83,18 @@ jobs:
           'LOG_DRIVER=timeout -k 30 600 $(SHELL) $(top_srcdir)/build-aux/test-driver' \
           'TEST_LOG_DRIVER=timeout -k 30 600 $(srcdir)/driver' \
           'SR64_LOG_DRIVER=timeout -k 30 600 $(srcdir)/driver'
+      shell: msys2 -o igncr '{0}'
+    - name: Run lightening tests
+      # Run even if Guile's own tests failed, but not after a failed build.
+      if: ${{ !cancelled() && steps.make.outcome == 'success' }}
+      run: |
+        # Some tests, such as enter_leave_vf_win64.c, only check
+        # Windows-specific behavior.  call_10_2.c needs more caller-save
+        # FPRs (JIT_F5, JIT_F6) than the Windows x64 ABI has.
+        cd libguile/lightening/tests
+        tests=`ls *.c | sed 's/\.c$//' | grep -vx call_10_2`
+        cc=`command -v gcc || command -v clang`
+        make -j4 TARGETS=native TESTS="$tests" CC="$cc" check
       shell: msys2 -o igncr '{0}'
     - name: Show logs on failure
       if: ${{ failure() }}
