@@ -79,6 +79,29 @@ emit_rel32_reloc (jit_state_t *_jit, uint8_t inst_start)
 #include "x86-cpu.c"
 #include "x86-sse.c"
 
+#if (defined(__CYGWIN__) || defined(_WIN64)) && __X64
+/* In the Windows x64 ABI, XMM6-XMM15 are callee-saved in full, all 128
+   bits, not just the low 64 bits that hold a double.  Restoring them
+   with a scalar load would zero the high halves.  */
+#define JIT_CALLEE_SAVE_FPR_SIZE 16
+
+static void
+save_callee_save_fpr(jit_state_t *_jit, ptrdiff_t offset, jit_fpr_t fpr)
+{
+  ASSERT(can_sign_extend_int_p(offset));
+  movupsrm(_jit, jit_fpr_regno(fpr), offset, jit_gpr_regno(JIT_SP),
+           _NOREG, _SCL1);
+}
+
+static void
+restore_callee_save_fpr(jit_state_t *_jit, jit_fpr_t fpr, ptrdiff_t offset)
+{
+  ASSERT(can_sign_extend_int_p(offset));
+  movupsmr(_jit, offset, jit_gpr_regno(JIT_SP), _NOREG, _SCL1,
+           jit_fpr_regno(fpr));
+}
+#endif
+
 jit_bool_t
 jit_get_cpu(void)
 {

@@ -1259,6 +1259,25 @@ static const size_t pv_count = ARRAY_SIZE(platform_callee_save_gprs);
 static const size_t v_count = ARRAY_SIZE(user_callee_save_gprs);
 static const size_t vf_count = ARRAY_SIZE(user_callee_save_fprs);
 
+/* How callee-saved FPRs are saved in the frame that jit_enter_jit_abi
+   makes.  A backend can define these itself, if its ABI preserves more
+   of an FPR than a double.  */
+#ifndef JIT_CALLEE_SAVE_FPR_SIZE
+#define JIT_CALLEE_SAVE_FPR_SIZE 8
+
+static void
+save_callee_save_fpr(jit_state_t *_jit, ptrdiff_t offset, jit_fpr_t fpr)
+{
+  jit_stxi_d(_jit, offset, JIT_SP, fpr);
+}
+
+static void
+restore_callee_save_fpr(jit_state_t *_jit, jit_fpr_t fpr, ptrdiff_t offset)
+{
+  jit_ldxi_d(_jit, fpr, JIT_SP, offset);
+}
+#endif
+
 size_t
 jit_enter_jit_abi(jit_state_t *_jit, size_t v, size_t vf, size_t frame_size)
 {
@@ -1269,11 +1288,12 @@ jit_enter_jit_abi(jit_state_t *_jit, size_t v, size_t vf, size_t frame_size)
   _jit->frame_size = jit_initial_frame_size();
 
   size_t reserved =
-    jit_align_stack(_jit, (pv_count + v) * (__WORDSIZE / 8) + vf * 8);
+    jit_align_stack(_jit, (pv_count + v) * (__WORDSIZE / 8)
+                    + vf * JIT_CALLEE_SAVE_FPR_SIZE);
 
   size_t offset = 0;
-  for (size_t i = 0; i < vf; i++, offset += 8)
-    jit_stxi_d(_jit, offset, JIT_SP, user_callee_save_fprs[i]);
+  for (size_t i = 0; i < vf; i++, offset += JIT_CALLEE_SAVE_FPR_SIZE)
+    save_callee_save_fpr(_jit, offset, user_callee_save_fprs[i]);
   for (size_t i = 0; i < v; i++, offset += __WORDSIZE / 8)
     jit_stxi(_jit, offset, JIT_SP, user_callee_save_gprs[i]);
   for (size_t i = 0; i < pv_count; i++, offset += __WORDSIZE / 8)
@@ -1288,11 +1308,12 @@ jit_leave_jit_abi(jit_state_t *_jit, size_t v, size_t vf, size_t frame_size)
 {
   ASSERT(v <= v_count);
   ASSERT(vf <= vf_count);
-  ASSERT((pv_count + v) * (__WORDSIZE / 8) + vf * 8 <= frame_size);
+  ASSERT((pv_count + v) * (__WORDSIZE / 8)
+         + vf * JIT_CALLEE_SAVE_FPR_SIZE <= frame_size);
 
   size_t offset = 0;
-  for (size_t i = 0; i < vf; i++, offset += 8)
-    jit_ldxi_d(_jit, user_callee_save_fprs[i], JIT_SP, offset);
+  for (size_t i = 0; i < vf; i++, offset += JIT_CALLEE_SAVE_FPR_SIZE)
+    restore_callee_save_fpr(_jit, user_callee_save_fprs[i], offset);
   for (size_t i = 0; i < v; i++, offset += __WORDSIZE / 8)
     jit_ldxi(_jit, user_callee_save_gprs[i], JIT_SP, offset);
   for (size_t i = 0; i < pv_count; i++, offset += __WORDSIZE / 8)
