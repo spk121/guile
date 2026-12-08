@@ -18,10 +18,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { sys: MINGW64, env: x86_64,       thread: --with-threads,    jit: --enable-jit=no,  gmp: --enable-mini-gmp }
-          - { sys: UCRT64,  env: ucrt-x86_64,  thread: --with-threads,    jit: --enable-jit=no,  gmp: --enable-mini-gmp }
-          - { sys: UCRT64,  env: ucrt-x86_64,  thread: --with-threads,    jit: --enable-jit=yes, gmp: --enable-mini-gmp }
-          - { sys: CLANG64, env: clang-x86_64, thread: --with-threads,    jit: --enable-jit=no,  gmp: --enable-mini-gmp }
+          - { sys: MINGW64, env: x86_64,       thread: --without-threads, jit: --enable-jit=no,  gmp: --enable-mini-gmp }
+          - { sys: UCRT64,  env: ucrt-x86_64,  thread: --without-threads, jit: --enable-jit=no,  gmp: --enable-mini-gmp }
+          - { sys: UCRT64,  env: ucrt-x86_64,  thread: --without-threads, jit: --enable-jit=yes, gmp: --enable-mini-gmp }
+          - { sys: CLANG64, env: clang-x86_64, thread: --without-threads, jit: --enable-jit=no,  gmp: --enable-mini-gmp }
 
     runs-on: windows-latest
     name: Build ${{matrix.sys}} ${{matrix.env}} ${{matrix.thread}} ${{matrix.jit}} ${{matrix.gmp}}
@@ -67,36 +67,14 @@ jobs:
       run: |
         make -j4 V=1
       shell: msys2 -o igncr '{0}'
-    - name: Backtrace of stage1 crash
-      # Rerun the stage1 compilation of compile-cps.scm under gdb when the
-      # build failed before producing it, to get a backtrace of the crash.
-      if: ${{ failure() }}
-      run: |
-        test -f stage1/language/tree-il/compile-cps.go && exit 0
-        cd stage1
-        GUILE_BOOTSTRAP_STAGE=stage1 ../meta/build-env sh -c '
-          PATH="$(pwd)/../libguile/.libs:$PATH"
-          gdb -batch -ex "set pagination off" -ex run -ex bt -ex "info registers" \
-            --args ../libguile/.libs/guile.exe -e "(@@ (guild) main)" -s ../meta/guild \
-              compile --target=x86_64-w64-mingw32 \
-              -W1 -O2 -Ono-cross-module-inlining -L ../module \
-              -o compile-cps-debug.go ../module/language/tree-il/compile-cps.scm'
-      shell: msys2 -o igncr '{0}'
-    - name: GC and LLP64 probes (temporary diagnostic)
-      continue-on-error: true
-      run: |
-        ./meta/guile --no-auto-compile .github/gc-probe.scm
-        ./meta/guile --no-auto-compile .github/llp64-probe.scm
-        ./meta/guile --no-auto-compile .github/tz-probe.scm
-      shell: msys2 -o igncr '{0}'
     - name: Run Unit Tests
       run: |
-        # Threaded builds have hung in some tests.  Give each test file
-        # or standalone test program at most 10 minutes, so that one
-        # hang doesn't use up the job's time, and show-logs.sh then
-        # prints the logs of the tests that were killed (they have no
-        # .trs result).  LOG_DRIVER runs the standalone programs, such
-        # as test-pthread-create; the others run the .test files.
+        # Give each test file or standalone test program at most 10
+        # minutes, so that a hang (as in threaded builds, which are not
+        # yet reliable on MinGW) doesn't use up the job's time, and
+        # show-logs.sh then prints the logs of the tests that were
+        # killed (they have no .trs result).  LOG_DRIVER runs the
+        # standalone programs; the others run the .test files.
         make -k check V=1 \
           'LOG_DRIVER=timeout -k 30 600 $(SHELL) $(top_srcdir)/build-aux/test-driver' \
           'TEST_LOG_DRIVER=timeout -k 30 600 $(srcdir)/driver' \
