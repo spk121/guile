@@ -3,10 +3,13 @@ name: MacOS
 on:
   # Allow manual triggering
   workflow_dispatch:
-  # Run on every push to the staging work branch
+  # Run on pushes to the staging branch and on pull requests into it
   push:
     branches:
-      - claude/staging-squashed-17965961989675
+      - staging
+  pull_request:
+    branches:
+      - staging
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
