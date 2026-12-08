@@ -32,6 +32,7 @@
 #include <fcntl.h>  /* for chsize on mingw */
 #include <full-read.h>
 #include <iconv.h>
+#include <intprops.h>
 #include <localcharset.h>
 #include <poll.h>
 #include <stdio.h>
@@ -1792,23 +1793,27 @@ scm_c_read (SCM port, void *buffer, size_t size)
 
 /* Update the line and column number of PORT after consumption of C.  */
 static inline void
-update_port_position (SCM position, scm_t_wchar c)
+update_port_position (SCM position, scm_t_wchar c, const char *fname)
 {
-  int column = scm_to_int (scm_port_position_column (position));
-
   switch (c)
     {
     case '\a':
     case EOF:
       break;
     case '\b':
-      if (column > 0)
-        scm_port_position_set_column (position, scm_from_int (column - 1));
+      {
+        intmax_t column = scm_to_intmax (scm_port_position_column (position));
+        if (column > 0)
+          scm_port_position_set_column (position, scm_from_intmax (column - 1));
+      }
       break;
     case '\n':
       {
-        long line = scm_to_long (scm_port_position_line (position));
-        scm_port_position_set_line (position, scm_from_long (line + 1));
+        SCM pos_line = scm_port_position_line (position);
+        const intmax_t line = scm_to_intmax (pos_line);
+        if (SCM_UNLIKELY (line == INTMAX_MAX))
+          scm_out_of_range (fname, pos_line);
+        scm_port_position_set_line (position, scm_from_intmax (line + 1));
         scm_port_position_set_column (position, SCM_INUM0);
       }
       break;
@@ -1816,11 +1821,23 @@ update_port_position (SCM position, scm_t_wchar c)
       scm_port_position_set_column (position, SCM_INUM0);
       break;
     case '\t':
-      scm_port_position_set_column (position,
-                                    scm_from_int (column + 8 - column % 8));
+      {
+        SCM pos_col = scm_port_position_column (position);
+        intmax_t column = scm_to_intmax (pos_col);
+        const unsigned shift = 8 - column % 8;
+        SCM_I_CHECK_ADD (column, shift, &column, fname,
+                         "adjusting port column for \\t");
+        scm_port_position_set_column (position, scm_from_intmax (column));
+      }
       break;
     default:
-      scm_port_position_set_column (position, scm_from_int (column + 1));
+      {
+        SCM pos_col = scm_port_position_column (position);
+        const intmax_t column = scm_to_intmax (pos_col);
+        if (SCM_UNLIKELY (column == INTMAX_MAX))
+          scm_out_of_range (fname, pos_col);
+        scm_port_position_set_column (position, scm_from_intmax (column + 1));
+      }
       break;
     }
 }
@@ -2096,7 +2113,7 @@ scm_getc (SCM port)
   scm_port_buffer_did_take (buf, cur, len);
   if (codepoint == EOF)
     scm_i_clear_pending_eof (port);
-  update_port_position (SCM_PORT (port)->position, codepoint);
+  update_port_position (SCM_PORT (port)->position, codepoint, FUNC_NAME);
 
   return codepoint;
 }
@@ -2108,22 +2125,21 @@ scm_getc (SCM port)
 void
 scm_i_getc_until (SCM port,
                   int accumulate(scm_t_wchar codepoint, void *),
-                  void *data)
+                  void *data, const char *fname)
 {
   SCM position = SCM_PORT (port)->position;
-  long line = scm_to_int (scm_port_position_line (position));
-  long column = scm_to_int (scm_port_position_column (position));
+  intmax_t line = scm_to_intmax (scm_port_position_line (position));
+  intmax_t column = scm_to_intmax (scm_port_position_column (position));
 
   while (1)
     {
       scm_t_wchar codepoint;
-      size_t len = 0;
-      size_t cur;
-      SCM buf;
-
-      codepoint = peek_codepoint (port, &buf, &cur, &len);
-
-      scm_port_buffer_did_take (buf, cur, len);
+      {
+        SCM buf;
+        size_t cur, len = 0;
+        codepoint = peek_codepoint (port, &buf, &cur, &len);
+        scm_port_buffer_did_take (buf, cur, len);
+      }
 
       switch (codepoint)
         {
@@ -2137,15 +2153,23 @@ scm_i_getc_until (SCM port,
           break;
         case '\n':
           column = 0;
+          if (SCM_UNLIKELY (line == INTMAX_MAX))
+            scm_out_of_range (fname, scm_from_intmax (line));
           line += 1;
           break;
         case '\r':
           column = 0;
           break;
         case '\t':
-          column = column + 8 - column % 8;
+          {
+            const unsigned shift = 8 - column % 8;
+            SCM_I_CHECK_ADD (column, shift, &column, fname,
+                             "adjusting port column for \\t");
+          }
           break;
         default:
+          if (SCM_UNLIKELY (column == INTMAX_MAX))
+            scm_out_of_range (fname, scm_from_intmax (column));
           column += 1;
           break;
         }
@@ -2154,8 +2178,8 @@ scm_i_getc_until (SCM port,
         break;
     }
 
-  scm_port_position_set_column (position, scm_from_int (column));
-  scm_port_position_set_line (position, scm_from_int (line));
+  scm_port_position_set_column (position, scm_from_intmax (column));
+  scm_port_position_set_line (position, scm_from_intmax (line));
 }
 
 SCM_DEFINE (scm_read_char, "read-char", 0, 1, 0,
@@ -2290,18 +2314,20 @@ scm_ungetc (scm_t_wchar c, SCM port)
   if (SCM_UNLIKELY (result != result_buf))
     free (result);
 
-  {
-    long line;
-    int column;
+  if (c == '\n')
+    {
+      SCM pos_line = scm_port_position_line (pt->position);
+      const intmax_t line = scm_to_intmax (pos_line);
+      if (line == INTMAX_MIN)
+        scm_out_of_range (FUNC_NAME, pos_line);
+      scm_port_position_set_line (pt->position, scm_from_intmax (line - 1));
+    }
 
-    line = scm_to_long (scm_port_position_line (pt->position));
-    column = scm_to_int (scm_port_position_column (pt->position));
-
-    if (c == '\n')
-      scm_port_position_set_line (pt->position, scm_from_long (line - 1));
-    if (column > 0)
-      scm_port_position_set_column (pt->position, scm_from_int (column - 1));
-  }
+  const intmax_t column =
+    scm_to_intmax (scm_port_position_column (pt->position));
+  if (column <= 0)
+    return;
+  scm_port_position_set_column (pt->position, scm_from_intmax (column - 1));
 }
 #undef FUNC_NAME
 
@@ -3423,7 +3449,8 @@ encode_latin1_chars_to_iconv_buf (SCM port, SCM buf,
 }
 
 static size_t
-encode_latin1_chars (SCM port, SCM buf, const uint8_t *chars, size_t count)
+encode_latin1_chars (SCM port, SCM buf, const uint8_t *chars, size_t count,
+                     const char *fname)
 {
   scm_t_port *pt = SCM_PORT (port);
   SCM position;
@@ -3443,7 +3470,7 @@ encode_latin1_chars (SCM port, SCM buf, const uint8_t *chars, size_t count)
 
   position = pt->position;
   for (i = 0; i < ret; i++)
-    update_port_position (position, chars[i]);
+    update_port_position (position, chars[i], fname);
 
   return ret;
 }
@@ -3508,7 +3535,8 @@ encode_utf32_chars_to_iconv_buf (SCM port, SCM buf, const uint32_t *chars,
 }
 
 static size_t
-encode_utf32_chars (SCM port, SCM buf, const uint32_t *chars, size_t count)
+encode_utf32_chars (SCM port, SCM buf, const uint32_t *chars, size_t count,
+                    const char *fname)
 {
   scm_t_port *pt = SCM_PORT (port);
   SCM position;
@@ -3528,13 +3556,14 @@ encode_utf32_chars (SCM port, SCM buf, const uint32_t *chars, size_t count)
 
   position = pt->position;
   for (i = 0; i < ret; i++)
-    update_port_position (position, chars[i]);
+    update_port_position (position, chars[i], fname);
 
   return ret;
 }
 
 static size_t
-port_encode_chars (SCM port, SCM buf, SCM str, size_t start, size_t count)
+port_encode_chars (SCM port, SCM buf, SCM str, size_t start, size_t count,
+                   const char *fname)
 {
   if (count == 0)
     return 0;
@@ -3544,14 +3573,14 @@ port_encode_chars (SCM port, SCM buf, SCM str, size_t start, size_t count)
       const char *chars = scm_i_string_chars (str);
       return encode_latin1_chars (port, buf,
                                   ((const uint8_t *) chars) + start,
-                                  count);
+                                  count, fname);
     }
   else
     {
       const scm_t_wchar *chars = scm_i_string_wide_chars (str);
       return encode_utf32_chars (port, buf,
                                  ((const uint32_t *) chars) + start,
-                                 count);
+                                 count, fname);
     }
 }
 
@@ -3572,7 +3601,7 @@ SCM_DEFINE (scm_port_encode_chars, "port-encode-chars", 5, 0, 0,
   SCM_VALIDATE_SIZE_COPY (5, count, c_count);
   SCM_ASSERT_RANGE (5, count, c_count <= c_len - c_start);
 
-  encoded = port_encode_chars (port, buf, str, c_start, c_count);
+  encoded = port_encode_chars (port, buf, str, c_start, c_count, FUNC_NAME);
 
   return scm_from_size_t (encoded);
 }
@@ -3591,7 +3620,7 @@ SCM_DEFINE (scm_port_encode_char, "port-encode-char", 3, 0, 0,
   SCM_VALIDATE_CHAR (3, ch);
 
   codepoint = SCM_CHAR (ch);
-  encode_utf32_chars (port, buf, &codepoint, 1);
+  encode_utf32_chars (port, buf, &codepoint, 1, FUNC_NAME);
 
   return SCM_UNSPECIFIED;
 }
@@ -3611,7 +3640,7 @@ scm_c_put_latin1_chars (SCM port, const uint8_t *chars, size_t len)
   while (len)
     {
       size_t count;
-      size_t encoded = encode_latin1_chars (port, aux_buf, chars, len);
+      size_t encoded = encode_latin1_chars (port, aux_buf, chars, len, __func__);
       assert(encoded <= len);
       count = scm_to_size_t (scm_port_buffer_end (aux_buf));
       scm_port_buffer_reset (aux_buf);
@@ -3640,7 +3669,7 @@ scm_c_put_utf32_chars (SCM port, const uint32_t *chars, size_t len)
   while (len)
     {
       size_t count;
-      size_t encoded = encode_utf32_chars (port, aux_buf, chars, len);
+      size_t encoded = encode_utf32_chars (port, aux_buf, chars, len, __func__);
       assert(encoded <= len);
       count = scm_to_size_t (scm_port_buffer_end (aux_buf));
       scm_port_buffer_reset (aux_buf);
@@ -4099,7 +4128,7 @@ SCM_DEFINE (scm_set_port_line_x, "set-port-line!", 2, 0, 0,
 {
   port = SCM_COERCE_OUTPORT (port);
   SCM_VALIDATE_OPENPORT (1, port);
-  scm_to_long (line);
+  scm_to_intmax (line);
   scm_port_position_set_line (SCM_PORT (port)->position, line);
   return SCM_UNSPECIFIED;
 }
@@ -4131,7 +4160,7 @@ SCM_DEFINE (scm_set_port_column_x, "set-port-column!", 2, 0, 0,
 {
   port = SCM_COERCE_OUTPORT (port);
   SCM_VALIDATE_OPENPORT (1, port);
-  scm_to_int (column);
+  scm_to_intmax (column);
   scm_port_position_set_column (SCM_PORT (port)->position, column);
   return SCM_UNSPECIFIED;
 }

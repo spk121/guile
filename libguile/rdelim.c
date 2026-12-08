@@ -174,7 +174,7 @@ SCM_DEFINE (scm_read_line, "%read-line", 0, 1, 0,
 
   SCM_VALIDATE_OPINPORT (1,port);
 
-  scm_i_getc_until (port, readline_accumulate, &state);
+  scm_i_getc_until (port, readline_accumulate, &state, FUNC_NAME);
 
   if (SCM_LIKELY (scm_is_null (state.strings)))
     /* The fast path.  */

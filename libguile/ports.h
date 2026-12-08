@@ -231,7 +231,7 @@ SCM_INTERNAL SCM scm_port_auxiliary_write_buffer (SCM port);
 
 SCM_INTERNAL void scm_i_getc_until (SCM port,
                                     int accumulate(scm_t_wchar codepoint, void *),
-                                    void *data);
+                                    void *data, const char *fname);
 
 /* Output.  */
 SCM_API void scm_c_write (SCM port, const void *buffer, size_t size);
