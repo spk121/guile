@@ -1797,16 +1797,6 @@ update_port_position (SCM position, scm_t_wchar c, const char *fname)
 {
   switch (c)
     {
-    case '\a':
-    case EOF:
-      break;
-    case '\b':
-      {
-        intmax_t column = scm_to_intmax (scm_port_position_column (position));
-        if (column > 0)
-          scm_port_position_set_column (position, scm_from_intmax (column - 1));
-      }
-      break;
     case '\n':
       {
         SCM pos_line = scm_port_position_line (position);
@@ -1828,6 +1818,16 @@ update_port_position (SCM position, scm_t_wchar c, const char *fname)
         SCM_I_CHECK_ADD (column, shift, &column, fname,
                          "adjusting port column for \\t");
         scm_port_position_set_column (position, scm_from_intmax (column));
+      }
+      break;
+    case EOF:
+    case '\a':
+      break;
+    case '\b':
+      {
+        intmax_t column = scm_to_intmax (scm_port_position_column (position));
+        if (column > 0)
+          scm_port_position_set_column (position, scm_from_intmax (column - 1));
       }
       break;
     default:
