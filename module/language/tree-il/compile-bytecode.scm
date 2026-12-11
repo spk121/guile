@@ -52,7 +52,7 @@
       (emit-allocate-words/immediate asm dst 2)
       (emit-load-u64 asm tmp %tc7-variable)
       (emit-word-set!/immediate asm dst 0 tmp)
-      (emit-word-set!/immediate asm dst 1 src)))))
+      (emit-scm-set!/immediate asm dst 1 src)))))
 (define (emit-box-set! asm loc val)
   (emit-scm-set!/immediate asm loc 1 val))
 (define (emit-box-ref asm dst loc)

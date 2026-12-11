@@ -1476,9 +1476,9 @@ Load the @code{SCM} object at word offset @var{idx} from local
 @var{obj}, and store it to @var{dst}.
 @end deftypefn
 
-@deftypefn Instruction {} scm-set! s8:@var{dst} s8:@var{idx} s8:@var{obj}
-@deftypefnx Instruction {} scm-set!/immediate s8:@var{dst} c8:@var{idx} s8:@var{obj}
-Store the @code{scm} local @var{val} into object @var{obj} at word
+@deftypefn Instruction {} scm-set! s8:@var{obj} s8:@var{idx} s8:@var{val}
+@deftypefnx Instruction {} scm-set!/immediate s8:@var{obj} c8:@var{idx} s8:@var{val}
+Store the @code{SCM} local @var{val} into object @var{obj} at word
 offset @var{idx}.
 @end deftypefn
 
@@ -1498,8 +1498,8 @@ Load the word at offset @var{idx} from local @var{obj}, and store it to
 the @code{u64} local @var{dst}.
 @end deftypefn
 
-@deftypefn Instruction {} word-set! s8:@var{dst} s8:@var{idx} s8:@var{obj}
-@deftypefnx Instruction {} word-set!/immediate s8:@var{dst} c8:@var{idx} s8:@var{obj}
+@deftypefn Instruction {} word-set! s8:@var{obj} s8:@var{idx} s8:@var{val}
+@deftypefnx Instruction {} word-set!/immediate s8:@var{obj} c8:@var{idx} s8:@var{val}
 Store the @code{u64} local @var{val} into object @var{obj} at word
 offset @var{idx}.
 @end deftypefn
@@ -1509,7 +1509,7 @@ Load the pointer at offset @var{idx} from local @var{obj}, and store it
 to the unboxed pointer local @var{dst}.
 @end deftypefn
 
-@deftypefn Instruction {} pointer-set!/immediate s8:@var{dst} c8:@var{idx} s8:@var{obj}
+@deftypefn Instruction {} pointer-set!/immediate s8:@var{obj} c8:@var{idx} s8:@var{val}
 Store the unboxed pointer local @var{val} into object @var{obj} at word
 offset @var{idx}.
 @end deftypefn
