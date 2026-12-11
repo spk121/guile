@@ -40,7 +40,6 @@
 #  --libtool \
 #  --macro-prefix=gl \
 #  --no-vc-files \
-#  --avoid=lock \
 #  --avoid=unistr/base \
 #  --avoid=unistr/u8-mbtouc \
 #  --avoid=unistr/u8-mbtouc-unsafe \
@@ -110,6 +109,7 @@
 #  listen \
 #  localcharset \
 #  locale-h \
+#  lock \
 #  log1p \
 #  lstat \
 #  maintainer-makefile \
@@ -225,6 +225,7 @@ gl_MODULES([
   listen
   localcharset
   locale-h
+  lock
   log1p
   lstat
   maintainer-makefile
@@ -280,7 +281,7 @@ gl_MODULES([
   wchar-h
   wint_t
 ])
-gl_AVOID([lock unistr/base unistr/u8-mbtouc unistr/u8-mbtouc-unsafe unistr/u8-mbtoucr unistr/u8-prev unistr/u8-uctomb unitypes getlogin readutmp unlocked-io-internal xalloc xalloc-die])
+gl_AVOID([unistr/base unistr/u8-mbtouc unistr/u8-mbtouc-unsafe unistr/u8-mbtoucr unistr/u8-prev unistr/u8-uctomb unitypes getlogin readutmp unlocked-io-internal xalloc xalloc-die])
 gl_SOURCE_BASE([lib])
 gl_M4_BASE([m4])
 gl_PO_BASE([])

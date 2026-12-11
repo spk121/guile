@@ -116,6 +116,11 @@ test_num2integral_LDADD = $(LIBGUILE_LDADD)
 check_PROGRAMS += test-num2integral
 TESTS += test-num2integral
 
+# test-gnulib-lock
+test_gnulib_lock_LDADD = $(top_builddir)/lib/libgnu.la $(LTLIBTHREAD) $(LIBMULTITHREAD)
+check_PROGRAMS += test-gnulib-lock
+TESTS += test-gnulib-lock
+
 # test-round
 test_round_CFLAGS = ${test_cflags}
 test_round_LDADD = $(LIBGUILE_LDADD)

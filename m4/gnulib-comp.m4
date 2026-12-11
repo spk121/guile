@@ -199,6 +199,7 @@ AC_DEFUN([gl_EARLY],
   # Code from module localename-environ:
   # Code from module localename-unsafe:
   # Code from module localename-unsafe-limited:
+  # Code from module lock:
   # Code from module log:
   # Code from module log1p:
   # Code from module lstat:
@@ -233,6 +234,7 @@ AC_DEFUN([gl_EARLY],
   # Code from module nproc:
   # Code from module nstrftime:
   # Code from module nstrftime-limited:
+  # Code from module once:
   # Code from module open:
   # Code from module opendir:
   # Code from module package-version:
@@ -249,6 +251,9 @@ AC_DEFUN([gl_EARLY],
   # Code from module posix_spawn_file_actions_destroy:
   # Code from module posix_spawn_file_actions_init:
   # Code from module posix_spawnp:
+  # Code from module pthread-h:
+  gl_ANYTHREADLIB_EARLY
+  # Code from module pthread-once:
   # Code from module putenv-gnu:
   # Code from module raise:
   # Code from module rawmemchr:
@@ -368,6 +373,9 @@ AC_DEFUN([gl_EARLY],
   # Code from module wctype-h:
   # Code from module wcwidth:
   # Code from module windows-mutex:
+  # Code from module windows-once:
+  # Code from module windows-recmutex:
+  # Code from module windows-rwlock:
   # Code from module windows-spawn:
   # Code from module write:
   # Code from module xalloc-oversized:
@@ -656,6 +664,8 @@ AC_DEFUN([gl_INIT],
   gl_LOCALE_H
   gl_LOCALE_H_REQUIRE_DEFAULTS
   AC_PROG_MKDIR_P
+  gl_LOCK
+  gl_MODULE_INDICATOR([lock])
   gl_FUNC_LOG1P
   gl_CONDITIONAL([GL_COND_OBJ_LOG1P],
                  [test $HAVE_LOG1P = 0 || test $REPLACE_LOG1P = 1])
@@ -721,6 +731,7 @@ AC_DEFUN([gl_INIT],
   gl_FUNC_GNU_STRFTIME
   gl_MODULE_INDICATOR([nstrftime])
   gl_FUNC_GNU_STRFTIME
+  gl_ONCE
   gl_FUNC_OPEN
   gl_CONDITIONAL([GL_COND_OBJ_OPEN], [test $REPLACE_OPEN = 1])
   AM_COND_IF([GL_COND_OBJ_OPEN], [
@@ -1067,6 +1078,8 @@ AC_DEFUN([gl_INIT],
   gl_gnulib_enabled_newlocale=false
   gl_gnulib_enabled_pathmax=false
   gl_gnulib_enabled_332607f759618fb73dfc3076748afea7=false
+  gl_gnulib_enabled_94ea50e7ff7c2508f8a5894b17b1211c=false
+  gl_gnulib_enabled_e0dc424e76447be3f4b8566d84038f5a=false
   gl_gnulib_enabled_raise=false
   gl_gnulib_enabled_rawmemchr=false
   gl_gnulib_enabled_61bcaca76b3e6f9ae55d57a1c3193bc4=false
@@ -1121,6 +1134,9 @@ AC_DEFUN([gl_INIT],
   gl_gnulib_enabled_3dcce957eadc896e63ab5f137947b410=false
   gl_gnulib_enabled_wcwidth=false
   gl_gnulib_enabled_503a4cb75d69c787103d0aa2ab7d8440=false
+  gl_gnulib_enabled_68a4501daeca58988392c7e60b4917ab=false
+  gl_gnulib_enabled_f0efff84a70f4afba30902bb8ffe9354=false
+  gl_gnulib_enabled_8bb827fe37eaccf1b97feb0c87bc92ef=false
   gl_gnulib_enabled_fd43d02c899a251eacc999baf40b238e=false
   gl_gnulib_enabled_xsize=false
   func_gl_gnulib_m4code_access ()
@@ -2050,6 +2066,29 @@ AC_SUBST([LTALLOCA])
       fi
     fi
   }
+  func_gl_gnulib_m4code_94ea50e7ff7c2508f8a5894b17b1211c ()
+  {
+    if $gl_gnulib_enabled_94ea50e7ff7c2508f8a5894b17b1211c; then :; else
+      gl_PTHREAD_H
+      gl_PTHREAD_H_REQUIRE_DEFAULTS
+      AC_PROG_MKDIR_P
+      gl_gnulib_enabled_94ea50e7ff7c2508f8a5894b17b1211c=true
+    fi
+  }
+  func_gl_gnulib_m4code_e0dc424e76447be3f4b8566d84038f5a ()
+  {
+    if $gl_gnulib_enabled_e0dc424e76447be3f4b8566d84038f5a; then :; else
+      gl_PTHREAD_ONCE
+      gl_CONDITIONAL([GL_COND_OBJ_PTHREAD_ONCE],
+                     [test $HAVE_PTHREAD_ONCE = 0 || test $REPLACE_PTHREAD_ONCE = 1])
+      gl_PTHREAD_MODULE_INDICATOR([pthread-once])
+      gl_gnulib_enabled_e0dc424e76447be3f4b8566d84038f5a=true
+      func_gl_gnulib_m4code_94ea50e7ff7c2508f8a5894b17b1211c
+      if test $gl_threads_api = windows; then
+        func_gl_gnulib_m4code_68a4501daeca58988392c7e60b4917ab
+      fi
+    fi
+  }
   func_gl_gnulib_m4code_raise ()
   {
     if $gl_gnulib_enabled_raise; then :; else
@@ -2639,6 +2678,33 @@ AC_SUBST([LTALLOCA])
       gl_gnulib_enabled_503a4cb75d69c787103d0aa2ab7d8440=true
     fi
   }
+  func_gl_gnulib_m4code_68a4501daeca58988392c7e60b4917ab ()
+  {
+    if $gl_gnulib_enabled_68a4501daeca58988392c7e60b4917ab; then :; else
+      AC_REQUIRE([AC_CANONICAL_HOST])
+      gl_CONDITIONAL([GL_COND_OBJ_WINDOWS_ONCE],
+                     [case "$host_os" in mingw* | windows*) true;; *) false;; esac])
+      gl_gnulib_enabled_68a4501daeca58988392c7e60b4917ab=true
+    fi
+  }
+  func_gl_gnulib_m4code_f0efff84a70f4afba30902bb8ffe9354 ()
+  {
+    if $gl_gnulib_enabled_f0efff84a70f4afba30902bb8ffe9354; then :; else
+      AC_REQUIRE([AC_CANONICAL_HOST])
+      gl_CONDITIONAL([GL_COND_OBJ_WINDOWS_RECMUTEX],
+                     [case "$host_os" in mingw* | windows*) true;; *) false;; esac])
+      gl_gnulib_enabled_f0efff84a70f4afba30902bb8ffe9354=true
+    fi
+  }
+  func_gl_gnulib_m4code_8bb827fe37eaccf1b97feb0c87bc92ef ()
+  {
+    if $gl_gnulib_enabled_8bb827fe37eaccf1b97feb0c87bc92ef; then :; else
+      AC_REQUIRE([AC_CANONICAL_HOST])
+      gl_CONDITIONAL([GL_COND_OBJ_WINDOWS_RWLOCK],
+                     [case "$host_os" in mingw* | windows*) true;; *) false;; esac])
+      gl_gnulib_enabled_8bb827fe37eaccf1b97feb0c87bc92ef=true
+    fi
+  }
   func_gl_gnulib_m4code_fd43d02c899a251eacc999baf40b238e ()
   {
     if $gl_gnulib_enabled_fd43d02c899a251eacc999baf40b238e; then :; else
@@ -2743,6 +2809,15 @@ AC_SUBST([LTALLOCA])
   if test $HAVE_LINK = 0 || test $REPLACE_LINK = 1; then
     func_gl_gnulib_m4code_f9850631dca91859e9cddac9359921c0
   fi
+  if test $gl_threads_api = windows; then
+    func_gl_gnulib_m4code_503a4cb75d69c787103d0aa2ab7d8440
+  fi
+  if test $gl_threads_api = windows; then
+    func_gl_gnulib_m4code_f0efff84a70f4afba30902bb8ffe9354
+  fi
+  if test $gl_threads_api = windows; then
+    func_gl_gnulib_m4code_8bb827fe37eaccf1b97feb0c87bc92ef
+  fi
   if test $HAVE_LOG1P = 0 || test $REPLACE_LOG1P = 1; then
     func_gl_gnulib_m4code_log
   fi
@@ -2769,6 +2844,12 @@ AC_SUBST([LTALLOCA])
   fi
   if case "$host_os" in darwin*) false ;; *) true ;; esac; then
     func_gl_gnulib_m4code_0b7b02d3efde58e59929dbfcd7aefe1e
+  fi
+  if test $gl_threads_api = posix; then
+    func_gl_gnulib_m4code_e0dc424e76447be3f4b8566d84038f5a
+  fi
+  if test $gl_threads_api = windows; then
+    func_gl_gnulib_m4code_68a4501daeca58988392c7e60b4917ab
   fi
   if test $REPLACE_OPEN = 1; then
     func_gl_gnulib_m4code_cloexec
@@ -2953,6 +3034,8 @@ AC_SUBST([LTALLOCA])
   AM_CONDITIONAL([gl_GNULIB_ENABLED_newlocale], [$gl_gnulib_enabled_newlocale])
   AM_CONDITIONAL([gl_GNULIB_ENABLED_pathmax], [$gl_gnulib_enabled_pathmax])
   AM_CONDITIONAL([gl_GNULIB_ENABLED_332607f759618fb73dfc3076748afea7], [$gl_gnulib_enabled_332607f759618fb73dfc3076748afea7])
+  AM_CONDITIONAL([gl_GNULIB_ENABLED_94ea50e7ff7c2508f8a5894b17b1211c], [$gl_gnulib_enabled_94ea50e7ff7c2508f8a5894b17b1211c])
+  AM_CONDITIONAL([gl_GNULIB_ENABLED_e0dc424e76447be3f4b8566d84038f5a], [$gl_gnulib_enabled_e0dc424e76447be3f4b8566d84038f5a])
   AM_CONDITIONAL([gl_GNULIB_ENABLED_raise], [$gl_gnulib_enabled_raise])
   AM_CONDITIONAL([gl_GNULIB_ENABLED_rawmemchr], [$gl_gnulib_enabled_rawmemchr])
   AM_CONDITIONAL([gl_GNULIB_ENABLED_61bcaca76b3e6f9ae55d57a1c3193bc4], [$gl_gnulib_enabled_61bcaca76b3e6f9ae55d57a1c3193bc4])
@@ -3007,6 +3090,9 @@ AC_SUBST([LTALLOCA])
   AM_CONDITIONAL([gl_GNULIB_ENABLED_3dcce957eadc896e63ab5f137947b410], [$gl_gnulib_enabled_3dcce957eadc896e63ab5f137947b410])
   AM_CONDITIONAL([gl_GNULIB_ENABLED_wcwidth], [$gl_gnulib_enabled_wcwidth])
   AM_CONDITIONAL([gl_GNULIB_ENABLED_503a4cb75d69c787103d0aa2ab7d8440], [$gl_gnulib_enabled_503a4cb75d69c787103d0aa2ab7d8440])
+  AM_CONDITIONAL([gl_GNULIB_ENABLED_68a4501daeca58988392c7e60b4917ab], [$gl_gnulib_enabled_68a4501daeca58988392c7e60b4917ab])
+  AM_CONDITIONAL([gl_GNULIB_ENABLED_f0efff84a70f4afba30902bb8ffe9354], [$gl_gnulib_enabled_f0efff84a70f4afba30902bb8ffe9354])
+  AM_CONDITIONAL([gl_GNULIB_ENABLED_8bb827fe37eaccf1b97feb0c87bc92ef], [$gl_gnulib_enabled_8bb827fe37eaccf1b97feb0c87bc92ef])
   AM_CONDITIONAL([gl_GNULIB_ENABLED_fd43d02c899a251eacc999baf40b238e], [$gl_gnulib_enabled_fd43d02c899a251eacc999baf40b238e])
   AM_CONDITIONAL([gl_GNULIB_ENABLED_xsize], [$gl_gnulib_enabled_xsize])
   # End of code from modules
@@ -3311,6 +3397,10 @@ AC_DEFUN([gl_FILE_LIST], [
   lib/getsockopt.c
   lib/gettext.h
   lib/gettimeofday.c
+  lib/glthread/lock.c
+  lib/glthread/lock.h
+  lib/glthread/once.c
+  lib/glthread/once.h
   lib/glthread/threadlib.c
   lib/hard-locale.c
   lib/hard-locale.h
@@ -3430,6 +3520,8 @@ AC_DEFUN([gl_FILE_LIST], [
   lib/printf-args.h
   lib/printf-parse.c
   lib/printf-parse.h
+  lib/pthread-once.c
+  lib/pthread.in.h
   lib/putenv.c
   lib/raise.c
   lib/rawmemchr.c
@@ -3599,8 +3691,14 @@ AC_DEFUN([gl_FILE_LIST], [
   lib/windows-initguard.h
   lib/windows-mutex.c
   lib/windows-mutex.h
+  lib/windows-once.c
+  lib/windows-once.h
   lib/windows-path.c
   lib/windows-path.h
+  lib/windows-recmutex.c
+  lib/windows-recmutex.h
+  lib/windows-rwlock.c
+  lib/windows-rwlock.h
   lib/windows-spawn.c
   lib/windows-spawn.h
   lib/write.c
@@ -3715,6 +3813,7 @@ AC_DEFUN([gl_FILE_LIST], [
   m4/locale_h.m4
   m4/localeconv.m4
   m4/localename.m4
+  m4/lock.m4
   m4/log.m4
   m4/log1p.m4
   m4/lstat.m4
@@ -3750,6 +3849,7 @@ AC_DEFUN([gl_FILE_LIST], [
   m4/nstrftime.m4
   m4/off64_t.m4
   m4/off_t.m4
+  m4/once.m4
   m4/open-cloexec.m4
   m4/open-slash.m4
   m4/open.m4
@@ -3762,6 +3862,10 @@ AC_DEFUN([gl_FILE_LIST], [
   m4/poll_h.m4
   m4/posix_spawn.m4
   m4/printf.m4
+  m4/pthread-once.m4
+  m4/pthread-spin.m4
+  m4/pthread_h.m4
+  m4/pthread_rwlock_rdlock.m4
   m4/putenv.m4
   m4/raise.m4
   m4/rawmemchr.m4
