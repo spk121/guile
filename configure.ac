@@ -209,13 +209,6 @@ AM_PROG_AR
 dnl Gnulib.
 gl_INIT
 
-dnl We provide our own lib/glthread/lock.h, so let other Gnulib modules
-dnl know that we have it.  This allows them to be compiled with adequate
-dnl locking support.  See <http://bugs.gnu.org/14404>.
-AC_DEFINE([GNULIB_LOCK], [1],
-  [Define to allow Gnulib modules to use Guile's locks.])
-
-
 LT_INIT([dlopen win32-dll])
 
 AM_CONDITIONAL([HAVE_SHARED_LIBRARIES], [test "x$enable_shared" = "xyes"])
@@ -1359,11 +1352,6 @@ AM_CONDITIONAL([BUILD_PTHREAD_SUPPORT],
 
 if test "$with_threads" = pthreads; then
 
-dnl Normally Gnulib's 'threadlib' module would define this macro, but
-dnl since we don't use it, define it by ourselves.
-AC_DEFINE([USE_POSIX_THREADS], [1],
-  [Define to let Gnulib modules know that we use POSIX threads.])
-
 AC_MSG_CHECKING([whether pthread_attr_getstack works for the main thread])
 old_CFLAGS="$CFLAGS"
 CFLAGS="$PTHREAD_CFLAGS $CFLAGS"
@@ -1548,7 +1536,6 @@ AC_SUBST(top_builddir_absolute)
 top_srcdir_absolute=`(cd $srcdir && pwd)`
 AC_SUBST(top_srcdir_absolute)
 
-dnl Add -I flag so that lib/glthread/lock.h finds <libguile/threads.h>.
 CPPFLAGS="-I$top_srcdir_absolute $CPPFLAGS"
 
 dnl `sitedir' goes into libpath.h and the pkg-config file.
