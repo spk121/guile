@@ -5286,6 +5286,17 @@
   (pass-if "-100i swings back to 45deg down"
     (eqv-loosely? +7.071-7.071i (sqrt -100.0i))))
 
+;; The lengths of the numerator and denominator of a fraction with
+;; 2^31-bit parts do not fit in a 'long' on LLP64 systems such as 64-bit
+;; Windows.  These tests are valid, but they are disabled because they
+;; allocate a 256 MiB bignum, which is too much memory for the test
+;; suite.
+;;
+;; (with-test-prefix "sqrt of a fraction with 2^31 + 1 bits"
+;;   (let ((big (* 2 (ash 1 (1- (expt 2 31))))))   ; 2^(2^31)
+;;     (pass-if-equal "huge" +inf.0 (sqrt (/ big 3)))
+;;     (pass-if-equal "tiny" 0.0 (sqrt (/ 3 big)))))
+
 
 ;;;
 ;;; Tests for number-theoretic division operators:

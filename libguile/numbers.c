@@ -7244,23 +7244,28 @@ SCM_PRIMITIVE_GENERIC (scm_sqrt, "sqrt", 1, 0, 0,
 
       double xx = scm_i_divide2double (n, d);
       double abs_xx = fabs (xx);
-      long shift = 0;
+      /* Not `long', which is 32 bits on LLP64 targets such as 64-bit
+         Windows, while integer lengths may not be.  */
+      intptr_t shift = 0;
+      int exponent;
 
       if (abs_xx > DBL_MAX || abs_xx < DBL_MIN)
         {
-          shift = (scm_to_long (scm_integer_length (n))
-                   - scm_to_long (scm_integer_length (d))) / 2;
+          shift = (scm_to_intptr_t (scm_integer_length (n))
+                   - scm_to_intptr_t (scm_integer_length (d))) / 2;
           if (shift > 0)
-            d = lsh (d, scm_from_long (2 * shift), FUNC_NAME);
+            d = lsh (d, scm_from_intptr_t (2 * shift), FUNC_NAME);
           else
-            n = lsh (n, scm_from_long (-2 * shift), FUNC_NAME);
+            n = lsh (n, scm_from_intptr_t (-2 * shift), FUNC_NAME);
           xx = scm_i_divide2double (n, d);
         }
 
+      /* ldexp takes an int.  Clamping still gives an infinity or 0.  */
+      exponent = shift > INT_MAX ? INT_MAX : shift < INT_MIN ? INT_MIN : shift;
       if (xx < 0)
-        return scm_c_make_rectangular (0.0, ldexp (sqrt (-xx), shift));
+        return scm_c_make_rectangular (0.0, ldexp (sqrt (-xx), exponent));
       else
-        return scm_i_from_double (ldexp (sqrt (xx), shift));
+        return scm_i_from_double (ldexp (sqrt (xx), exponent));
     }
   else
     return scm_wta_dispatch_1 (g_scm_sqrt, z, 1, s_scm_sqrt);
