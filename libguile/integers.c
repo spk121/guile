@@ -2934,12 +2934,24 @@ scm_integer_frexp_z (struct scm_bignum *x, intptr_t *exp)
   return significand;
 }
 
+/* ldexp takes an int exponent, but the binary exponent of a bignum
+   may be wider.  Clamping it still gives an infinity or zero.  */
+static int
+clamp_exponent (intptr_t exponent)
+{
+  if (exponent > INT_MAX)
+    return INT_MAX;
+  if (exponent < INT_MIN)
+    return INT_MIN;
+  return exponent;
+}
+
 double
 scm_integer_to_double_z (struct scm_bignum *x)
 {
   intptr_t exponent;
   double significand = scm_integer_frexp_z (x, &exponent);
-  return ldexp (significand, exponent);
+  return ldexp (significand, clamp_exponent (exponent));
 }
 
 SCM
@@ -3524,7 +3536,7 @@ scm_integer_inexact_sqrt_z (struct scm_bignum *k)
       signif *= 2;
       expon--;
     }
-  double result = ldexp (sqrt (signif), expon / 2);
+  double result = ldexp (sqrt (signif), clamp_exponent (expon / 2));
   return negative ? -result : result;
 }
 
