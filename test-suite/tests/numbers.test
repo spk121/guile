@@ -4496,6 +4496,21 @@
 ;;     (pass-if-equal "negative" -inf.0 (exact->inexact (- big)))
 ;;     (pass-if-equal "plus 0.0" +inf.0 (+ big 0.0))))
 
+(with-test-prefix "exact->inexact of a fraction near overflow"
+  ;; 2^1025 / 3 is just below the largest double; 2^1026 / 3 is above it.
+  (pass-if-equal 1.1984620899082105e308 (exact->inexact (/ (ash 1 1025) 3)))
+  (pass-if-equal +inf.0 (exact->inexact (/ (ash 1 1026) 3)))
+  (pass-if-equal -inf.0 (exact->inexact (/ (- (ash 1 1026)) 3))))
+
+;; These tests are valid, but they are disabled because they allocate a
+;; 256 MiB bignum, which is too much memory for the test suite.
+;;
+;; (with-test-prefix "exact->inexact of a fraction with 2^31 + 100 bits"
+;;   (let ((big (* 2 (ash 1 (+ (expt 2 31) 99)))))   ; 2^(2^31 + 100)
+;;     (pass-if-equal "positive" +inf.0 (exact->inexact (/ big 3)))
+;;     (pass-if-equal "negative" -inf.0 (exact->inexact (/ (- big) 3)))
+;;     (pass-if-equal "reciprocal" 0.0 (exact->inexact (/ 3 big)))))
+
 ;;;
 ;;; expt
 ;;;

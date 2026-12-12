@@ -346,6 +346,16 @@ scm_i_divide2double (SCM n, SCM d)
   if (e < DBL_MIN_EXP - DBL_MANT_DIG)
     e = DBL_MIN_EXP - DBL_MANT_DIG;
 
+  /* Since n / d >= b^(e + p - 2), the result overflows when
+     e + p - 2 >= DBL_MAX_EXP.  Return early in that case, since the
+     shifts below would need huge numbers, and E might not fit in the
+     int that ldexp takes. */
+  if (e >= DBL_MAX_EXP - DBL_MANT_DIG + 2)
+    {
+      mpz_clears (nn, dd, lo, hi, x, NULL);
+      return neg ? -1.0 / 0.0 : 1.0 / 0.0;
+    }
+
   /* Compute the initial values of lo, x, and hi
      based on the initial guess of e */
   mpz_mul_2exp (x, nn, 2 + ((e < 0) ? -e : 0));
