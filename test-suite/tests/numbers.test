@@ -4941,6 +4941,20 @@
   (pass-if (eqv-loosely? 1.0+3.14159i (log -2.71828)))
   (pass-if (eqv-loosely? 2.0+3.14159i (log (* -2.71828 2.71828)))))
 
+;; The binary exponent of an integer with 2^31 bits does not fit in a
+;; 'long' on LLP64 systems such as 64-bit Windows.  These tests are
+;; valid, but they are disabled because they allocate a 256 MiB bignum,
+;; which is too much memory for the test suite.
+;;
+;; (with-test-prefix "log of an integer with 2^31 + 1 bits"
+;;   (let ((big (* 2 (ash 1 (1- (expt 2 31))))))   ; 2^(2^31)
+;;     (pass-if (eqv-loosely? 1488522235.90979 (log big)))
+;;     (pass-if (eqv-loosely? 1488522235.90979+3.14159265358979i
+;;                            (log (- big))))
+;;     (pass-if (eqv-loosely? -1488522235.90979 (log (/ 1 big))))
+;;     (pass-if (eqv-loosely? -1488522234.81117 (log (/ 3 big))))
+;;     (pass-if (eqv-loosely? 646456993.245911 (log10 big)))))
+
 ;;;
 ;;; log10
 ;;;

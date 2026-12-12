@@ -6976,7 +6976,7 @@ scm_is_number (SCM z)
 
 /* Returns log(x * 2^shift) */
 static SCM
-log_of_shifted_double (double x, long shift)
+log_of_shifted_double (double x, intptr_t shift)
 {
   /* cf scm_log10 */
   double ans = log (fabs (x)) + shift * M_LN2;
@@ -6994,7 +6994,7 @@ log_of_exact_integer (SCM n)
     return log_of_shifted_double (SCM_I_INUM (n), 0);
   else if (SCM_BIGP (n))
     {
-      long expon;
+      intptr_t expon;
       double signif = scm_integer_frexp_z (scm_bignum (n), &expon);
       return log_of_shifted_double (signif, expon);
     }

@@ -2901,7 +2901,7 @@ mpz_get_d_2exp (long *exp, mpz_srcptr z)
 #endif
 
 double
-scm_integer_frexp_z (struct scm_bignum *x, long *exp)
+scm_integer_frexp_z (struct scm_bignum *x, intptr_t *exp)
 {
   mpz_t zx;
   alias_bignum_to_mpz (x, zx);
@@ -2924,16 +2924,20 @@ scm_integer_frexp_z (struct scm_bignum *x, long *exp)
       alias_bignum_to_mpz (x, zx);
     }
 
-  double significand = mpz_get_d_2exp (exp, zx);
+  /* The exponent of ZX is at most DBL_MANT_DIG here, so it fits in the
+     `long' of mpz_get_d_2exp, but the shifted exponent may not: on
+     LLP64 targets such as 64-bit Windows, `long' is 32 bits.  */
+  long expon;
+  double significand = mpz_get_d_2exp (&expon, zx);
   scm_remember_upto_here_1 (x);
-  *exp += shift;
+  *exp = expon + shift;
   return significand;
 }
 
 double
 scm_integer_to_double_z (struct scm_bignum *x)
 {
-  long exponent;
+  intptr_t exponent;
   double significand = scm_integer_frexp_z (x, &exponent);
   return ldexp (significand, exponent);
 }
@@ -3509,7 +3513,7 @@ scm_integer_inexact_sqrt_i (scm_t_inum k)
 double
 scm_integer_inexact_sqrt_z (struct scm_bignum *k)
 {
-  long expon;
+  intptr_t expon;
   double signif = scm_integer_frexp_z (k, &expon);
   int negative = signif < 0;
   if (negative)
