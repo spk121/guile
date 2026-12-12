@@ -19,7 +19,8 @@
 (define-module (test-srfi-60)
   #:duplicates (last)  ;; avoid warning about srfi-60 replacing `bit-count'
   #:use-module (test-suite lib)
-  #:use-module (srfi srfi-60))
+  #:use-module (srfi srfi-60)
+  #:use-module ((system foreign) #:select (sizeof)))
 
 
 (pass-if "cond-expand srfi-60"
@@ -499,3 +500,39 @@
    (list 3 -3 (expt 2 31) (- (expt 2 31)) (1- (expt 2 32)) (expt 2 32)
          (+ (expt 2 32) 7) (- (+ (expt 2 40) 12345)) (expt 2 50)
          most-positive-fixnum most-negative-fixnum)))
+
+(with-test-prefix "bit index wider than 32 bits"
+  (let ((big (ash 1 100)))
+    (pass-if-equal 5 (reverse-bit-field 5 2147483648 2147483652))
+
+    ;; Indices of 2^32 or more do not fit in 32-bit systems' indices.
+    (when (= 8 (sizeof '*))
+      (pass-if-equal #t (bit-set? 4294967296 -1))
+      (pass-if-equal #f (bit-set? 4294967296 5))
+      (pass-if-equal #t (bit-set? 4294967296 (- big)))
+      (pass-if-equal -1 (copy-bit 4294967296 -1 #t))
+      (pass-if-equal 5 (copy-bit 4294967296 5 #f))
+      (pass-if-equal 15 (bit-field -1 4294967296 4294967300))
+      (pass-if-equal 0 (bit-field 5 4294967296 4294967300))
+      (pass-if-equal 15 (bit-field (- big) 4294967296 4294967300))
+      (pass-if-equal 6 (rotate-bit-field 6 1 4294967296 4294967300))
+      (pass-if-equal -6 (rotate-bit-field -6 1 4294967296 4294967300))
+      (pass-if-equal (- big)
+          (rotate-bit-field (- big) 1 4294967296 4294967300))
+      (pass-if-equal -1 (reverse-bit-field -1 4294967296 4294967300))
+      (pass-if-equal big (reverse-bit-field big 4294967296 4294967300))
+
+      (with-test-prefix "field ending past bit 2^32"
+        (pass-if-equal 2 (rotate-bit-field 1 1 0 4294967300))
+        (pass-if-equal 3 (rotate-bit-field 6 4294967299 0 4294967300))
+        (pass-if-equal (ash big 1) (rotate-bit-field big 1 0 4294967300))))))
+
+;; These tests are valid, but they are disabled because rotating the
+;; field of a negative number makes a 512 MiB intermediate bignum on
+;; systems where long is 64 bits.
+;;
+;; (with-test-prefix "negative field ending past bit 2^32"
+;;   (pass-if-equal -3 (rotate-bit-field -2 1 0 4294967300))
+;;   (pass-if-equal -4 (rotate-bit-field -7 4294967299 0 4294967300))
+;;   (pass-if-equal (- (+ (ash 1 200) (ash 1 100)))
+;;       (rotate-bit-field (- (ash 3 100)) 4294967299 100 4294967300)))

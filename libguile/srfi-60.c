@@ -76,10 +76,10 @@ SCM_DEFINE (scm_srfi60_copy_bit, "copy-bit", 3, 0, 0,
 	    "@end example")
 #define FUNC_NAME s_scm_srfi60_copy_bit
 {
-  unsigned long ii;
+  uintptr_t ii;
   int bb;
 
-  ii = scm_to_ulong (index);
+  ii = scm_to_uintptr_t (index);
   bb = scm_to_bool (newbit);
 
   if (SCM_I_INUMP (n))
@@ -95,10 +95,73 @@ SCM_DEFINE (scm_srfi60_copy_bit, "copy-bit", 3, 0, 0,
   else
     SCM_WRONG_TYPE_ARG (SCM_ARG1, n);
 
-  return scm_logxor (n, ii == 0 ? SCM_INUM1 : scm_integer_lsh_iu (1, ii));
+  return scm_logxor (n, scm_ash (SCM_INUM1, index));
 }
 #undef FUNC_NAME
 
+
+/* Rotate the field of ZN that starts at bit START and is WIDTH bits
+   wide upwards by COUNT bits, where the field ends beyond the bits that
+   mp_bitcnt_t can address.  On LLP64 systems mp_bitcnt_t is only 32
+   bits wide.  Clears ZN.  */
+static SCM
+rotate_wide_bit_field (mpz_t zn, uintptr_t start, uintptr_t width,
+                       uintptr_t count)
+{
+  const uintptr_t max_bit = (mp_bitcnt_t) -1;
+  /* Complementing commutes with moving bits around, so work on a
+     non-negative value, whose bits above its length are all 0.  */
+  int negative = mpz_sgn (zn) < 0;
+  if (negative)
+    mpz_com (zn, zn);
+
+  size_t len = mpz_sizeinbase (zn, 2);
+  if (len > max_bit || start > max_bit)
+    {
+      mpz_clear (zn);
+      scm_num_overflow ("rotate-bit-field");
+    }
+
+  /* The field ends above LEN, so it holds all the bits of ZN from
+     START up.  The low WIDTH - COUNT of them move up by COUNT; the
+     rest wrap around to the start of the field.  */
+  uintptr_t field_len = len > start ? len - start : 0;
+  uintptr_t keep = width - count;
+  mpz_t r, hi, lo;
+  mpz_init (r);
+  mpz_init (hi);
+  mpz_init (lo);
+  mpz_fdiv_r_2exp (r, zn, start);
+  mpz_fdiv_q_2exp (lo, zn, start);
+  mpz_clear (zn);
+  if (keep < field_len)
+    {
+      mpz_fdiv_q_2exp (hi, lo, keep);
+      mpz_fdiv_r_2exp (lo, lo, keep);
+    }
+  if (mpz_sgn (lo) != 0)
+    {
+      if (count > max_bit - start)
+        {
+          mpz_clear (r);
+          mpz_clear (hi);
+          mpz_clear (lo);
+          scm_num_overflow ("rotate-bit-field");
+        }
+      mpz_mul_2exp (lo, lo, count);
+    }
+  mpz_ior (hi, hi, lo);
+  mpz_mul_2exp (hi, hi, start);
+  mpz_ior (r, r, hi);
+  if (negative)
+    mpz_com (r, r);
+
+  mpz_clear (hi);
+  mpz_clear (lo);
+  SCM ret = scm_from_mpz (r);
+  mpz_clear (r);
+  return ret;
+}
 
 SCM_DEFINE (scm_srfi60_rotate_bit_field, "rotate-bit-field", 4, 0, 0,
             (SCM n, SCM count, SCM start, SCM end),
@@ -113,9 +176,9 @@ SCM_DEFINE (scm_srfi60_rotate_bit_field, "rotate-bit-field", 4, 0, 0,
 	    "@end example")
 #define FUNC_NAME s_scm_srfi60_rotate_bit_field
 {
-  unsigned long ss = scm_to_ulong (start);
-  unsigned long ee = scm_to_ulong (end);
-  unsigned long ww, cc;
+  uintptr_t ss = scm_to_uintptr_t (start);
+  uintptr_t ee = scm_to_uintptr_t (end);
+  uintptr_t ww, cc;
 
   SCM_ASSERT_RANGE (3, end, (ee >= ss));
   ww = ee - ss;
@@ -125,7 +188,7 @@ SCM_DEFINE (scm_srfi60_rotate_bit_field, "rotate-bit-field", 4, 0, 0,
   if (ww <= 1)
     cc = 0;
   else
-    cc = scm_to_ulong (scm_modulo (count, scm_difference (end, start)));
+    cc = scm_to_uintptr_t (scm_modulo (count, scm_difference (end, start)));
 
   mpz_t zn;
 
@@ -167,8 +230,9 @@ SCM_DEFINE (scm_srfi60_rotate_bit_field, "rotate-bit-field", 4, 0, 0,
         }
       else
         {
-          /* if there's no movement, avoid creating a bignum. */
-          if (cc == 0)
+          /* if there's no movement, or the field holds only copies of
+             the sign bit, avoid creating a bignum. */
+          if (cc == 0 || ss >= SCM_I_FIXNUM_BIT)
             return n;
 
           mpz_init (zn);
@@ -181,9 +245,20 @@ SCM_DEFINE (scm_srfi60_rotate_bit_field, "rotate-bit-field", 4, 0, 0,
       if (cc == 0)
         return n;
       scm_integer_init_set_mpz_z (scm_bignum (n), zn);
+      /* a field holding only copies of the sign bit is unchanged. */
+      if (ss >= mpz_sizeinbase (zn, 2))
+        {
+          mpz_clear (zn);
+          return n;
+        }
     }
   else
     SCM_WRONG_TYPE_ARG (SCM_ARG1, n);
+
+  /* GMP cannot address bits beyond mp_bitcnt_t, which on LLP64 systems
+     is only 32 bits wide. */
+  if (ee > (mp_bitcnt_t) -1)
+    return rotate_wide_bit_field (zn, ss, ww, cc);
 
   mpz_t tmp, r;
 
@@ -231,10 +306,17 @@ SCM_DEFINE (scm_srfi60_reverse_bit_field, "reverse-bit-field", 3, 0, 0,
 	    "@end example")
 #define FUNC_NAME s_scm_srfi60_reverse_bit_field
 {
-  long ss = scm_to_long (start);
-  long ee = scm_to_long (end);
-  long swaps = (ee - ss) / 2;  /* number of swaps */
+  uintptr_t ss = scm_to_uintptr_t (start);
+  uintptr_t ee = scm_to_uintptr_t (end);
+  uintptr_t swaps;
   mpz_t b;
+
+  if (!scm_is_exact_integer (n))
+    SCM_WRONG_TYPE_ARG (SCM_ARG1, n);
+  /* nothing to do when reversing 0 or 1 bits */
+  if (ee <= ss || ee - ss <= 1)
+    return n;
+  swaps = (ee - ss) / 2;  /* number of swaps */
 
   if (SCM_I_INUMP (n))
     {
@@ -259,22 +341,31 @@ SCM_DEFINE (scm_srfi60_reverse_bit_field, "reverse-bit-field", 3, 0, 0,
         }
       else
         {
-          /* avoid creating a new bignum if reversing only 0 or 1 bits */
-          if (ee - ss <= 1)
+          /* a field holding only copies of the sign bit is unchanged */
+          if (ss >= SCM_I_FIXNUM_BIT)
             return n;
           mpz_init (b);
           scm_to_mpz (n, b);
         }
     }
-  else if (SCM_BIGP (n))
-    {
-      /* avoid creating a new bignum if reversing only 0 or 1 bits */
-      if (ee - ss <= 1)
-        return n;
-      scm_integer_init_set_mpz_z (scm_bignum (n), b);
-    }
   else
-    SCM_WRONG_TYPE_ARG (SCM_ARG1, n);
+    {
+      scm_integer_init_set_mpz_z (scm_bignum (n), b);
+      /* a field holding only copies of the sign bit is unchanged */
+      if (ss >= mpz_sizeinbase (b, 2))
+        {
+          mpz_clear (b);
+          return n;
+        }
+    }
+
+  /* GMP cannot address bits beyond mp_bitcnt_t, which on LLP64 systems
+     is only 32 bits wide. */
+  if (ee > (mp_bitcnt_t) -1)
+    {
+      mpz_clear (b);
+      scm_num_overflow (FUNC_NAME);
+    }
 
   ee--;
   for ( ; swaps > 0; swaps--)
@@ -321,22 +412,22 @@ SCM_DEFINE (scm_srfi60_integer_to_list, "integer->list", 1, 1, 0,
 #define FUNC_NAME s_scm_srfi60_integer_to_list
 {
   SCM ret = SCM_EOL;
-  unsigned long ll;
+  uintptr_t ll;
 
   if (SCM_UNBNDP (len))
     len = scm_integer_length (n);
-  ll = scm_to_ulong (len);
+  ll = scm_to_uintptr_t (len);
 
   if (SCM_I_INUMP (n))
     {
       scm_t_inum nn = SCM_I_INUM (n);
-      for (unsigned long i = 0; i < ll; i++)
+      for (uintptr_t i = 0; i < ll; i++)
         ret = scm_cons (scm_from_bool (scm_integer_logbit_ui (i, nn)), ret);
     }
   else if (SCM_BIGP (n))
     {
       struct scm_bignum *nn = scm_bignum (n);
-      for (unsigned long i = 0; i < ll; i++)
+      for (uintptr_t i = 0; i < ll; i++)
         ret = scm_cons (scm_from_bool (scm_integer_logbit_uz (i, nn)), ret);
     }
   else

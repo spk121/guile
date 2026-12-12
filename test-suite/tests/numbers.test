@@ -22,7 +22,8 @@
   #:autoload   (system base compile) (compile)
   #:use-module (srfi srfi-1)    ; list library
   #:use-module (srfi srfi-11)   ; let-values
-  #:use-module (rnrs bytevectors))
+  #:use-module (rnrs bytevectors)
+  #:use-module ((system foreign) #:select (sizeof)))
 
 ;;;
 ;;; miscellaneous
@@ -5056,7 +5057,29 @@
   (pass-if (eq? #t (logbit? 33 -1)))
   (pass-if (eq? #t (logbit? 63 -1)))
   (pass-if (eq? #t (logbit? 64 -1)))
-  (pass-if (eq? #t (logbit? 65 -1))))
+  (pass-if (eq? #t (logbit? 65 -1)))
+
+  ;; Such indices do not fit in 32-bit systems' indices at all.
+  (when (= 8 (sizeof '*))
+    (with-test-prefix "index wider than 32 bits"
+      (pass-if (eq? #t (logbit? 4294967296 -1)))
+      (pass-if (eq? #f (logbit? 4294967296 1)))
+      (pass-if (eq? #t (logbit? 4294967296 (- (ash 1 100)))))
+      (pass-if (eq? #f (logbit? 4294967296 (ash 1 100)))))))
+
+;;;
+;;; bit-extract
+;;;
+
+(with-test-prefix "bit-extract"
+  ;; Such indices do not fit in 32-bit systems' indices at all.
+  (when (= 8 (sizeof '*))
+    (with-test-prefix "index wider than 32 bits"
+      (pass-if-equal 15 (bit-extract -1 4294967296 4294967300))
+      (pass-if-equal 0 (bit-extract 1 4294967296 4294967300))
+      (pass-if-equal 15 (bit-extract (- (ash 1 100)) 4294967296 4294967300))
+      (pass-if-equal 0 (bit-extract (ash 1 100) 4294967296 4294967300))
+      (pass-if-equal 1 (bit-extract (ash 1 100) 100 4294967400)))))
 
 ;;;
 ;;; logcount

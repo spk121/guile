@@ -117,8 +117,8 @@ SCM_INTERNAL int scm_integer_logtest_zi (struct scm_bignum *x, scm_t_inum y);
 SCM_INTERNAL int scm_integer_logtest_zz (struct scm_bignum *x,
                                          struct scm_bignum *y);
 
-SCM_INTERNAL int scm_integer_logbit_ui (unsigned long bit, scm_t_inum n);
-SCM_INTERNAL int scm_integer_logbit_uz (unsigned long bit,
+SCM_INTERNAL int scm_integer_logbit_ui (uintptr_t bit, scm_t_inum n);
+SCM_INTERNAL int scm_integer_logbit_uz (uintptr_t bit,
                                         struct scm_bignum *n);
 
 SCM_INTERNAL SCM scm_integer_lognot_i (scm_t_inum n);
@@ -139,11 +139,11 @@ SCM_INTERNAL SCM scm_integer_round_rsh_iu (scm_t_inum n, unsigned long count);
 SCM_INTERNAL SCM scm_integer_round_rsh_zu (struct scm_bignum *n,
                                            unsigned long count);
 
-SCM_INTERNAL SCM scm_integer_bit_extract_i (scm_t_inum n, unsigned long start,
-                                            unsigned long bits);
+SCM_INTERNAL SCM scm_integer_bit_extract_i (scm_t_inum n, uintptr_t start,
+                                            uintptr_t bits);
 SCM_INTERNAL SCM scm_integer_bit_extract_z (struct scm_bignum *n,
-                                            unsigned long start,
-                                            unsigned long bits);
+                                            uintptr_t start,
+                                            uintptr_t bits);
 
 SCM_INTERNAL SCM scm_integer_logcount_i (scm_t_inum n);
 SCM_INTERNAL SCM scm_integer_logcount_z (struct scm_bignum *n);

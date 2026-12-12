@@ -2850,8 +2850,7 @@ SCM_DEFINE (scm_logbit_p, "logbit?", 2, 0, 0,
 	    "@end lisp")
 #define FUNC_NAME s_scm_logbit_p
 {
-  unsigned long int iindex;
-  iindex = scm_to_ulong (index);
+  uintptr_t iindex = scm_to_uintptr_t (index);
 
   if (SCM_I_INUMP (j))
     return scm_from_bool (scm_integer_logbit_ui (iindex, SCM_I_INUM (j)));
@@ -3149,10 +3148,10 @@ SCM_DEFINE (scm_bit_extract, "bit-extract", 3, 0, 0,
   if (!scm_is_exact_integer (n))
     SCM_WRONG_TYPE_ARG (SCM_ARG1, n);
 
-  unsigned long istart = scm_to_ulong (start);
-  unsigned long iend = scm_to_ulong (end);
+  uintptr_t istart = scm_to_uintptr_t (start);
+  uintptr_t iend = scm_to_uintptr_t (end);
   SCM_ASSERT_RANGE (3, end, (iend >= istart));
-  unsigned long bits = iend - istart;
+  uintptr_t bits = iend - istart;
 
   if (SCM_I_INUMP (n))
     return scm_integer_bit_extract_i (SCM_I_INUM (n), istart, bits);

@@ -2353,8 +2353,19 @@ scm_integer_logtest_zz (struct scm_bignum *x, struct scm_bignum *y)
   return scm_is_eq (scm_integer_logand_zz (x, y), SCM_INUM0);
 }
 
+/* Return INDEX as a GMP bit count, signalling an overflow on behalf of
+   FUNC if it is too large.  On LLP64 systems, mp_bitcnt_t is only 32
+   bits wide, while bit indices of fixnums and bignums can be wider.  */
+static mp_bitcnt_t
+to_bitcnt (uintptr_t index, const char *func)
+{
+  if (index > (mp_bitcnt_t) -1)
+    scm_num_overflow (func);
+  return index;
+}
+
 int
-scm_integer_logbit_ui (unsigned long index, scm_t_inum n)
+scm_integer_logbit_ui (uintptr_t index, scm_t_inum n)
 {
   if (index < SCM_I_FIXNUM_BIT)
     /* Assume two's complement representation.  */
@@ -2364,11 +2375,16 @@ scm_integer_logbit_ui (unsigned long index, scm_t_inum n)
 }
 
 int
-scm_integer_logbit_uz (unsigned long index, struct scm_bignum *n)
+scm_integer_logbit_uz (uintptr_t index, struct scm_bignum *n)
 {
   mpz_t zn;
   alias_bignum_to_mpz (n, zn);
-  int val = mpz_tstbit (zn, index);
+  int val;
+  /* Bits above the integer length are copies of the sign bit.  */
+  if (index >= mpz_sizeinbase (zn, 2))
+    val = mpz_sgn (zn) < 0;
+  else
+    val = mpz_tstbit (zn, to_bitcnt (index, "logbit?"));
   scm_remember_upto_here_1 (n);
   return val;
 }
@@ -2596,8 +2612,7 @@ scm_integer_round_rsh_zu (struct scm_bignum *n, unsigned long count)
 #define MIN(A, B) ((A) <= (B) ? (A) : (B))
 
 SCM
-scm_integer_bit_extract_i (scm_t_inum n, unsigned long start,
-                           unsigned long bits)
+scm_integer_bit_extract_i (scm_t_inum n, uintptr_t start, uintptr_t bits)
 {
   /* When istart>=SCM_I_FIXNUM_BIT we can just limit the shift to
      SCM_I_FIXNUM_BIT-1 to get either 0 or -1 per the sign of "n". */
@@ -2609,8 +2624,9 @@ scm_integer_bit_extract_i (scm_t_inum n, unsigned long start,
          case requires us to produce a result that has more bits than
          can be stored in a fixnum.  */
       mpz_t result;
+      mp_bitcnt_t nbits = to_bitcnt (bits, "bit-extract");
       mpz_init_set_inum (result, n);
-      mpz_fdiv_r_2exp (result, result, bits);
+      mpz_fdiv_r_2exp (result, result, nbits);
       return take_mpz (result);
     }
 
@@ -2620,14 +2636,24 @@ scm_integer_bit_extract_i (scm_t_inum n, unsigned long start,
 }
 
 SCM
-scm_integer_bit_extract_z (struct scm_bignum *n, unsigned long start, unsigned long bits)
+scm_integer_bit_extract_z (struct scm_bignum *n, uintptr_t start,
+                           uintptr_t bits)
 {
   mpz_t zn;
   alias_bignum_to_mpz (n, zn);
+  size_t len = mpz_sizeinbase (zn, 2);
+
+  if (start >= len)
+    {
+      /* Only copies of the sign bit remain after the shift.  */
+      int negative = mpz_sgn (zn) < 0;
+      scm_remember_upto_here_1 (n);
+      return scm_integer_bit_extract_i (negative ? -1 : 0, 0, bits);
+    }
 
   if (bits == 1)
     {
-      int bit = mpz_tstbit (zn, start);
+      int bit = mpz_tstbit (zn, to_bitcnt (start, "bit-extract"));
       scm_remember_upto_here_1 (n);
       return SCM_I_MAKINUM (bit);
     }
@@ -2637,9 +2663,12 @@ scm_integer_bit_extract_z (struct scm_bignum *n, unsigned long start, unsigned l
      such bits into a ulong.  */
   mpz_t result;
   mpz_init (result);
-  mpz_fdiv_q_2exp (result, zn, start);
-  mpz_fdiv_r_2exp (result, result, bits);
+  mpz_fdiv_q_2exp (result, zn, to_bitcnt (start, "bit-extract"));
   scm_remember_upto_here_1 (n);
+  /* Keeping more bits than a non-negative value has leaves it
+     unchanged.  */
+  if (mpz_sgn (result) < 0 || bits < len - start)
+    mpz_fdiv_r_2exp (result, result, to_bitcnt (bits, "bit-extract"));
   return take_mpz (result);
 }
 
