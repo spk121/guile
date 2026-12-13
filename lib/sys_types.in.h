@@ -61,7 +61,7 @@
 #endif
 
 /* Define the off64_t type.  */
-#if !@HAVE_OFF64_T@
+#if !@HAVE_OFF64_T@ && !defined off64_t
 # if !GNULIB_defined_off64_t
 /* Define off64_t to int64_t always.  */
 typedef long long off64_t;
