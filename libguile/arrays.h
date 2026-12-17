@@ -93,11 +93,11 @@ SCM_API SCM scm_array_type (SCM ra);
 SCM_API SCM scm_array_type_code (SCM ra);
 SCM_API SCM scm_array_in_bounds_p (SCM v, SCM args);
 
-SCM_API SCM scm_c_array_ref_1 (SCM v, ssize_t idx0);
-SCM_API SCM scm_c_array_ref_2 (SCM v, ssize_t idx0, ssize_t idx1);
+SCM_API SCM scm_c_array_ref_1 (SCM v, int64_t idx0);
+SCM_API SCM scm_c_array_ref_2 (SCM v, int64_t idx0, int64_t idx1);
 
-SCM_API void scm_c_array_set_1_x (SCM v, SCM obj, ssize_t idx0);
-SCM_API void scm_c_array_set_2_x (SCM v, SCM obj, ssize_t idx0, ssize_t idx1);
+SCM_API void scm_c_array_set_1_x (SCM v, SCM obj, int64_t idx0);
+SCM_API void scm_c_array_set_2_x (SCM v, SCM obj, int64_t idx0, int64_t idx1);
 
 SCM_API SCM scm_array_ref (SCM v, SCM args);
 SCM_API SCM scm_array_set_x (SCM v, SCM obj, SCM args);
