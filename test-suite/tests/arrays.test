@@ -269,6 +269,28 @@
 ;;; maximum rank
 ;;;
 
+;;;
+;;; element count
+;;;
+
+(with-test-prefix "element count"
+
+  (pass-if-exception "count above maximum" exception:out-of-range
+    (make-array #f idx-max 2))
+
+  (pass-if-exception "count wraps to a small number" exception:out-of-range
+    ;; Without a check, the product wraps to 16 on 64-bit systems and
+    ;; to 0 on 32-bit systems, giving a too-short backing vector.
+    (if (= idx-max (1- (expt 2 63)))
+        (make-typed-array 'u8 0 16777232 1099510579201)
+        (make-typed-array 'u8 0 65537 65536)))
+
+  (pass-if-exception "increment overflow in an empty array" exception:out-of-range
+    (make-array #f 0 idx-max 2))
+
+  (pass-if-equal "empty array with large inner extents" 0
+    (vector-length (shared-array-root (make-array #f idx-max 2 0)))))
+
 (with-test-prefix "maximum rank"
 
   (define max-rank 16383)               ; SCM_ARRAY_RANK_MAX

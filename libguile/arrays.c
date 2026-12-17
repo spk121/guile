@@ -576,30 +576,45 @@ scm_i_shap2ra (SCM args)
   return ra;
 }
 
+/* Give the array RA, as returned by scm_i_shap2ra, row-major increments
+   and return its element count.  Signal an out-of-range error if an
+   increment or the count would exceed SCM_T_IDX_MAX.  */
+scm_t_idx
+scm_i_array_set_row_major_incs (SCM ra, SCM bounds)
+{
+  scm_t_array_dim *s = SCM_I_ARRAY_DIMS (ra);
+  scm_t_idx rlen = 1;
+
+  /* From the last dimension to the first.  The rank is at most
+     SCM_ARRAY_RANK_MAX, so it fits in an int.  */
+  for (int k = (int) SCM_I_ARRAY_NDIM (ra) - 1; k >= 0; k--)
+    {
+      s[k].inc = rlen;
+      if (INT_MULTIPLY_WRAPV (s[k].ubnd - s[k].lbnd + 1, rlen, &rlen))
+        scm_error (scm_out_of_range_key, NULL,
+                   "Array element count out of range: ~S",
+                   scm_list_1 (bounds), scm_list_1 (bounds));
+    }
+  return rlen;
+}
+
 SCM_DEFINE (scm_make_typed_array, "make-typed-array", 2, 0, 1,
             (SCM type, SCM fill, SCM bounds),
             "Create and return an array of type @var{type}.")
 #define FUNC_NAME s_scm_make_typed_array
 {
-  size_t k, rlen = 1;
+  scm_t_idx rlen;
   scm_t_array_dim *s;
   SCM ra;
 
   ra = scm_i_shap2ra (bounds);
   s = SCM_I_ARRAY_DIMS (ra);
-  k = SCM_I_ARRAY_NDIM (ra);
-
-  while (k--)
-    {
-      s[k].inc = rlen;
-      SCM_ASSERT_RANGE (1, bounds, s[k].lbnd <= s[k].ubnd + 1);
-      rlen = (s[k].ubnd - s[k].lbnd + 1) * s[k].inc;
-    }
+  rlen = scm_i_array_set_row_major_incs (ra, bounds);
 
   if (scm_is_eq (fill, SCM_UNSPECIFIED))
     fill = SCM_UNDEFINED;
 
-  SCM_I_ARRAY_SET_V (ra, scm_make_generalized_vector (type, scm_from_size_t (rlen), fill));
+  SCM_I_ARRAY_SET_V (ra, scm_make_generalized_vector (type, scm_from_idx (rlen), fill));
 
   if (1 == SCM_I_ARRAY_NDIM (ra) && 0 == SCM_I_ARRAY_BASE (ra))
     if (0 == s->lbnd)
