@@ -66,12 +66,13 @@ scm_vector_elements (SCM array, scm_t_array_handle *h,
       scm_wrong_type_arg_msg (NULL, 0, array, "rank 1 array of Scheme values");
     }
   
-  if (lenp)
-    {
-      scm_t_array_dim *dim = scm_array_handle_dims (h);
+  {
+    scm_t_array_dim *dim = scm_array_handle_dims (h);
+    if (lenp)
       *lenp = dim->ubnd - dim->lbnd + 1;
+    if (incp)
       *incp = dim->inc;
-    }
+  }
   return scm_array_handle_elements (h);
 }
 

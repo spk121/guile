@@ -6427,6 +6427,7 @@ elements) between successive elements, respectively.  Successive
 elements of @var{array} need not be contiguous in their underlying
 ``root vector'' returned here; hence the increment is not necessarily
 equal to 1 and may well be negative too (@pxref{Shared Arrays}).
+Either pointer may be @code{NULL} if that value is not wanted.
 
 The following example shows the typical way to use this function.  It
 creates a list of all elements of @var{array} (in reverse order).
@@ -6635,7 +6636,8 @@ Like @code{scm_vector_elements} (@pxref{Vector Accessing from C}), but
 for bitvectors.  The variable pointed to by @var{offp} is set to the
 value returned by @code{scm_array_handle_bit_elements_offset}.  See
 @code{scm_array_handle_bit_elements} for how to use the returned
-pointer and the offset.
+pointer and the offset.  Any of @var{offp}, @var{lenp} and @var{incp}
+may be @code{NULL}.
 @end deftypefn
 
 @deftypefn {C Function} {scm_t_uint32 *} scm_bitvector_writable_elements (SCM vec, scm_t_array_handle *handle, size_t *offp, size_t *lenp, ssize_t *incp)

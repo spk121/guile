@@ -228,13 +228,15 @@ scm_bitvector_elements (SCM vec,
       scm_array_handle_release (h);
       scm_wrong_type_arg_msg (NULL, 0, vec, "rank 1 bit array");
     }
-  if (offp)
-    {
-      scm_t_array_dim *dim = scm_array_handle_dims (h);
+  {
+    scm_t_array_dim *dim = scm_array_handle_dims (h);
+    if (offp)
       *offp = scm_array_handle_bit_elements_offset (h);
+    if (lenp)
       *lenp = dim->ubnd - dim->lbnd + 1;
+    if (incp)
       *incp = dim->inc;
-    }
+  }
   return scm_array_handle_bit_elements (h);
 }
 

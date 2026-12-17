@@ -246,6 +246,13 @@ test_scm_c_bind_keyword_arguments_LDADD = $(LIBGUILE_LDADD) $(top_builddir)/lib/
 check_PROGRAMS += test-scm-c-bind-keyword-arguments
 TESTS += test-scm-c-bind-keyword-arguments
 
+# test-array-handle
+test_array_handle_SOURCES = test-array-handle.c
+test_array_handle_CFLAGS = ${test_cflags}
+test_array_handle_LDADD = $(LIBGUILE_LDADD)
+check_PROGRAMS += test-array-handle
+TESTS += test-array-handle
+
 # test-srfi-4
 test_srfi_4_SOURCES = test-srfi-4.c
 test_srfi_4_CFLAGS = ${test_cflags}
