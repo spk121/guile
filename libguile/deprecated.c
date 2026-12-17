@@ -160,7 +160,7 @@ scm_c_bitvector_ref (SCM vec, size_t idx)
   SCM res;
   scm_t_array_handle handle;
   size_t len, off;
-  ssize_t inc;
+  int64_t inc;
 
   const uint32_t *bits =
     scm_bitvector_elements (vec, &handle, &off, &len, &inc);
@@ -202,7 +202,7 @@ scm_c_bitvector_set_x (SCM vec, size_t idx, SCM val)
       scm_t_array_handle handle;
       uint32_t *bits, mask;
       size_t len, off;
-      ssize_t inc;
+      int64_t inc;
   
       bits = scm_bitvector_writable_elements (vec, &handle, &off, &len, &inc);
       if (idx >= len)
@@ -252,7 +252,7 @@ SCM_DEFINE (scm_bitvector_fill_x, "bitvector-fill!", 2, 0, 0,
 
   scm_t_array_handle handle;
   size_t off, len;
-  ssize_t inc;
+  int64_t inc;
 
   scm_bitvector_writable_elements (vec, &handle, &off, &len, &inc);
 
@@ -281,7 +281,7 @@ SCM_DEFINE (scm_bit_invert_x, "bit-invert!", 1, 0, 0,
   else
     {
       size_t off, len;
-      ssize_t inc;
+      int64_t inc;
       scm_t_array_handle handle;
 
       scm_bitvector_writable_elements (v, &handle, &off, &len, &inc);
@@ -317,7 +317,7 @@ SCM_DEFINE (scm_bit_count, "bit-count", 2, 0, 0,
     {
       scm_t_array_handle handle;
       size_t off;
-      ssize_t inc;
+      int64_t inc;
 
       scm_bitvector_elements (bitvector, &handle, &off, &len, &inc);
 
@@ -375,7 +375,7 @@ SCM_DEFINE (scm_bit_count_star, "bit-count*", 3, 0, 0,
     {
       scm_t_array_handle v_handle;
       size_t v_off, v_len;
-      ssize_t v_inc;
+      int64_t v_inc;
 
       scm_bitvector_elements (v, &v_handle, &v_off, &v_len, &v_inc);
 
@@ -440,7 +440,7 @@ SCM_DEFINE (scm_bit_position, "bit-position", 3, 0, 0,
 
   scm_t_array_handle handle;
   size_t off, len;
-  ssize_t inc;
+  int64_t inc;
   scm_bitvector_elements (v, &handle, &off, &len, &inc);
   int bit = scm_to_bool (item);
   size_t first_bit = scm_to_unsigned_integer (k, 0, len);
@@ -508,7 +508,7 @@ SCM_DEFINE (scm_bit_set_star_x, "bit-set*!", 3, 0, 0,
 
   scm_t_array_handle v_handle;
   size_t v_off, v_len;
-  ssize_t v_inc;
+  int64_t v_inc;
   scm_bitvector_writable_elements (v, &v_handle, &v_off, &v_len, &v_inc);
 
   if (scm_is_bitvector (kv))

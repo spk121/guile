@@ -2543,7 +2543,7 @@ SCM_DEFINE (scm_setaffinity, "setaffinity", 2, 0, 0,
   scm_t_array_handle handle;
   const uint32_t *c_mask;
   size_t len, off, cpu;
-  ssize_t inc;
+  int64_t inc;
   int err;
 
   c_mask = scm_bitvector_elements (mask, &handle, &off, &len, &inc);

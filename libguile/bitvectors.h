@@ -60,12 +60,12 @@ SCM_API const uint32_t *scm_bitvector_elements (SCM vec,
 						    scm_t_array_handle *h,
 						    size_t *offp,
 						    size_t *lenp,
-						    ssize_t *incp);
+						    int64_t *incp);
 SCM_API uint32_t *scm_bitvector_writable_elements (SCM vec, 
 						       scm_t_array_handle *h,
 						       size_t *offp,
 						       size_t *lenp,
-						       ssize_t *incp);
+						       int64_t *incp);
 
 SCM_INTERNAL uint32_t *scm_i_bitvector_bits (SCM vec);
 SCM_INTERNAL int scm_i_is_mutable_bitvector (SCM vec);
