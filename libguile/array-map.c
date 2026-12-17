@@ -28,6 +28,7 @@
 
 #include <assert.h>
 #include <string.h>
+#include <intprops.h>
 
 #include "arrays.h"
 #include "bitvectors.h"
@@ -842,13 +843,20 @@ SCM_DEFINE (scm_array_slice_for_each, "array-slice-for-each", 2, 0, 1,
       i[k] = 0;
       order[k] = frank-1-k;
     }
-  /* find outermost compact dim. */
+  /* find outermost compact dim.  Dimensions whose merged step or
+     increment would overflow are left to the odometer below.  */
   step = s[order[0]];
-  ocd = 1;
-  for (; ocd<frank; step *= s[order[ocd]], ++ocd)
-    for (n=0; n!=N; ++n)
-      if (step*as[n][order[0]].inc!=as[n][order[ocd]].inc)
+  for (ocd = 1; ocd<frank; ++ocd)
+    {
+      scm_t_idx inc, next_step;
+      for (n=0; n!=N; ++n)
+        if (INT_MULTIPLY_WRAPV (step, as[n][order[0]].inc, &inc)
+            || inc!=as[n][order[ocd]].inc)
+          goto ocd_reached;
+      if (INT_MULTIPLY_WRAPV (step, s[order[ocd]], &next_step))
         goto ocd_reached;
+      step = next_step;
+    }
  ocd_reached: ;
   /* rank loop. */
   for (n=0; n!=N; ++n)
@@ -863,15 +871,13 @@ SCM_DEFINE (scm_array_slice_for_each, "array-slice-for-each", 2, 0, 1,
           /* and Guile offers no way to copy the descriptor (since */
           /* descriptors are immutable). Yet another reason why this */
           /* should be in Scheme. */
+          /* BASE[N] stays at the first cell of this run; cell Z is Z
+             steps along the innermost frame axis from it.  */
           for (n=0; n<N; ++n)
-            {
-              *dargs[n] = scm_i_array_rebase(ai[n], base[n]);
-              base[n] += as[n][order[0]].inc;
-            }
+            *dargs[n] = scm_i_array_rebase(ai[n],
+                                           base[n] + z * as[n][order[0]].inc);
           scm_apply_0(op, dargs_);
         }
-      for (n=0; n<N; ++n)
-        base[n] -= step*as[n][order[0]].inc;
       for (k=ocd; ; ++k)
         {
           if (k==frank)
