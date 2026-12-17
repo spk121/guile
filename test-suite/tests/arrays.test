@@ -1099,6 +1099,18 @@
       "#3@1@-1@1(((1)) ((1)) ((1)))"
       (format #f "~a" (make-array 1 '(1 3) '(-1 -1) '(1 1)))))
 
+;; Not under with-test-prefix/c&e: the backing bitvector is 256 MiB.
+(with-test-prefix "printing arrays with large offsets"
+  (pass-if-equal "element at offset 2^31"
+      "#1b(#f #t)"
+    (when (< most-positive-fixnum (expt 2 31))
+      (throw 'unsupported))
+    (let ((bv (make-bitvector (+ (expt 2 31) 1) #f)))
+      (bitvector-set-bit! bv (expt 2 31))
+      (format #f "~a" (make-shared-array bv
+                                         (lambda (i) (list (* i (expt 2 31))))
+                                         2)))))
+
 ;;;
 ;;; reading arrays
 ;;;
