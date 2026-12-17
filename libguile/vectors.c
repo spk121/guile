@@ -57,7 +57,7 @@ scm_is_vector (SCM obj)
 
 const SCM *
 scm_vector_elements (SCM array, scm_t_array_handle *h,
-		     size_t *lenp, ssize_t *incp)
+		     size_t *lenp, scm_t_idx *incp)
 {
   scm_array_get_handle (array, h);
   if (1 != scm_array_handle_rank (h))
@@ -77,7 +77,7 @@ scm_vector_elements (SCM array, scm_t_array_handle *h,
 
 SCM *
 scm_vector_writable_elements (SCM array, scm_t_array_handle *h,
-			      size_t *lenp, ssize_t *incp)
+			      size_t *lenp, scm_t_idx *incp)
 {
   const SCM *ret = scm_vector_elements (array, h, lenp, incp);
 
@@ -294,7 +294,7 @@ SCM_DEFINE (scm_vector_copy_partial, "vector-copy", 1, 2, 0,
     {
       scm_t_array_handle handle;
       size_t i, len;
-      ssize_t inc;
+      scm_t_idx inc;
       const SCM *src;
       SCM *dst;
 
@@ -389,7 +389,7 @@ SCM_DEFINE (scm_vector_to_list, "vector->list", 1, 0, 0,
       const SCM *data;
       scm_t_array_handle handle;
       size_t i, count, len;
-      ssize_t inc;
+      scm_t_idx inc;
 
       data = scm_vector_elements (vec, &handle, &len, &inc);
       scm_c_issue_deprecation_warning
@@ -491,7 +491,7 @@ SCM_DEFINE (scm_vector_move_left_x, "vector-move-left!", 5, 0, 0,
       const SCM *elts1;
       SCM *elts2;
       size_t len1, len2;
-      ssize_t inc1, inc2;
+      scm_t_idx inc1, inc2;
       size_t i, j, e;
 
       elts1 = scm_vector_elements (vec1, &handle1, &len1, &inc1);
@@ -559,7 +559,7 @@ SCM_DEFINE (scm_vector_move_right_x, "vector-move-right!", 5, 0, 0,
       const SCM *elts1;
       SCM *elts2;
       size_t len1, len2;
-      ssize_t inc1, inc2;
+      scm_t_idx inc1, inc2;
       size_t i, j, e;
 
       elts1 = scm_vector_elements (vec1, &handle1, &len1, &inc1);

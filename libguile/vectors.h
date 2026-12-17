@@ -51,10 +51,10 @@ SCM_API SCM scm_c_vector_ref (SCM vec, size_t k);
 SCM_API void scm_c_vector_set_x (SCM vec, size_t k, SCM obj);
 SCM_API const SCM *scm_vector_elements (SCM array,
 					scm_t_array_handle *h,
-					size_t *lenp, ssize_t *incp);
+					size_t *lenp, scm_t_idx *incp);
 SCM_API SCM *scm_vector_writable_elements (SCM array,
 					   scm_t_array_handle *h,
-					   size_t *lenp, ssize_t *incp);
+					   size_t *lenp, scm_t_idx *incp);
 
 #define SCM_VALIDATE_VECTOR(pos, v) \
   do { \
