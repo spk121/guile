@@ -515,7 +515,10 @@
       (not (array-contents b))))
 
   (pass-if "literal array"
-    (not (not (array-contents #2((1 2 3) (4 5 6)))))))
+    (not (not (array-contents #2((1 2 3) (4 5 6))))))
+
+  (pass-if-equal "full broadcast covering the root" #(a a a a)
+    (array-contents (make-shared-array #(a b c d) (lambda (i j) '(0)) 2 2))))
 
 
 ;;;

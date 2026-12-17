@@ -1039,7 +1039,9 @@ SCM_DEFINE (scm_array_contents, "array-contents", 1, 1, 0,
         }
 
       v = SCM_I_ARRAY_V (ra);
-      if ((len == scm_c_array_length (v)) && (0 == SCM_I_ARRAY_BASE (ra)))
+      /* RA is all of V only if its elements are also consecutive.  */
+      if ((len == scm_c_array_length (v)) && (0 == SCM_I_ARRAY_BASE (ra))
+          && (len <= 1 || 1 == s[ndim - 1].inc))
         return v;
       else
         {
