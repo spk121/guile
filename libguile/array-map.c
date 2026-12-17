@@ -576,14 +576,14 @@ SCM_DEFINE (scm_array_index_map_x, "array-index-map!", 2, 0, 0,
 
 static int
 array_compare (scm_t_array_handle *hx, scm_t_array_handle *hy,
-               size_t dim, unsigned long posx, unsigned long posy)
+               size_t dim, scm_t_idx posx, scm_t_idx posy)
 {
   if (dim == scm_array_handle_rank (hx))
     return scm_is_true (scm_equal_p (scm_array_handle_ref (hx, posx),
                                      scm_array_handle_ref (hy, posy)));
   else
     {
-      long incx, incy;
+      scm_t_idx incx, incy;
       size_t i;
 
       if (hx->dims[dim].lbnd != hy->dims[dim].lbnd
@@ -594,8 +594,8 @@ array_compare (scm_t_array_handle *hx, scm_t_array_handle *hy,
 
       incx = hx->dims[dim].inc;
       incy = hy->dims[dim].inc;
-      posx += (i - 1) * incx;
-      posy += (i - 1) * incy;
+      posx += (scm_t_idx) (i - 1) * incx;
+      posy += (scm_t_idx) (i - 1) * incy;
 
       for (; i > 0; i--, posx -= incx, posy -= incy)
         if (!array_compare (hx, hy, dim + 1, posx, posy))
