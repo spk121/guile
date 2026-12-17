@@ -773,32 +773,27 @@ SCM_DEFINE (scm_array_slice_for_each, "array-slice-for-each", 2, 0, 1,
     }
   /* checks */
   msg = NULL;
-  if (frank<0)
-    msg = "bad frame rank ~S, ~S";
-  else
+  for (n=0; n!=N; ++n)
     {
-      for (n=0; n!=N; ++n)
+      if (rank[n]<frank)
         {
-          if (rank[n]<frank)
+          msg = "frame too large for arguments: ~S, ~S";
+          goto check_msg;
+        }
+      for (k=0; k!=frank; ++k)
+        {
+          if (as[0][k].lbnd!=as[n][k].lbnd || as[0][k].ubnd!=as[n][k].ubnd)
             {
-              msg = "frame too large for arguments: ~S, ~S";
+              msg = "mismatched frames: ~S, ~S";
               goto check_msg;
             }
-          for (k=0; k!=frank; ++k)
-            {
-              if (as[0][k].lbnd!=as[n][k].lbnd || as[0][k].ubnd!=as[n][k].ubnd)
-                {
-                  msg = "mismatched frames: ~S, ~S";
-                  goto check_msg;
-                }
-              s[k] = as[n][k].ubnd - as[n][k].lbnd + 1;
+          s[k] = as[n][k].ubnd - as[n][k].lbnd + 1;
 
-              /* this check is needed if the array cannot be entirely */
-              /* unrolled, because the unrolled subloop will be run before */
-              /* checking the dimensions of the frame. */
-              if (s[k]==0)
-                goto end;
-            }
+          /* this check is needed if the array cannot be entirely */
+          /* unrolled, because the unrolled subloop will be run before */
+          /* checking the dimensions of the frame. */
+          if (s[k]==0)
+            goto end;
         }
     }
  check_msg: ;
