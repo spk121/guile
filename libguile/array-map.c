@@ -115,13 +115,13 @@ scm_ramapc (void *cproc_ptr, SCM data, SCM ra0, SCM lra, const char *what)
       inc = kmax < 0 ?  0 : SCM_I_ARRAY_DIMS (ra0)[kmax].inc;
       va0 = make1array (SCM_I_ARRAY_V (ra0), inc);
 
-      /* Find unroll depth */
+      /* Find unroll depth.  Stop where the merged increment would
+         overflow.  */
       for (kroll = MAX (0, kmax); kroll > 0; --kroll)
-        {
-          inc *= (UBND (ra0, kroll) - LBND (ra0, kroll) + 1);
-          if (inc != SCM_I_ARRAY_DIMS (ra0)[kroll-1].inc)
-            break;
-        }
+        if (INT_MULTIPLY_WRAPV (inc, UBND (ra0, kroll) - LBND (ra0, kroll) + 1,
+                                &inc)
+            || inc != SCM_I_ARRAY_DIMS (ra0)[kroll-1].inc)
+          break;
     }
   else
     {
@@ -148,8 +148,8 @@ scm_ramapc (void *cproc_ptr, SCM data, SCM ra0, SCM lra, const char *what)
               scm_t_idx l0 = LBND (ra0, k), u0 = UBND (ra0, k);
               if (l0 < LBND (ra1, k) || u0 > UBND (ra1, k))
                 scm_misc_error (what, "array shape mismatch: ~S", scm_list_1 (ra0));
-              inc *= (u0 - l0 + 1);
-              if (inc != SCM_I_ARRAY_DIMS (ra1)[k-1].inc)
+              if (INT_MULTIPLY_WRAPV (inc, u0 - l0 + 1, &inc)
+                  || inc != SCM_I_ARRAY_DIMS (ra1)[k-1].inc)
                 {
                   kroll = k;
                   break;
@@ -179,7 +179,8 @@ scm_ramapc (void *cproc_ptr, SCM data, SCM ra0, SCM lra, const char *what)
     if (0 == (UBND (ra0, k) - LBND (ra0, k) + 1))
       return 1;
 
-  /* Set unrolled size. */
+  /* Set unrolled size.  The product can exceed SCM_T_IDX_MAX only if an
+     unrolled axis is empty; it then wraps, in size_t, to exactly 0.  */
   for (len = 1; k <= kmax; ++k)
     len *= (UBND (ra0, k) - LBND (ra0, k) + 1);
   UBND (va0, 0) = len - 1;
