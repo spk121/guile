@@ -42,6 +42,8 @@
 
 (define exception:mapping-out-of-range
   (cons 'misc-error "^mapping out of range"))  ;; per scm_make_shared_array
+(define exception:indices-out-of-range
+  (cons 'misc-error "^indices .* out of range"))  ;; per array_from_pos callers
 
 ;;;
 ;;; array?
@@ -331,7 +333,13 @@
   (pass-if "rank 0 array"
     (let ((a (make-array 77)))
       (array-fill! (array-slice a) 'a)
-      (array-equal? a #0(a)))))
+      (array-equal? a #0(a))))
+
+  (pass-if-exception "first index out of range" exception:indices-out-of-range
+    (array-slice (list->array 2 '((1 2 3) (4 5 6))) 2))
+
+  (pass-if-exception "second index out of range" exception:indices-out-of-range
+    (array-slice (list->array 2 '((1 2 3) (4 5 6))) 0 3)))
 
 
 ;;;
@@ -365,7 +373,16 @@
 
   (pass-if "rank 0 array"
     (let ((a (make-array 77)))
-      (equal? (array-cell-ref a) 77))))
+      (equal? (array-cell-ref a) 77)))
+
+  (pass-if-exception "vector index out of range" exception:indices-out-of-range
+    (array-cell-ref (vector 1 2 3) 3))
+
+  (pass-if-exception "first index out of range" exception:indices-out-of-range
+    (array-cell-ref (list->array 2 '((1 2 3) (4 5 6))) 2))
+
+  (pass-if-exception "second index out of range" exception:indices-out-of-range
+    (array-cell-ref (list->array 2 '((1 2 3) (4 5 6))) 0 3)))
 
 
 ;;;
@@ -402,7 +419,15 @@
   (pass-if "rank 0 array"
     (let ((a (make-array 77)))
       (and (eq? a (array-cell-set! a 99))
-           (array-equal? a #0(99))))))
+           (array-equal? a #0(99)))))
+
+  (pass-if-exception "first index out of range" exception:indices-out-of-range
+    (array-cell-set! (list->array 2 '((1 2 3) (4 5 6))) #(a b c) 2))
+
+  (pass-if "out-of-range index leaves array unchanged"
+    (let ((a (list->array 2 '((1 2 3) (4 5 6)))))
+      (false-if-exception (array-cell-set! a #2((a b c) (x y z)) 2))
+      (array-equal? a #2((1 2 3) (4 5 6))))))
 
 
 ;;;

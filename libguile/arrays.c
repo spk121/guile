@@ -718,7 +718,7 @@ array_from_pos (scm_t_array_handle *handle, size_t *k, SCM *i, ssize_t *pos,
       ssize_t ik = scm_to_ssize_t (scm_car (*i));
       if (ik<(*s)->lbnd || ik>(*s)->ubnd)
         {
-          s = NULL;
+          *s = NULL;
           return;
         }
       *pos += (ik-(*s)->lbnd) * (*s)->inc;
