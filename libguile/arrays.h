@@ -109,9 +109,9 @@ SCM_API SCM scm_array_to_list (SCM v);
 
 typedef struct scm_t_array_dim
 {
-  ssize_t lbnd;
-  ssize_t ubnd;
-  ssize_t inc;
+  scm_t_idx lbnd;
+  scm_t_idx ubnd;
+  scm_t_idx inc;
 } scm_t_array_dim;
 
 /* internal. */
