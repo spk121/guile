@@ -843,11 +843,17 @@ SCM_DEFINE (scm_array_slice_for_each, "array-slice-for-each", 2, 0, 1,
       return SCM_UNSPECIFIED;
     }
   /* FIXME determine best looping order. */
+  /* Innermost first, but put frame axes of extent 1 last: they never
+     step, and their increments must not stop the search for compact
+     axes below.  This does not change the order of the cells.  */
+  for (k=0, z=frank; z--;)
+    if (s[z] > 1)
+      order[k++] = z;
+  for (z=frank; z--;)
+    if (s[z] == 1)
+      order[k++] = z;
   for (k=0; k!=frank; ++k)
-    {
-      i[k] = 0;
-      order[k] = frank-1-k;
-    }
+    i[k] = 0;
   /* find outermost compact dim.  Dimensions whose merged step or
      increment would overflow are left to the odometer below.  */
   step = s[order[0]];
