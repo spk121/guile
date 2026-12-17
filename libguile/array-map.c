@@ -93,8 +93,36 @@ cindk (SCM ra, scm_t_idx *ve, int kend)
 
 #define LBND(ra, k) SCM_I_ARRAY_DIMS (ra)[k].lbnd
 #define UBND(ra, k) SCM_I_ARRAY_DIMS (ra)[k].ubnd
-#define MAX(A, B) ((A) >= (B) ? (A) : (B))
 
+
+/* Return the least K >= KMIN such that axes K..KMAX of RA, taken over
+   the extents of REF, can be traversed as one axis, and store its
+   increment in *INC.  Axes of extent at most 1 never step, so their
+   increments do not matter; if no axis steps, *INC is 0.  Such an axis
+   is only skipped if it starts at the same index in RA as in REF:
+   otherwise RA's position along it has to come from cindk, which only
+   sees the axes that are not unrolled.  Stop where the merged increment
+   would overflow.  */
+static int
+unroll_depth (SCM ref, SCM ra, int kmin, int kmax, scm_t_idx *inc)
+{
+  scm_t_idx next_inc = 0;
+  int k, live = 0, overflow = 0;
+
+  *inc = 0;
+  for (k = kmax; k >= kmin; --k)
+    {
+      scm_t_idx n = UBND (ref, k) - LBND (ref, k) + 1;
+      if (n <= 1 && LBND (ref, k) == LBND (ra, k))
+        continue;
+      if (!live++)
+        *inc = next_inc = SCM_I_ARRAY_DIMS (ra)[k].inc;
+      if (overflow || SCM_I_ARRAY_DIMS (ra)[k].inc != next_inc)
+        return k + 1;
+      overflow = INT_MULTIPLY_WRAPV (next_inc, n, &next_inc);
+    }
+  return kmin;
+}
 
 /* scm_ramapc() always calls cproc with rank-1 arrays created by
    make1array. cproc (rafe, ramap, rafill, racp) can assume that the
@@ -112,16 +140,8 @@ scm_ramapc (void *cproc_ptr, SCM data, SCM ra0, SCM lra, const char *what)
   if (SCM_I_ARRAYP (ra0))
     {
       kmax = SCM_I_ARRAY_NDIM (ra0)-1;
-      inc = kmax < 0 ?  0 : SCM_I_ARRAY_DIMS (ra0)[kmax].inc;
+      kroll = unroll_depth (ra0, ra0, 0, kmax, &inc);
       va0 = make1array (SCM_I_ARRAY_V (ra0), inc);
-
-      /* Find unroll depth.  Stop where the merged increment would
-         overflow.  */
-      for (kroll = MAX (0, kmax); kroll > 0; --kroll)
-        if (INT_MULTIPLY_WRAPV (inc, UBND (ra0, kroll) - LBND (ra0, kroll) + 1,
-                                &inc)
-            || inc != SCM_I_ARRAY_DIMS (ra0)[kroll-1].inc)
-          break;
     }
   else
     {
@@ -139,27 +159,11 @@ scm_ramapc (void *cproc_ptr, SCM data, SCM ra0, SCM lra, const char *what)
         {
           if (kmax != SCM_I_ARRAY_NDIM (ra1) - 1)
             scm_misc_error (what, "array shape mismatch: ~S", scm_list_1 (ra0));
-          inc = kmax < 0 ? 0 : SCM_I_ARRAY_DIMS (ra1)[kmax].inc;
-          va1 = make1array (SCM_I_ARRAY_V (ra1), inc);
-
-          /* Check unroll depth. */
-          for (k = kmax; k > kroll; --k)
-            {
-              scm_t_idx l0 = LBND (ra0, k), u0 = UBND (ra0, k);
-              if (l0 < LBND (ra1, k) || u0 > UBND (ra1, k))
-                scm_misc_error (what, "array shape mismatch: ~S", scm_list_1 (ra0));
-              if (INT_MULTIPLY_WRAPV (inc, u0 - l0 + 1, &inc)
-                  || inc != SCM_I_ARRAY_DIMS (ra1)[k-1].inc)
-                {
-                  kroll = k;
-                  break;
-                }
-            }
-
-          /* Check matching of not-unrolled axes. */
-          for (; k>=0; --k)
+          for (k = kmax; k >= 0; --k)
             if (LBND (ra0, k) < LBND (ra1, k) || UBND (ra0, k) > UBND (ra1, k))
               scm_misc_error (what, "array shape mismatch: ~S", scm_list_1 (ra0));
+          kroll = unroll_depth (ra0, ra1, kroll, kmax, &inc);
+          va1 = make1array (SCM_I_ARRAY_V (ra1), inc);
         }
       else
         {

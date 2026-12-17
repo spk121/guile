@@ -80,6 +80,15 @@
 
 (with-test-prefix "array-copy!"
 
+  (pass-if-equal "extent-1 axes with any increment" '(1 4 2 5 3 6)
+    ;; The transpose has an extent-1 axis whose increment is not
+    ;; row-major, which unrolling must ignore.
+    (let ((a (make-array 0 1 2 3))
+          (b (make-array 0 3 1 2)))
+      (array-copy! #3(((1 2 3) (4 5 6))) a)
+      (array-copy! (transpose-array a 1 2 0) b)
+      (array->list (shared-array-root b))))
+
   (with-test-prefix "empty arrays"
 
     (pass-if "empty other than last, #t"
@@ -182,6 +191,13 @@
 ;;;
 
 (with-test-prefix "array-map!"
+
+  (pass-if-equal "extent-1 axis with a different lower bound" '((4 5))
+    ;; The row of the source is given by the index of the destination's
+    ;; only row, so that axis must not be unrolled.
+    (let ((a (make-array 0 '(1 1) 2)))
+      (array-map! a (lambda (x) x) #2((1 2 3) (4 5 6)))
+      (array->list a)))
 
   (pass-if-exception "no args" exception:wrong-num-args
     (array-map!))
