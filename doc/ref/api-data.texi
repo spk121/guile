@@ -6414,7 +6414,7 @@ Sets the element at position @var{idx} in the vector @var{vec} to
 @var{val}.  No type or range checking is done.
 @end deftypefn
 
-@deftypefn {C Function} {const SCM *} scm_vector_elements (SCM array, scm_t_array_handle *handle, size_t *lenp, ssize_t *incp)
+@deftypefn {C Function} {const SCM *} scm_vector_elements (SCM array, scm_t_array_handle *handle, size_t *lenp, int64_t *incp)
 Acquire a @ref{Accessing Arrays from C,handle} for @var{array} and
 return a read-only pointer to its elements.  @var{array} must be either
 a vector, or an array of rank 1 whose backing store is a vector;
@@ -6434,7 +6434,7 @@ creates a list of all elements of @var{array} (in reverse order).
 @example
 scm_t_array_handle handle;
 size_t i, len;
-ssize_t inc;
+int64_t inc;
 const SCM *elt;
 SCM list;
 
@@ -6447,7 +6447,7 @@ scm_array_handle_release (&handle);
 
 @end deftypefn
 
-@deftypefn {C Function} {SCM *} scm_vector_writable_elements (SCM array, scm_t_array_handle *handle, size_t *lenp, ssize_t *incp)
+@deftypefn {C Function} {SCM *} scm_vector_writable_elements (SCM array, scm_t_array_handle *handle, size_t *lenp, int64_t *incp)
 Like @code{scm_vector_elements} but the pointer can be used to modify
 the array.
 
@@ -6457,7 +6457,7 @@ fills an array with @code{#t}.
 @example
 scm_t_array_handle handle;
 size_t i, len;
-ssize_t inc;
+int64_t inc;
 SCM *elt;
 
 elt = scm_vector_writable_elements (array, &handle, &len, &inc);
@@ -6630,7 +6630,7 @@ bv
 C API for the corresponding Scheme bitvector interfaces.
 @end deftypefn
 
-@deftypefn {C Function} {const scm_t_uint32 *} scm_bitvector_elements (SCM vec, scm_t_array_handle *handle, size_t *offp, size_t *lenp, ssize_t *incp)
+@deftypefn {C Function} {const scm_t_uint32 *} scm_bitvector_elements (SCM vec, scm_t_array_handle *handle, size_t *offp, size_t *lenp, int64_t *incp)
 Like @code{scm_vector_elements} (@pxref{Vector Accessing from C}), but
 for bitvectors.  The variable pointed to by @var{offp} is set to the
 value returned by @code{scm_array_handle_bit_elements_offset}.  See
@@ -6638,7 +6638,7 @@ value returned by @code{scm_array_handle_bit_elements_offset}.  See
 pointer and the offset.
 @end deftypefn
 
-@deftypefn {C Function} {scm_t_uint32 *} scm_bitvector_writable_elements (SCM vec, scm_t_array_handle *handle, size_t *offp, size_t *lenp, ssize_t *incp)
+@deftypefn {C Function} {scm_t_uint32 *} scm_bitvector_writable_elements (SCM vec, scm_t_array_handle *handle, size_t *offp, size_t *lenp, int64_t *incp)
 Like @code{scm_bitvector_elements}, but the pointer is good for reading
 and writing.
 @end deftypefn
@@ -7287,6 +7287,14 @@ zero, it is called a @dfn{zero-origin} array.
 Arrays can be of rank 0, which could be interpreted as a scalar.
 Thus, a zero-rank array can store exactly one object and the list of
 indices of this element is the empty list.
+
+The rank of an array is at most 16383, which is
+@code{SCM_ARRAY_RANK_MAX} in C@.  Each bound lies between
+@math{-M} and @math{M-1}, where @math{M} is the largest value of the
+platform's signed size type (@math{2^{63}-1} on 64-bit systems,
+@math{2^{31}-1} on 32-bit ones); each dimension, and the array as a
+whole, has at most @math{M} elements.  Procedures that make arrays
+signal an error for shapes outside these limits.
 
 Arrays contain zero elements when one of their dimensions has a zero
 length.  These empty arrays maintain information about their shape: a
@@ -8117,20 +8125,40 @@ this function, @var{handle} might be used for another reservation.
 Return the rank of the array represented by @var{handle}.
 @end deftypefn
 
+Array bounds, increments and element positions are @code{int64_t} on
+every platform.  Unlike @code{ssize_t}, that type may hold any negative
+value.  Use @code{scm_to_int64} and @code{scm_from_int64} to convert
+between them and Scheme integers.
+
+@defvr {C Macro} SCM_ARRAY_INDEX_MAX
+The largest magnitude of an array bound, increment or element position.
+It is the largest value of a signed integer as wide as @code{size_t},
+so that a position can reach any element of an array's storage block:
+@code{INT64_MAX} where @code{size_t} is 64 bits wide and
+@code{INT32_MAX} where it is 32 bits wide.
+@end defvr
+
+@defvr {C Macro} SCM_ARRAY_RANK_MAX
+The largest rank of an array, 16383.  It is the same on every platform.
+@end defvr
+
 @deftp {C Type} scm_t_array_dim
 This structure type holds information about the layout of one dimension
 of an array.  It includes the following fields:
 
 @table @code
-@item  ssize_t lbnd
-@itemx ssize_t ubnd
+@item  int64_t lbnd
+@itemx int64_t ubnd
 The lower and upper bounds (both inclusive) of the permissible index
 range for the given dimension.  Both values can be negative, but
 @var{lbnd} is always less than or equal to @var{ubnd}.
 
-@item ssize_t inc
+@item int64_t inc
 The distance from one element of this dimension to the next.  Note, too,
-that this can be negative.
+that this can be negative.  It can also be zero, when every index of
+the dimension refers to the same element.  For a dimension with fewer
+than two elements, which never steps, the value is unspecified and
+should not be relied upon.
 @end table
 @end deftp
 
@@ -8151,9 +8179,9 @@ Here is how one can compute the position @var{pos} of an element given
 its indices in the vector @var{indices}:
 
 @example
-ssize_t indices[RANK];
+int64_t indices[RANK];
 scm_t_array_dim *dims;
-ssize_t pos;
+int64_t pos;
 size_t i;
 
 pos = 0;
@@ -8166,7 +8194,7 @@ for (i = 0; i < RANK; i++)
 @end example
 @end deftypefn
 
-@deftypefn {C Function} ssize_t scm_array_handle_pos (scm_t_array_handle *handle, SCM indices)
+@deftypefn {C Function} int64_t scm_array_handle_pos (scm_t_array_handle *handle, SCM indices)
 Compute the position corresponding to @var{indices}, a list of
 indices.  The position is computed as described above for
 @code{scm_array_handle_dims}.  The number of the indices and their
@@ -8174,17 +8202,20 @@ range is checked and an appropriate error is signaled for invalid
 indices.
 @end deftypefn
 
-@deftypefn {C Function} SCM scm_array_handle_ref (scm_t_array_handle *handle, ssize_t pos)
+@deftypefn {C Function} SCM scm_array_handle_ref (scm_t_array_handle *handle, int64_t pos)
 Return the element at position @var{pos} in the storage block of the
-array represented by @var{handle}.  Any kind of array is acceptable.  No
-range checking is done on @var{pos}.
+array represented by @var{handle}.  Any kind of array is acceptable.
+@var{pos} is relative to the position of the array's first element, as
+returned by @code{scm_array_handle_pos}.  It is not checked against the
+bounds of the array, but an error is signaled if it lies outside the
+storage block.
 @end deftypefn
 
-@deftypefn {C Function} void scm_array_handle_set (scm_t_array_handle *handle, ssize_t pos, SCM val)
+@deftypefn {C Function} void scm_array_handle_set (scm_t_array_handle *handle, int64_t pos, SCM val)
 Set the element at position @var{pos} in the storage block of the array
 represented by @var{handle} to @var{val}.  Any kind of array is
-acceptable.  No range checking is done on @var{pos}.  An error is
-signaled when the array can not store @var{val}.
+acceptable.  @var{pos} is treated as for @code{scm_array_handle_ref}.
+An error is signaled when the array can not store @var{val}.
 @end deftypefn
 
 @deftypefn {C Function} {const SCM *} scm_array_handle_elements (scm_t_array_handle *handle)
@@ -8275,7 +8306,7 @@ according to @code{scm_array_handle_dims} is given in @var{pos}:
 SCM bit_array;
 scm_t_array_handle handle;
 scm_t_uint32 *bits;
-ssize_t pos;
+int64_t pos;
 size_t abs_pos;
 size_t word_pos, mask;
 
