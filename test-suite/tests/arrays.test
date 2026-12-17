@@ -659,7 +659,13 @@
 
   (pass-if-equal "empty diagonal of three dimensions" '((10 9))
     (array-shape (transpose-array #3@0@10@0(((a b) (c d)) ((e f) (g h)))
-                                  0 0 0))))
+                                  0 0 0)))
+
+  (pass-if-equal "diagonal with different lower bounds" '((c) (b) (d h))
+    (map array->list
+         (list (transpose-array #2@0@1((a b) (c d)) 0 0)
+               (transpose-array #2@1@0((a b) (c d)) 0 0)
+               (transpose-array #2@0@1((a b c) (d e f) (g h i)) 0 0)))))
 
 ;;;
 ;;; array->list

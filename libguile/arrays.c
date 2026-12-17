@@ -974,11 +974,15 @@ SCM_DEFINE (scm_transpose_array, "transpose-array", 1, 0, 1,
             {
               if (r->ubnd > s->ubnd)
                 r->ubnd = s->ubnd;
+              /* The diagonal starts at the greater lower bound; move the
+                 base along the axes that start below it.  */
               if (r->lbnd < s->lbnd)
                 {
                   SCM_I_ARRAY_SET_BASE (res, SCM_I_ARRAY_BASE (res) + (s->lbnd - r->lbnd) * r->inc);
                   r->lbnd = s->lbnd;
                 }
+              else if (s->lbnd < r->lbnd)
+                SCM_I_ARRAY_SET_BASE (res, SCM_I_ARRAY_BASE (res) + (r->lbnd - s->lbnd) * s->inc);
               r->inc += s->inc;
               if (r->ubnd < r->lbnd)
                 r->ubnd = r->lbnd - 1;
