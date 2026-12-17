@@ -564,7 +564,7 @@ SCM_DEFINE (scm_stable_sort_x, "stable-sort!", 2, 0, 0,
       scm_t_array_handle temp_handle, vec_handle;
       SCM temp, *temp_elts, *vec_elts;
       size_t len;
-      ssize_t inc;
+      int64_t inc;
 
       vec_elts = scm_vector_writable_elements (items, &vec_handle,
 					       &len, &inc);
