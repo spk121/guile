@@ -28,6 +28,7 @@
 
 #include <assert.h>
 #include <string.h>
+#include <intprops.h>
 
 #include "arrays.h"
 #include "bitvectors.h"
@@ -842,13 +843,20 @@ SCM_DEFINE (scm_array_slice_for_each, "array-slice-for-each", 2, 0, 1,
       i[k] = 0;
       order[k] = frank-1-k;
     }
-  /* find outermost compact dim. */
+  /* find outermost compact dim.  Dimensions whose merged step or
+     increment would overflow are left to the odometer below.  */
   step = s[order[0]];
-  ocd = 1;
-  for (; ocd<frank; step *= s[order[ocd]], ++ocd)
-    for (n=0; n!=N; ++n)
-      if (step*as[n][order[0]].inc!=as[n][order[ocd]].inc)
+  for (ocd = 1; ocd<frank; ++ocd)
+    {
+      scm_t_idx inc, next_step;
+      for (n=0; n!=N; ++n)
+        if (INT_MULTIPLY_WRAPV (step, as[n][order[0]].inc, &inc)
+            || inc!=as[n][order[ocd]].inc)
+          goto ocd_reached;
+      if (INT_MULTIPLY_WRAPV (step, s[order[ocd]], &next_step))
         goto ocd_reached;
+      step = next_step;
+    }
  ocd_reached: ;
   /* rank loop. */
   for (n=0; n!=N; ++n)
@@ -870,8 +878,10 @@ SCM_DEFINE (scm_array_slice_for_each, "array-slice-for-each", 2, 0, 1,
             }
           scm_apply_0(op, dargs_);
         }
+      /* Undo the unrolled loop's steps; in size_t, a product that
+         wraps cancels out.  */
       for (n=0; n<N; ++n)
-        base[n] -= step*as[n][order[0]].inc;
+        base[n] -= (size_t) step * (size_t) as[n][order[0]].inc;
       for (k=ocd; ; ++k)
         {
           if (k==frank)
