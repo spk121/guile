@@ -17,6 +17,8 @@
 ;;;; Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
 
 (define-module (test-suite test-array-map)
+  #:use-module ((ice-9 control) #:select (let/ec))
+  #:use-module ((system foreign) #:select (sizeof size_t))
   #:use-module (test-suite lib))
 
 (define exception:shape-mismatch
@@ -565,4 +567,12 @@
                  (loop (1+ i)))))))
 
   (pass-if-exception "frame rank above maximum" exception:out-of-range
-    (array-slice-for-each (expt 2 30) (lambda x x))))
+    (array-slice-for-each (expt 2 30) (lambda x x)))
+
+  (pass-if-equal "frame too large to unroll" 'called
+    ;; The frame of empty cells has 2^w cells.  Unchecked, the unrolled
+    ;; step wraps to 0 and the procedure is never called.
+    (let ((n (expt 2 (* 4 (sizeof size_t)))))
+      (let/ec k
+        (array-slice-for-each 2 (lambda (x) (k 'called)) (make-array 0 n n 0))
+        'not-called))))
