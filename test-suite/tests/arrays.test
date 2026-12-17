@@ -517,6 +517,18 @@
   (pass-if "literal array"
     (not (not (array-contents #2((1 2 3) (4 5 6))))))
 
+  (pass-if "transposed extent-1 axis"
+    (let ((a (make-array 0 3 1)))
+      (eq? (shared-array-root a)
+           (array-contents (transpose-array a 1 0) #t))))
+
+  (pass-if-equal "inner extent-1 axis with any increment" #(1 2 3 4 5 6)
+    (let ((a (make-array 0 2 3 1)))
+      ;; The middle axis of the transpose has extent 1 and increment 1.
+      (array-copy! #(1 2 3 4 5 6)
+                   (array-contents (transpose-array a 0 2 1) #t))
+      (array-contents a)))
+
   (pass-if-equal "full broadcast covering the root" #(a a a a)
     (array-contents (make-shared-array #(a b c d) (lambda (i j) '(0)) 2 2))))
 

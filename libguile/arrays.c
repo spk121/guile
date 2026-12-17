@@ -1015,21 +1015,29 @@ SCM_DEFINE (scm_array_contents, "array-contents", 1, 1, 0,
       scm_t_array_dim *s = SCM_I_ARRAY_DIMS (ra);
       size_t k = ndim;
       size_t len = 1;
+      ssize_t inc = 1, next_inc = 0;
+      int live = 0;
 
-      if (k)
+      /* RA is contiguous if each axis steps by INC, the increment of
+         the innermost, times the extents of the axes inside it.  Axes
+         of extent at most 1 never step, so their increments do not
+         matter.  */
+      while (k--)
         {
-          ssize_t last_inc = s[k - 1].inc;
-          while (k--)
-            {
-              if (len*last_inc != s[k].inc)
-                return SCM_BOOL_F;
-              len *= (s[k].ubnd - s[k].lbnd + 1);
-            }
+          ssize_t n = s[k].ubnd - s[k].lbnd + 1;
+          len *= n;
+          if (n <= 1)
+            continue;
+          if (!live++)
+            inc = next_inc = s[k].inc;
+          if (s[k].inc != next_inc)
+            return SCM_BOOL_F;
+          next_inc *= n;
         }
 
       if (!SCM_UNBNDP (strict) && scm_is_true (strict))
         {
-          if (ndim && (1 != s[ndim - 1].inc))
+          if (1 != inc)
             return SCM_BOOL_F;
           if (scm_is_bitvector (SCM_I_ARRAY_V (ra))
               && (len != scm_c_bitvector_length (SCM_I_ARRAY_V (ra)) ||
@@ -1041,7 +1049,7 @@ SCM_DEFINE (scm_array_contents, "array-contents", 1, 1, 0,
       v = SCM_I_ARRAY_V (ra);
       /* RA is all of V only if its elements are also consecutive.  */
       if ((len == scm_c_array_length (v)) && (0 == SCM_I_ARRAY_BASE (ra))
-          && (len <= 1 || 1 == s[ndim - 1].inc))
+          && (len <= 1 || 1 == inc))
         return v;
       else
         {
@@ -1050,7 +1058,7 @@ SCM_DEFINE (scm_array_contents, "array-contents", 1, 1, 0,
           SCM_I_ARRAY_DIMS (sra)->ubnd = len - 1;
           SCM_I_ARRAY_SET_V (sra, v);
           SCM_I_ARRAY_SET_BASE (sra, SCM_I_ARRAY_BASE (ra));
-          SCM_I_ARRAY_DIMS (sra)->inc = (ndim ? SCM_I_ARRAY_DIMS (ra)[ndim - 1].inc : 1);
+          SCM_I_ARRAY_DIMS (sra)->inc = inc;
           return sra;
         }
     }
