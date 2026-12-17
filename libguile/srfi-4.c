@@ -137,7 +137,7 @@
   }                                                                     \
   const ctype *scm_##tag##vector_elements (SCM uvec,                    \
                                            scm_t_array_handle *h,       \
-                                           size_t *lenp, ssize_t *incp) \
+                                           size_t *lenp, scm_t_idx *incp) \
   {                                                                     \
     size_t byte_width = width * sizeof (ctype);                         \
     if (!scm_is_bytevector (uvec)                                       \
@@ -152,7 +152,7 @@
   }                                                                     \
   ctype *scm_##tag##vector_writable_elements (SCM uvec,                 \
                                               scm_t_array_handle *h,    \
-                                              size_t *lenp, ssize_t *incp) \
+                                              size_t *lenp, scm_t_idx *incp) \
   {                                                                     \
     const ctype *ret = scm_##tag##vector_elements (uvec, h, lenp, incp);\
     if (h->writable_elements != h->elements)                            \

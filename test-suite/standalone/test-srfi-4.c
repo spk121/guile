@@ -38,7 +38,7 @@ test_writable_elements ()
   {
     SCM v = scm_u32vector (elts);
     size_t len;
-    ssize_t inc;
+    scm_t_idx inc;
     scm_t_array_handle h;
     uint32_t *elts = scm_u32vector_writable_elements (v, &h, &len, &inc);
     assert (len == 4);
@@ -51,7 +51,7 @@ test_writable_elements ()
   {
     SCM v = scm_f32vector (elts);
     size_t len;
-    ssize_t inc;
+    scm_t_idx inc;
     scm_t_array_handle h;
     float *elts = scm_f32vector_writable_elements (v, &h, &len, &inc);
     assert (len == 4);
@@ -64,7 +64,7 @@ test_writable_elements ()
   {
     SCM v = scm_c32vector (elts);
     size_t len;
-    ssize_t inc;
+    scm_t_idx inc;
     scm_t_array_handle h;
     float *elts = scm_c32vector_writable_elements (v, &h, &len, &inc);
     assert (len == 4);
