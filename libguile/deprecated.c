@@ -394,7 +394,7 @@ SCM_DEFINE (scm_bit_count_star, "bit-count*", 3, 0, 0,
         {
           scm_t_array_handle kv_handle;
           size_t i, kv_len;
-          ssize_t kv_inc;
+          int64_t kv_inc;
           const uint32_t *kv_elts;
 
           kv_elts = scm_u32vector_elements (kv, &kv_handle, &kv_len, &kv_inc);
@@ -528,7 +528,7 @@ SCM_DEFINE (scm_bit_set_star_x, "bit-set*!", 3, 0, 0,
     {
       scm_t_array_handle kv_handle;
       size_t kv_len;
-      ssize_t kv_inc;
+      int64_t kv_inc;
       const uint32_t *kv_elts;
 
       kv_elts = scm_u32vector_elements (kv, &kv_handle, &kv_len, &kv_inc);

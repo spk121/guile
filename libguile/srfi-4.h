@@ -43,8 +43,8 @@ SCM_API SCM scm_srfi_4_vector_type_size (SCM vec);
   SCM_API SCM scm_any_to_##tag##vector (SCM obj);                       \
   SCM_API const type *scm_array_handle_##tag##_elements (scm_t_array_handle *h); \
   SCM_API type *scm_array_handle_##tag##_writable_elements (scm_t_array_handle *h); \
-  SCM_API const type *scm_##tag##vector_elements (SCM uvec, scm_t_array_handle *h, size_t *lenp, ssize_t *incp); \
-  SCM_API type *scm_##tag##vector_writable_elements (SCM uvec, scm_t_array_handle *h, size_t *lenp, ssize_t *incp);
+  SCM_API const type *scm_##tag##vector_elements (SCM uvec, scm_t_array_handle *h, size_t *lenp, int64_t *incp); \
+  SCM_API type *scm_##tag##vector_writable_elements (SCM uvec, scm_t_array_handle *h, size_t *lenp, int64_t *incp);
 
 SCM_SRFI4_DECL (u8, uint8_t)
 SCM_SRFI4_DECL (s8, int8_t)
