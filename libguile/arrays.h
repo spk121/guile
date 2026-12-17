@@ -22,6 +22,7 @@
 
 
 
+#include "libguile/numbers.h"
 #include "libguile/print.h"
 
 
@@ -41,6 +42,19 @@
    an array's first word (see SCM_I_ARRAY_NDIM); this limit keeps the
    top bit of that word clear even when it is 32 bits wide.  */
 #define SCM_ARRAY_RANK_MAX 16383
+
+/* Array bounds, increments and element offsets are int64_t on every
+   platform.  Unlike ssize_t, that may hold any negative value, not just
+   -1.  Their magnitude is limited to SCM_ARRAY_INDEX_MAX, the largest
+   value of a signed integer as wide as size_t, which is enough for an
+   offset to reach any element of a backing store.  */
+#if SCM_SIZEOF_SIZE_T == 4
+#define SCM_ARRAY_INDEX_MAX INT32_MAX
+#elif SCM_SIZEOF_SIZE_T == 8
+#define SCM_ARRAY_INDEX_MAX INT64_MAX
+#else
+#error sizeof(size_t) is not 4 or 8.
+#endif
 
 /** Arrays */
 
