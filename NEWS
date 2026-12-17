@@ -87,6 +87,24 @@ Any Guile provided module whose name's final symbol is `internal' or has
 `internal'' module, meaning that it may change backward incompatibly or
 be removed in any release.
 
+** Arrays are checked for integer overflow when they are made
+
+Array sizes and offsets used to be computed with arithmetic that could
+silently wrap, so ordinary Scheme code could make an array that claims
+more elements than its storage holds, leading to wrong results or
+memory corruption.  Arrays are now checked when they are made, and the
+following raise an `out-of-range' error, or `misc-error' "mapping out
+of range" for `make-shared-array':
+
+- A rank above 16383, also in `list->array' and read syntax such as
+  `#20000()'.  On 32-bit systems larger ranks used to wrap silently.
+- A bound below -SSIZE_MAX or above SSIZE_MAX - 1, or a dimension with
+  more than SSIZE_MAX elements.
+- An array with more than SSIZE_MAX elements, including arrays from
+  `make-shared-array' that repeat elements (with an increment of 0).
+- A frame rank for `array-slice-for-each' that is negative or above
+  16383.
+
 * New interfaces and functionality
 
 ** Guile now supports SRFI-253 and SRFI-273
@@ -137,6 +155,24 @@ The start and end arguments are now optional for `substring',
 `substring/copy', `substring/read-only', and `substring/shared` are now
 optional, defaulting to zero and the length of the string respectively,
 as with many SRFI-13 functions.
+
+** New `scm_t_idx' type and `SCM_ARRAY_RANK_MAX' for arrays in C
+
+`scm_t_idx' is a signed integer type of the same width as `size_t',
+used for array bounds, increments, indices and positions.  It replaces
+`ssize_t' in the fields of `scm_t_array_dim'; in
+`scm_array_handle_pos', `scm_array_handle_pos_1',
+`scm_array_handle_pos_2', `scm_array_handle_ref',
+`scm_array_handle_set', `scm_c_array_ref_1', `scm_c_array_ref_2',
+`scm_c_array_set_1_x' and `scm_c_array_set_2_x'; and in the increment
+out-parameter of `scm_vector_elements', `scm_vector_writable_elements',
+`scm_bitvector_elements', `scm_bitvector_writable_elements' and the
+SRFI-4 `scm_*vector_elements' and `scm_*vector_writable_elements'
+functions.  This is binary compatible.  Where `ssize_t' and `scm_t_idx'
+are different types of the same width, code passing a `ssize_t *' as
+the increment out-parameter needs to be changed.
+
+`SCM_ARRAY_RANK_MAX' is the largest array rank, 16383.
 
 ** `scm_dynwind_deref_free' has been added to free a pointer indirectly
 
@@ -292,6 +328,15 @@ the pointer if decoding failed.
 ** `scm_strndup' now only copies up to strlen(str) when `n' is greater
 
 Previously it would always copy `n' bytes.
+
+** Arrays print correctly at positions beyond 2^31
+
+** `scm_array_handle_ref' and `scm_array_handle_set' check positions
+
+Positions past the end of the backing store now raise an `out-of-range'
+error for every element type.  Previously a large position into a
+typed bytevector could silently reach another element, and one into a
+complex-valued vector aborted the process.
 
 * Documentation updates
 
