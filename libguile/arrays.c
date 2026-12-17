@@ -1190,7 +1190,7 @@ SCM_DEFINE (scm_list_to_array, "list->array", 2, 0, 0,
  */
 
 static int
-scm_i_print_array_dimension (scm_t_array_handle *h, int dim, int pos,
+scm_i_print_array_dimension (scm_t_array_handle *h, int dim, scm_t_idx pos,
                              SCM port, scm_print_state *pstate)
 {
   if (dim == h->ndims)
