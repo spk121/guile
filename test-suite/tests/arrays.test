@@ -270,6 +270,36 @@
 ;;;
 
 ;;;
+;;; shared array descriptors
+;;;
+
+(with-test-prefix "shared array descriptors"
+
+  (pass-if-exception "span wraps around" exception:mapping-out-of-range
+    ;; Without a check, (extent - 1) * increment is 2^w and wraps to 0.
+    (make-shared-array (make-vector 10) (lambda (i) (list (if (= i 0) 0 4)))
+                       (list 0 (expt 2 (- (* 8 (sizeof size_t)) 2)))))
+
+  (pass-if-exception "broadcast count above maximum"
+      exception:mapping-out-of-range
+    (make-shared-array #(1) (lambda (i j) '(0)) idx-max 2))
+
+  (pass-if-equal "broadcast within maximum" #2((x x) (x x))
+    (make-shared-array #(x) (lambda (i j) '(0)) 2 2))
+
+  (pass-if-equal "empty array with long dimensions is valid"
+      (list 0 idx-max idx-max)
+    ;; Its increments must satisfy what transpose-array checks.
+    (array-dimensions
+     (transpose-array
+      (make-shared-array #(x) (lambda _ '(0)) idx-max idx-max 0)
+      2 1 0)))
+
+  (pass-if-equal "empty array keeps its increments" '(1 1)
+    (shared-array-increments
+     (make-shared-array #(a b c) (lambda (i j) (list i)) 3 0))))
+
+;;;
 ;;; element count
 ;;;
 

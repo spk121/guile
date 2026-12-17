@@ -153,6 +153,8 @@ SCM_INTERNAL SCM scm_i_make_array (int ndim);
 SCM_INTERNAL int scm_i_print_array (SCM array, SCM port, scm_print_state *pstate);
 SCM_INTERNAL SCM scm_i_shap2ra (SCM args);
 SCM_INTERNAL int64_t scm_i_array_set_row_major_incs (SCM ra, SCM bounds);
+SCM_INTERNAL int scm_i_array_descriptor_valid_p (SCM ra, int64_t *lo,
+                                                 int64_t *hi);
 
 SCM_INTERNAL void scm_init_arrays (void);
 
