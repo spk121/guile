@@ -166,6 +166,7 @@ INSTALL
 /test-suite/standalone/test-scm-values
 /test-suite/standalone/test-smob-mark
 /test-suite/standalone/test-smob-mark-race
+/test-suite/standalone/test-array-handle
 /test-suite/standalone/test-srfi-4
 
 /lib/sys/random.h
