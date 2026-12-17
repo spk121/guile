@@ -701,7 +701,8 @@ SCM_DEFINE (scm_array_slice_for_each, "array-slice-for-each", 2, 0, 1,
 {
   SCM xargs = args;
   int const N = scm_ilength (args);
-  int const frank = scm_to_int (frame_rank);
+  /* Validate before FRANK is used to size the pool below. */
+  int const frank = scm_to_signed_integer (frame_rank, 0, SCM_ARRAY_RANK_MAX);
   int ocd;
   ssize_t step;
   SCM dargs_ = SCM_EOL;

@@ -549,4 +549,20 @@
         o
         (make-shared-array (make-array 1. 0 1) (const '(0 0)) 0 3)
         (make-array 2. 0 3))
-      x)))
+      x))
+
+  ;; A negative frame rank used to size the scratch pool before being
+  ;; checked, shrinking it below what the array handles needed.
+  (pass-if "negative frame rank is rejected"
+    (let ((v #(1 2 3)))
+      (let loop ((i 0))
+        (or (= i 100)
+            (and (catch 'out-of-range
+                   (lambda ()
+                     (array-slice-for-each -50 (lambda x x) v v v v v v v v v v)
+                     #f)
+                   (const #t))
+                 (loop (1+ i)))))))
+
+  (pass-if-exception "frame rank above maximum" exception:out-of-range
+    (array-slice-for-each (expt 2 30) (lambda x x))))
