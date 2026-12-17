@@ -245,11 +245,11 @@ SCM_DEFINE (scm_array_in_bounds_p, "array-in-bounds?", 1, 0, 1,
 
   for (k = 0; k < ndim; k++)
     {
-      long ind;
+      int64_t ind;
 
       if (!scm_is_pair (args))
         SCM_WRONG_NUM_ARGS ();
-      ind = scm_to_long (SCM_CAR (args));
+      ind = scm_to_int64 (SCM_CAR (args));
       args = SCM_CDR (args);
 
       if (ind < s[k].lbnd || ind > s[k].ubnd)
@@ -382,19 +382,19 @@ SCM_DEFINE (scm_i_array_set_x, "array-set!", 2, 2, 1,
 
 
 static SCM
-array_to_list (scm_t_array_handle *h, size_t dim, unsigned long pos)
+array_to_list (scm_t_array_handle *h, size_t dim, int64_t pos)
 {
   if (dim == scm_array_handle_rank (h))
     return scm_array_handle_ref (h, pos);
   else
     {
       SCM res = SCM_EOL;
-      long inc;
+      int64_t inc;
       size_t i;
 
       i = h->dims[dim].ubnd - h->dims[dim].lbnd + 1;
       inc = h->dims[dim].inc;
-      pos += (i - 1) * inc;
+      pos += ((int64_t) i - 1) * inc;
 
       for (; i > 0; i--, pos -= inc)
         res = scm_cons (array_to_list (h, dim + 1, pos), res);
@@ -637,7 +637,7 @@ SCM_DEFINE (scm_make_shared_array, "make-shared-array", 2, 0, 1,
   SCM imap;
   size_t k;
   int64_t i;
-  long old_base, old_min, new_min, old_max, new_max;
+  int64_t old_base, old_min, new_min, old_max, new_max;
   scm_t_internal_array_dim *s;
 
   SCM_VALIDATE_REST_ARGUMENT (dims);
@@ -664,7 +664,7 @@ SCM_DEFINE (scm_make_shared_array, "make-shared-array", 2, 0, 1,
     {
       SCM_I_ARRAY_SET_V (ra, oldra);
       old_base = old_min = 0;
-      old_max = scm_c_array_length (oldra) - 1;
+      old_max = (int64_t) scm_c_array_length (oldra) - 1;
     }
 
   inds = SCM_EOL;
