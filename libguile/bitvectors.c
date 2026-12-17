@@ -220,7 +220,7 @@ scm_bitvector_elements (SCM vec,
 			scm_t_array_handle *h,
 			size_t *offp,
 			size_t *lenp,
-			ssize_t *incp)
+			scm_t_idx *incp)
 {
   scm_array_get_handle (vec, h);
   if (1 != scm_array_handle_rank (h))
@@ -244,7 +244,7 @@ scm_bitvector_writable_elements (SCM vec,
 				 scm_t_array_handle *h,
 				 size_t *offp,
 				 size_t *lenp,
-				 ssize_t *incp)
+				 scm_t_idx *incp)
 {
   const uint32_t *ret = scm_bitvector_elements (vec, h, offp, lenp, incp);
 
@@ -449,7 +449,7 @@ SCM_DEFINE (scm_bitvector_to_list, "bitvector->list", 1, 0, 0,
     {
       scm_t_array_handle handle;
       size_t off, len;
-      ssize_t inc;
+      scm_t_idx inc;
 
       scm_bitvector_elements (vec, &handle, &off, &len, &inc);
 
