@@ -301,11 +301,11 @@ scm_array_get_handle (SCM array, scm_t_array_handle *h)
     }
 }
 
-ssize_t
+int64_t
 scm_array_handle_pos (scm_t_array_handle *h, SCM indices)
 {
   scm_t_array_dim *s = scm_array_handle_dims (h);
-  ssize_t pos = 0, i;
+  int64_t pos = 0, i;
   size_t k = scm_array_handle_rank (h);
   
   while (k > 0 && scm_is_pair (indices))
@@ -323,18 +323,18 @@ scm_array_handle_pos (scm_t_array_handle *h, SCM indices)
 }
 
 static void
-check_array_index_bounds (scm_t_array_dim *dim, ssize_t idx)
+check_array_index_bounds (scm_t_array_dim *dim, int64_t idx)
 {
   if (idx < dim->lbnd || idx > dim->ubnd)
     scm_error (scm_out_of_range_key, NULL, "Value out of range ~S to ~S: ~S",
-               scm_list_3 (scm_from_ssize_t (dim->lbnd),
-                           scm_from_ssize_t (dim->ubnd),
-                           scm_from_ssize_t (idx)),
-               scm_list_1 (scm_from_ssize_t (idx)));
+               scm_list_3 (scm_from_int64 (dim->lbnd),
+                           scm_from_int64 (dim->ubnd),
+                           scm_from_int64 (idx)),
+               scm_list_1 (scm_from_int64 (idx)));
 }
 
-ssize_t
-scm_array_handle_pos_1 (scm_t_array_handle *h, ssize_t idx0)
+int64_t
+scm_array_handle_pos_1 (scm_t_array_handle *h, int64_t idx0)
 {
   scm_t_array_dim *dim = scm_array_handle_dims (h);
 
@@ -347,8 +347,8 @@ scm_array_handle_pos_1 (scm_t_array_handle *h, ssize_t idx0)
   return (idx0 - dim[0].lbnd) * dim[0].inc;
 }
 
-ssize_t
-scm_array_handle_pos_2 (scm_t_array_handle *h, ssize_t idx0, ssize_t idx1)
+int64_t
+scm_array_handle_pos_2 (scm_t_array_handle *h, int64_t idx0, int64_t idx1)
 {
   scm_t_array_dim *dim = scm_array_handle_dims (h);
 
