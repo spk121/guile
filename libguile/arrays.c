@@ -268,7 +268,7 @@ SCM_DEFINE (scm_array_in_bounds_p, "array-in-bounds?", 1, 0, 1,
 
 
 SCM
-scm_c_array_ref_1 (SCM array, ssize_t idx0)
+scm_c_array_ref_1 (SCM array, scm_t_idx idx0)
 {
   scm_t_array_handle handle;
   SCM res;
@@ -281,7 +281,7 @@ scm_c_array_ref_1 (SCM array, ssize_t idx0)
 
 
 SCM
-scm_c_array_ref_2 (SCM array, ssize_t idx0, ssize_t idx1)
+scm_c_array_ref_2 (SCM array, scm_t_idx idx0, scm_t_idx idx1)
 {
   scm_t_array_handle handle;
   SCM res;
@@ -307,7 +307,7 @@ scm_array_ref (SCM v, SCM args)
 
 
 void
-scm_c_array_set_1_x (SCM array, SCM obj, ssize_t idx0)
+scm_c_array_set_1_x (SCM array, SCM obj, scm_t_idx idx0)
 {
   scm_t_array_handle handle;
 
@@ -319,7 +319,7 @@ scm_c_array_set_1_x (SCM array, SCM obj, ssize_t idx0)
 
 
 void
-scm_c_array_set_2_x (SCM array, SCM obj, ssize_t idx0, ssize_t idx1)
+scm_c_array_set_2_x (SCM array, SCM obj, scm_t_idx idx0, scm_t_idx idx1)
 {
   scm_t_array_handle handle;
 
@@ -351,9 +351,9 @@ SCM_DEFINE (scm_i_array_ref, "array-ref", 1, 2, 1,
   if (SCM_UNBNDP (idx0))
     return scm_array_ref (v, SCM_EOL);
   else if (SCM_UNBNDP (idx1))
-    return scm_c_array_ref_1 (v, scm_to_ssize_t (idx0));
+    return scm_c_array_ref_1 (v, scm_to_idx (idx0));
   else if (scm_is_null (idxN))
-    return scm_c_array_ref_2 (v, scm_to_ssize_t (idx0), scm_to_ssize_t (idx1));
+    return scm_c_array_ref_2 (v, scm_to_idx (idx0), scm_to_idx (idx1));
   else
     return scm_array_ref (v, scm_cons (idx0, scm_cons (idx1, idxN)));
 }
@@ -369,9 +369,9 @@ SCM_DEFINE (scm_i_array_set_x, "array-set!", 2, 2, 1,
   if (SCM_UNBNDP (idx0))
     scm_array_set_x (v, obj, SCM_EOL);
   else if (SCM_UNBNDP (idx1))
-    scm_c_array_set_1_x (v, obj, scm_to_ssize_t (idx0));
+    scm_c_array_set_1_x (v, obj, scm_to_idx (idx0));
   else if (scm_is_null (idxN))
-    scm_c_array_set_2_x (v, obj, scm_to_ssize_t (idx0), scm_to_ssize_t (idx1));
+    scm_c_array_set_2_x (v, obj, scm_to_idx (idx0), scm_to_idx (idx1));
   else
     scm_array_set_x (v, obj, scm_cons (idx0, scm_cons (idx1, idxN)));
 
