@@ -598,7 +598,7 @@ scm_from_contiguous_typed_array (SCM type, SCM bounds, const void *bytes,
 #define FUNC_NAME "scm_from_contiguous_typed_array"
 {
   size_t k, rlen = 1;
-  scm_t_array_dim *s;
+  scm_t_internal_array_dim *s;
   SCM ra;
   scm_t_array_handle h;
   void *elts;

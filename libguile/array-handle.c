@@ -30,6 +30,7 @@
 #include "boolean.h"
 #include "bitvectors.h"
 #include "bytevectors.h"
+#include "gc.h"
 #include "list.h"
 #include "numbers.h"
 #include "pairs.h"
@@ -183,6 +184,33 @@ bitvector_set_x (SCM bv, size_t idx, SCM val)
     scm_c_bitvector_clear_bit_x (bv, idx);
 }
 
+/* Return the dimensions of the array object ARRAY in the form that an
+   array handle exposes.  */
+static scm_t_array_dim *
+array_handle_dims (SCM array)
+{
+#if SCM_SIZEOF_SIZE_T == 4
+  /* The dimensions are stored with 32-bit fields, so the handle gets a
+     copy with 64-bit fields.  The handle is expected to live on the
+     stack, which keeps the copy alive.  */
+  size_t ndims = SCM_I_ARRAY_NDIM (array);
+  scm_t_internal_array_dim_32 *stored = SCM_I_ARRAY_DIMS (array);
+  scm_t_array_dim *dims =
+    scm_gc_malloc_pointerless (ndims * sizeof (scm_t_array_dim),
+                               "array handle dimensions");
+
+  for (size_t k = 0; k < ndims; k++)
+    {
+      dims[k].lbnd = stored[k].lbnd;
+      dims[k].ubnd = stored[k].ubnd;
+      dims[k].inc = stored[k].inc;
+    }
+  return dims;
+#else
+  return SCM_I_ARRAY_DIMS (array);
+#endif
+}
+
 void
 scm_array_get_handle (SCM array, scm_t_array_handle *h)
 {
@@ -266,7 +294,7 @@ scm_array_get_handle (SCM array, scm_t_array_handle *h)
       h->array = array;
       h->base = SCM_I_ARRAY_BASE (array);
       h->ndims = SCM_I_ARRAY_NDIM (array);
-      h->dims = SCM_I_ARRAY_DIMS (array);
+      h->dims = array_handle_dims (array);
       break;
     default:
       scm_wrong_type_arg_msg (NULL, 0, array, "array");

@@ -27,6 +27,7 @@
 #include <stdio.h>
 #include <errno.h>
 #include <string.h>
+#include <verify.h>
 
 #include "array-map.h"
 #include "bitvectors.h"
@@ -59,6 +60,10 @@ SCM_INTERNAL SCM scm_i_array_ref (SCM v,
                                   SCM idx0, SCM idx1, SCM idxN);
 SCM_INTERNAL SCM scm_i_array_set_x (SCM v, SCM obj,
                                     SCM idx0, SCM idx1, SCM idxN);
+
+/* Each dimension of an array occupies three words of the array
+   object.  */
+verify (sizeof (scm_t_internal_array_dim) == 3 * sizeof (scm_t_bits));
 
 
 int
@@ -480,7 +485,7 @@ SCM_DEFINE (scm_shared_array_increments, "shared-array-increments", 1, 0, 0,
     {
       size_t k = SCM_I_ARRAY_NDIM (ra);
       SCM res = SCM_EOL;
-      scm_t_array_dim *dims = SCM_I_ARRAY_DIMS (ra);
+      scm_t_internal_array_dim *dims = SCM_I_ARRAY_DIMS (ra);
       while (k--)
         res = scm_cons (scm_from_ssize_t (dims[k].inc), res);
       return res;
@@ -520,7 +525,7 @@ scm_i_make_array (int ndim)
 SCM
 scm_i_shap2ra (SCM args)
 {
-  scm_t_array_dim *s;
+  scm_t_internal_array_dim *s;
   ssize_t ndim = scm_ilength (args);
   if (ndim < 0)
     scm_misc_error (NULL, "bad array bounds ~a", scm_list_1 (args));
@@ -566,7 +571,7 @@ SCM_DEFINE (scm_make_typed_array, "make-typed-array", 2, 0, 1,
 #define FUNC_NAME s_scm_make_typed_array
 {
   size_t k, rlen = 1;
-  scm_t_array_dim *s;
+  scm_t_internal_array_dim *s;
   SCM ra;
 
   ra = scm_i_shap2ra (bounds);
@@ -631,7 +636,7 @@ SCM_DEFINE (scm_make_shared_array, "make-shared-array", 2, 0, 1,
   size_t k;
   ssize_t i;
   long old_base, old_min, new_min, old_max, new_max;
-  scm_t_array_dim *s;
+  scm_t_internal_array_dim *s;
 
   SCM_VALIDATE_REST_ARGUMENT (dims);
   SCM_VALIDATE_PROC (2, mapfunc);
@@ -643,14 +648,14 @@ SCM_DEFINE (scm_make_shared_array, "make-shared-array", 2, 0, 1,
     {
       SCM_I_ARRAY_SET_V (ra, SCM_I_ARRAY_V (oldra));
       old_base = old_min = old_max = SCM_I_ARRAY_BASE (oldra);
-      s = scm_array_handle_dims (&old_handle);
+      scm_t_array_dim *old_s = scm_array_handle_dims (&old_handle);
       k = scm_array_handle_rank (&old_handle);
       while (k--)
         {
-          if (s[k].inc > 0)
-            old_max += (s[k].ubnd - s[k].lbnd) * s[k].inc;
+          if (old_s[k].inc > 0)
+            old_max += (old_s[k].ubnd - old_s[k].lbnd) * old_s[k].inc;
           else
-            old_min += (s[k].ubnd - s[k].lbnd) * s[k].inc;
+            old_min += (old_s[k].ubnd - old_s[k].lbnd) * old_s[k].inc;
         }
     }
   else
@@ -750,7 +755,7 @@ array_from_get_o (scm_t_array_handle *handle, size_t k, scm_t_array_dim *s, ssiz
       *o = scm_i_make_array (k);
       SCM_I_ARRAY_SET_V (*o, handle->vector);
       SCM_I_ARRAY_SET_BASE (*o, pos + handle->base);
-      scm_t_array_dim * os = SCM_I_ARRAY_DIMS (*o);
+      scm_t_internal_array_dim * os = SCM_I_ARRAY_DIMS (*o);
       for (; k>0; --k, ++s, ++os)
         {
           os->ubnd = s->ubnd;
@@ -928,7 +933,7 @@ SCM_DEFINE (scm_transpose_array, "transpose-array", 1, 0, 1,
 #define FUNC_NAME s_scm_transpose_array
 {
   SCM res, vargs;
-  scm_t_array_dim *s, *r;
+  scm_t_internal_array_dim *s, *r;
   int ndim, i, k;
 
   SCM_VALIDATE_REST_ARGUMENT (args);
@@ -1022,7 +1027,7 @@ SCM_DEFINE (scm_array_contents, "array-contents", 1, 1, 0,
     {
       SCM v;
       size_t ndim = SCM_I_ARRAY_NDIM (ra);
-      scm_t_array_dim *s = SCM_I_ARRAY_DIMS (ra);
+      scm_t_internal_array_dim *s = SCM_I_ARRAY_DIMS (ra);
       size_t k = ndim;
       size_t len = 1;
 

@@ -671,7 +671,8 @@ scm_i_array_rebase (SCM a, size_t base)
     SCM_I_ARRAY_SET_V (b, SCM_I_ARRAY_V (a));
 /* FIXME do check base */
     SCM_I_ARRAY_SET_BASE (b, base);
-    memcpy (SCM_I_ARRAY_DIMS (b), SCM_I_ARRAY_DIMS (a), sizeof (scm_t_array_dim)*ndim);
+    memcpy (SCM_I_ARRAY_DIMS (b), SCM_I_ARRAY_DIMS (a),
+            sizeof (scm_t_internal_array_dim)*ndim);
     return b;
 }
 
@@ -707,7 +708,7 @@ SCM_DEFINE (scm_array_slice_for_each, "array-slice-for-each", 2, 0, 1,
   ssize_t step;
   SCM dargs_ = SCM_EOL;
   char const * msg;
-  scm_t_array_dim * ais;
+  scm_t_internal_array_dim * ais;
   int n, k;
   ssize_t z;
 
@@ -813,7 +814,9 @@ SCM_DEFINE (scm_array_slice_for_each, "array-slice-for-each", 2, 0, 1,
       ais = SCM_I_ARRAY_DIMS(ai[n]);
       for (k=frank; k!=rank[n]; ++k)
         {
-          ais[k-frank] = as[n][k];
+          ais[k-frank].lbnd = as[n][k].lbnd;
+          ais[k-frank].ubnd = as[n][k].ubnd;
+          ais[k-frank].inc = as[n][k].inc;
         }
     }
   /* prepare rest list for callee. */

@@ -105,18 +105,38 @@ SCM_API SCM scm_array_to_list (SCM v);
 
 typedef struct scm_t_array_dim
 {
-  ssize_t lbnd;
-  ssize_t ubnd;
-  ssize_t inc;
+  int64_t lbnd;
+  int64_t ubnd;
+  int64_t inc;
 } scm_t_array_dim;
 
 /* internal. */
+
+/* An array object stores three words for each of its dimensions.  Where
+   a word is 64 bits wide, they are a scm_t_array_dim.  Where a word is
+   32 bits wide, the three fields are stored as int32_t instead, which
+   can hold any value up to SCM_ARRAY_INDEX_MAX in magnitude.  Assigning
+   an int64_t to such a field discards its upper bits, so code that
+   stores a bound or an increment must first make sure that it is within
+   SCM_ARRAY_INDEX_MAX.  */
+#if SCM_SIZEOF_SIZE_T == 4
+typedef struct scm_t_internal_array_dim_32
+{
+  int32_t lbnd;
+  int32_t ubnd;
+  int32_t inc;
+} scm_t_internal_array_dim_32;
+typedef scm_t_internal_array_dim_32 scm_t_internal_array_dim;
+#else
+typedef scm_t_array_dim scm_t_internal_array_dim;
+#endif
 
 #define SCM_I_ARRAYP(a)	    SCM_TYP16_PREDICATE (scm_tc7_array, a)
 #define SCM_I_ARRAY_NDIM(x)  ((size_t) (SCM_CELL_WORD_0 (x)>>17))
 #define SCM_I_ARRAY_V(a)    SCM_CELL_OBJECT_1 (a)
 #define SCM_I_ARRAY_BASE(a) ((size_t) SCM_CELL_WORD_2 (a))
-#define SCM_I_ARRAY_DIMS(a) ((scm_t_array_dim *) SCM_CELL_OBJECT_LOC (a, 3))
+#define SCM_I_ARRAY_DIMS(a) \
+  ((scm_t_internal_array_dim *) SCM_CELL_OBJECT_LOC (a, 3))
 #define SCM_I_ARRAY_SET_V(a, v)       SCM_SET_CELL_OBJECT_1(a, v)
 #define SCM_I_ARRAY_SET_BASE(a, base) SCM_SET_CELL_WORD_2(a, base)
 
