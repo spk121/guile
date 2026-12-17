@@ -27,6 +27,7 @@
 #include <stdio.h>
 #include <errno.h>
 #include <string.h>
+#include <intprops.h>
 #include <verify.h>
 
 #include "array-map.h"
@@ -552,15 +553,29 @@ scm_i_shap2ra (SCM args)
         {
           if (!scm_is_pair (spec) || !scm_is_integer (SCM_CAR (spec)))
             scm_misc_error (NULL, "bad array bound ~a", scm_list_1 (spec));
-          s->lbnd = scm_to_int64 (SCM_CAR (spec));
           SCM rest = SCM_CDR (spec);
           if (!scm_is_pair (rest)
               || !scm_is_integer (SCM_CAR (rest))
               || !scm_is_null (SCM_CDR (rest)))
             scm_misc_error (NULL, "bad array bound ~a", scm_list_1 (spec));
-          s->ubnd = scm_to_int64 (SCM_CAR (rest));
-          if (s->ubnd - s->lbnd < -1)
+          /* Keep -lbnd, ubnd + 1 and inclusive loops up to ubnd
+             representable.  */
+          s->lbnd = scm_to_signed_integer (SCM_CAR (spec),
+                                           -SCM_ARRAY_INDEX_MAX,
+                                           SCM_ARRAY_INDEX_MAX - 1);
+          s->ubnd = scm_to_signed_integer (SCM_CAR (rest),
+                                           -SCM_ARRAY_INDEX_MAX,
+                                           SCM_ARRAY_INDEX_MAX - 1);
+          if (s->ubnd < s->lbnd - 1)
             scm_misc_error (NULL, "bad array bound ~a", scm_list_1 (spec));
+          /* The extent, ubnd - lbnd + 1, must not exceed
+             SCM_ARRAY_INDEX_MAX.  */
+          int64_t span;
+          if (INT_SUBTRACT_WRAPV (s->ubnd, s->lbnd, &span)
+              || span > SCM_ARRAY_INDEX_MAX - 1)
+            scm_error (scm_out_of_range_key, NULL,
+                       "Array dimension out of range: ~S",
+                       scm_list_1 (spec), scm_list_1 (spec));
         }
       s->inc = 1;
     }

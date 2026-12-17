@@ -19,6 +19,7 @@
 
 (define-module (test-suite test-arrays)
   #:use-module ((system base compile) #:select (compile))
+  #:use-module ((system foreign) #:select (sizeof size_t))
   #:use-module (test-suite lib)
   #:use-module (srfi srfi-4)
   #:use-module (srfi srfi-4 gnu))
@@ -42,6 +43,11 @@
 
 (define exception:mapping-out-of-range
   (cons 'misc-error "^mapping out of range"))  ;; per scm_make_shared_array
+(define exception:bad-array-bound
+  (cons 'misc-error "^bad array bound"))  ;; per scm_i_shap2ra
+
+;; SCM_ARRAY_INDEX_MAX: array bounds lie in [-idx-max, idx-max - 1].
+(define idx-max (1- (expt 2 (1- (* 8 (sizeof size_t))))))
 
 ;;;
 ;;; array?
@@ -224,6 +230,40 @@
 
   (pass-if "#0(...)"
     (array-equal? #0(99) (make-array 99))))
+
+;;;
+;;; array bounds
+;;;
+
+(with-test-prefix "array bounds"
+
+  (pass-if-equal "lowest and highest permitted bounds"
+      `((,(- idx-max) ,(- idx-max)) (,(- idx-max 1) ,(- idx-max 1)))
+    (array-shape (make-array 0 (list (- idx-max) (- idx-max))
+                               (list (- idx-max 1) (- idx-max 1)))))
+
+  (pass-if-exception "lower bound below minimum" exception:out-of-range
+    (make-array 0 (list (- -1 idx-max) 0)))
+
+  (pass-if-exception "upper bound above maximum" exception:out-of-range
+    (make-array 0 (list 0 idx-max)))
+
+  ;; Used to be accepted with an empty backing vector.
+  (pass-if-exception "full range" exception:out-of-range
+    (make-array 0 (list (- -1 idx-max) idx-max)))
+
+  (pass-if-exception "extent above maximum" exception:out-of-range
+    (make-shared-array #(1) (lambda (i) '(0)) (list (- idx-max) 0)))
+
+  (pass-if-equal "largest extent"
+      idx-max
+    (array-length (make-shared-array #(1) (lambda (i) '(0))
+                                     (list (- idx-max) -1))))
+
+  ;; Used to return an empty array.
+  (pass-if-exception "upper bound far below lower bound"
+      exception:bad-array-bound
+    (make-shared-array #(1) (lambda (i) '(0)) (list 5 (- idx-max)))))
 
 ;;;
 ;;; maximum rank
