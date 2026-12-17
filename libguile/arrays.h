@@ -37,6 +37,11 @@
                 v, pos, FUNC_NAME); \
   } while (0)
 
+/* The largest permitted array rank.  The rank is stored from bit 17 of
+   an array's first word (see SCM_I_ARRAY_NDIM); this limit keeps the
+   top bit of that word clear even when it is 32 bits wide.  */
+#define SCM_ARRAY_RANK_MAX 16383
+
 /** Arrays */
 
 SCM_API SCM scm_make_array (SCM fill, SCM bounds);

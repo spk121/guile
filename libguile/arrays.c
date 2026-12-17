@@ -493,9 +493,21 @@ SCM_DEFINE (scm_shared_array_increments, "shared-array-increments", 1, 0, 0,
 #undef FUNC_NAME
 
 
+static void
+array_rank_out_of_range (const char *subr, SCM rank)
+{
+  scm_error (scm_out_of_range_key, subr,
+             "Array rank out of range: ~S (maximum is ~S)",
+             scm_list_2 (rank, scm_from_int (SCM_ARRAY_RANK_MAX)),
+             scm_list_1 (rank));
+}
+
 SCM
 scm_i_make_array (int ndim)
 {
+  if (ndim < 0 || ndim > SCM_ARRAY_RANK_MAX)
+    array_rank_out_of_range (NULL, scm_from_int (ndim));
+
   SCM ra = scm_i_raw_array (ndim);
   SCM_I_ARRAY_SET_V (ra, SCM_BOOL_F);
   SCM_I_ARRAY_SET_BASE (ra, 0);
@@ -509,11 +521,13 @@ SCM
 scm_i_shap2ra (SCM args)
 {
   scm_t_array_dim *s;
-  int ndim = scm_ilength (args);
+  ssize_t ndim = scm_ilength (args);
   if (ndim < 0)
     scm_misc_error (NULL, "bad array bounds ~a", scm_list_1 (args));
+  if (ndim > SCM_ARRAY_RANK_MAX)
+    array_rank_out_of_range (NULL, scm_from_ssize_t (ndim));
 
-  SCM ra = scm_i_make_array (ndim);
+  SCM ra = scm_i_make_array ((int) ndim);
   SCM_I_ARRAY_SET_BASE (ra, 0);
   s = SCM_I_ARRAY_DIMS (ra);
   for (; !scm_is_null (args); s++, args = SCM_CDR (args))
@@ -1112,6 +1126,8 @@ SCM_DEFINE (scm_list_to_typed_array, "list->typed-array", 3, 0, 0,
   if (scm_is_integer (shape))
     {
       size_t k = scm_to_size_t (shape);
+      if (k > SCM_ARRAY_RANK_MAX)
+        array_rank_out_of_range (FUNC_NAME, shape);
       shape = SCM_EOL;
       while (k-- > 0)
         {

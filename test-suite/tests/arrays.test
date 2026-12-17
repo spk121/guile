@@ -226,6 +226,32 @@
     (array-equal? #0(99) (make-array 99))))
 
 ;;;
+;;; maximum rank
+;;;
+
+(with-test-prefix "maximum rank"
+
+  (define max-rank 16383)               ; SCM_ARRAY_RANK_MAX
+
+  (pass-if "make-array at maximum"
+    (= max-rank (array-rank (apply make-array 0 (make-list max-rank 1)))))
+
+  (pass-if-exception "make-array above maximum" exception:out-of-range
+    (apply make-array 0 (make-list (1+ max-rank) 1)))
+
+  (pass-if-exception "make-shared-array above maximum" exception:out-of-range
+    (apply make-shared-array #(1) (lambda _ '(0)) (make-list (1+ max-rank) 1)))
+
+  (pass-if "list->array at maximum"
+    (= max-rank (array-rank (list->array max-rank '()))))
+
+  (pass-if-exception "list->array above maximum" exception:out-of-range
+    (list->array (1+ max-rank) '()))
+
+  (pass-if-exception "reader above maximum" exception:out-of-range
+    (call-with-input-string "#16384()" read)))
+
+;;;
 ;;; make-shared-array
 ;;;
 
