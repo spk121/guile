@@ -951,9 +951,11 @@ SCM_DEFINE (scm_transpose_array, "transpose-array", 1, 0, 1,
       res = scm_i_make_array (ndim);
       SCM_I_ARRAY_SET_V (res, SCM_I_ARRAY_V (ra));
       SCM_I_ARRAY_SET_BASE (res, SCM_I_ARRAY_BASE (ra));
+      /* Mark the dimensions of RES as unset with ubnd < lbnd - 1, which
+         no valid dimension has; an empty one has ubnd == lbnd - 1.  */
       for (k = ndim; k--;)
         {
-          SCM_I_ARRAY_DIMS (res)[k].lbnd = 0;
+          SCM_I_ARRAY_DIMS (res)[k].lbnd = 1;
           SCM_I_ARRAY_DIMS (res)[k].ubnd = -1;
         }
       for (k = SCM_I_ARRAY_NDIM (ra); k--;)
@@ -961,7 +963,7 @@ SCM_DEFINE (scm_transpose_array, "transpose-array", 1, 0, 1,
           i = scm_to_int (SCM_SIMPLE_VECTOR_REF (vargs, k));
           s = &(SCM_I_ARRAY_DIMS (ra)[k]);
           r = &(SCM_I_ARRAY_DIMS (res)[i]);
-          if (r->ubnd < r->lbnd)
+          if (r->ubnd < r->lbnd - 1)
             {
               r->lbnd = s->lbnd;
               r->ubnd = s->ubnd;
@@ -978,6 +980,8 @@ SCM_DEFINE (scm_transpose_array, "transpose-array", 1, 0, 1,
                   r->lbnd = s->lbnd;
                 }
               r->inc += s->inc;
+              if (r->ubnd < r->lbnd)
+                r->ubnd = r->lbnd - 1;
             }
         }
       if (ndim > 0)

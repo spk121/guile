@@ -634,7 +634,17 @@
       (and (array-equal? b #3(((0 4 8) (12 16 20)) ((1 5 9) (13 17 21))
                               ((2 6 10) (14 18 22)) ((3 7 11) (15 19 23))))
            (eq? (shared-array-root a)
-                (shared-array-root b))))))
+                (shared-array-root b)))))
+
+  (pass-if-equal "diagonal of three dimensions" #(a h)
+    (transpose-array #3(((a b) (c d)) ((e f) (g h))) 0 0 0))
+
+  (pass-if-equal "empty diagonal" '((10 9))
+    (array-shape (transpose-array #2@0@10((a b) (c d)) 0 0)))
+
+  (pass-if-equal "empty diagonal of three dimensions" '((10 9))
+    (array-shape (transpose-array #3@0@10@0(((a b) (c d)) ((e f) (g h)))
+                                  0 0 0))))
 
 ;;;
 ;;; array->list
