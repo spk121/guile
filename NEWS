@@ -293,6 +293,37 @@ the pointer if decoding failed.
 
 Previously it would always copy `n' bytes.
 
+** `array-slice', `array-cell-ref' and `array-cell-set!' check their indices
+
+In 3.0.11 they accepted out-of-range indices: `array-cell-ref' returned
+the whole array and `array-cell-set!' overwrote it.
+
+** Fix `transpose-array' diagonals
+
+Taking the diagonal of axes with different lower bounds returned the
+wrong elements; for example the diagonal of #2@0@1((a b) (c d)) was #(a)
+rather than #(c).  An empty diagonal of three or more axes could return
+an array addressing memory outside its storage.
+
+** `array-contents' no longer returns the root of a broadcast array
+
+The contents of a 2x2 array repeating the first element of #(a b c d)
+were #(a b c d) rather than #(a a a a).  `array-contents' also
+recognizes more contiguous arrays, such as transposes with axes of
+extent 1.
+
+** `uniform-array->bytevector' no longer aborts on arrays at an offset
+
+Previously, converting a contiguous array that did not start at the
+beginning of its storage failed an assertion and aborted the process.
+
+** `scm_bitvector_elements' and `scm_vector_elements' accept NULL outputs
+
+Each out-parameter may now be NULL.  Previously `scm_bitvector_elements'
+left the length and increment unset when the offset pointer was NULL,
+and `scm_vector_elements' required the increment pointer whenever the
+length pointer was given.
+
 * Documentation updates
 
 ** Document applicable structs
