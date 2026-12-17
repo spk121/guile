@@ -27,6 +27,7 @@
 #include <stdio.h>
 #include <errno.h>
 #include <string.h>
+#include <verify.h>
 
 #include "array-map.h"
 #include "bitvectors.h"
@@ -59,6 +60,9 @@ SCM_INTERNAL SCM scm_i_array_ref (SCM v,
                                   SCM idx0, SCM idx1, SCM idxN);
 SCM_INTERNAL SCM scm_i_array_set_x (SCM v, SCM obj,
                                     SCM idx0, SCM idx1, SCM idxN);
+
+/* Offsets must be able to reach any element of a backing store.  */
+verify (sizeof (scm_t_idx) == sizeof (size_t));
 
 
 int
