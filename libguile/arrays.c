@@ -1124,17 +1124,17 @@ SCM_DEFINE (scm_array_contents, "array-contents", 1, 1, 0,
       size_t ndim = SCM_I_ARRAY_NDIM (ra);
       scm_t_array_dim *s = SCM_I_ARRAY_DIMS (ra);
       size_t k = ndim;
-      size_t len = 1;
+      scm_t_idx len = 1, inc;
 
       if (k)
         {
           scm_t_idx last_inc = s[k - 1].inc;
+          /* An array whose element count or increments overflow is not
+             contiguous.  */
           while (k--)
-            {
-              if (len*last_inc != s[k].inc)
-                return SCM_BOOL_F;
-              len *= (s[k].ubnd - s[k].lbnd + 1);
-            }
+            if (INT_MULTIPLY_WRAPV (len, last_inc, &inc) || inc != s[k].inc
+                || INT_MULTIPLY_WRAPV (len, s[k].ubnd - s[k].lbnd + 1, &len))
+              return SCM_BOOL_F;
         }
 
       if (!SCM_UNBNDP (strict) && scm_is_true (strict))
@@ -1142,14 +1142,14 @@ SCM_DEFINE (scm_array_contents, "array-contents", 1, 1, 0,
           if (ndim && (1 != s[ndim - 1].inc))
             return SCM_BOOL_F;
           if (scm_is_bitvector (SCM_I_ARRAY_V (ra))
-              && (len != scm_c_bitvector_length (SCM_I_ARRAY_V (ra)) ||
+              && ((size_t) len != scm_c_bitvector_length (SCM_I_ARRAY_V (ra)) ||
                   SCM_I_ARRAY_BASE (ra) % SCM_LONG_BIT ||
                   len % SCM_LONG_BIT))
             return SCM_BOOL_F;
         }
 
       v = SCM_I_ARRAY_V (ra);
-      if ((len == scm_c_array_length (v)) && (0 == SCM_I_ARRAY_BASE (ra)))
+      if (((size_t) len == scm_c_array_length (v)) && (0 == SCM_I_ARRAY_BASE (ra)))
         return v;
       else
         {
