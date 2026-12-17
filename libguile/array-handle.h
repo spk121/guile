@@ -68,6 +68,8 @@ typedef struct scm_t_array_handle {
   size_t base;
   size_t ndims; /* ndims == the rank of the array */
   scm_t_array_dim *dims;
+  /* The dimension of the backing store: its length is dim0.ubnd + 1.
+     For a vector, DIMS points here.  */
   scm_t_array_dim dim0;
   scm_t_array_element_type element_type;
   const void *elements;
@@ -98,24 +100,31 @@ SCM_INLINE void scm_array_handle_set (scm_t_array_handle *h, int64_t pos, SCM va
 #if SCM_CAN_INLINE || defined SCM_INLINE_C_IMPLEMENTING_INLINES
 /* Either inlining, or being included from inline.c.  */
 
+/* P must be within SCM_ARRAY_INDEX_MAX of zero, or converting it to
+   size_t would discard its upper bits.  The position POS = BASE + P
+   must not wrap around, in either direction, and must lie within the
+   backing store.  */
+#define SCM_I_ARRAY_HANDLE_POS_INVALID_P(h, p, pos)                     \
+  ((p) < -SCM_ARRAY_INDEX_MAX - 1 || (p) > SCM_ARRAY_INDEX_MAX          \
+   || ((p) < 0 ? (pos) > (h)->base : (pos) < (h)->base)                 \
+   || (pos) >= (size_t) (h)->dim0.ubnd + 1)
+
 SCM_INLINE_IMPLEMENTATION SCM
 scm_array_handle_ref (scm_t_array_handle *h, int64_t p)
 {
-  if (SCM_UNLIKELY (p < 0 && ((size_t)-p) > h->base))
-    /* catch overflow */
+  size_t pos = h->base + (size_t) p;
+  if (SCM_UNLIKELY (SCM_I_ARRAY_HANDLE_POS_INVALID_P (h, p, pos)))
     scm_out_of_range (NULL, scm_from_int64 (p));
-  /* perhaps should catch overflow here too */
-  return h->vref (h->vector, h->base + (size_t) p);
+  return h->vref (h->vector, pos);
 }
 
 SCM_INLINE_IMPLEMENTATION void
 scm_array_handle_set (scm_t_array_handle *h, int64_t p, SCM v)
 {
-  if (SCM_UNLIKELY (p < 0 && ((size_t)-p) > h->base))
-    /* catch overflow */
+  size_t pos = h->base + (size_t) p;
+  if (SCM_UNLIKELY (SCM_I_ARRAY_HANDLE_POS_INVALID_P (h, p, pos)))
     scm_out_of_range (NULL, scm_from_int64 (p));
-  /* perhaps should catch overflow here too */
-  h->vset (h->vector, h->base + (size_t) p, v);
+  h->vset (h->vector, pos, v);
 }
 
 #endif
