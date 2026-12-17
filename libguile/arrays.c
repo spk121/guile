@@ -1056,6 +1056,12 @@ SCM_DEFINE (scm_transpose_array, "transpose-array", 1, 0, 1,
       SCM_ASSERT_RANGE (SCM_ARG2, SCM_CAR (args), i == 0);
       return ra;
     default:
+      {
+        int64_t lo, hi;
+        /* The arithmetic below relies on RA being valid.  */
+        if (!scm_i_array_descriptor_valid_p (ra, &lo, &hi))
+          SCM_WRONG_TYPE_ARG (1, ra);
+      }
       vargs = scm_vector (args);
       if (SCM_SIMPLE_VECTOR_LENGTH (vargs) != SCM_I_ARRAY_NDIM (ra))
         SCM_WRONG_NUM_ARGS ();
@@ -1092,16 +1098,35 @@ SCM_DEFINE (scm_transpose_array, "transpose-array", 1, 0, 1,
             {
               if (r->ubnd > s->ubnd)
                 r->ubnd = s->ubnd;
+              /* While the diagonal is non-empty, the shift moves to one
+                 of RA's elements, so it cannot overflow.  When it is
+                 empty, the base is unused.  */
+              if (r->lbnd < s->lbnd && s->lbnd <= r->ubnd)
+                SCM_I_ARRAY_SET_BASE
+                  (res, (size_t) ((int64_t) SCM_I_ARRAY_BASE (res)
+                                  + (s->lbnd - r->lbnd) * r->inc));
               if (r->lbnd < s->lbnd)
-                {
-                  SCM_I_ARRAY_SET_BASE (res, SCM_I_ARRAY_BASE (res) + (s->lbnd - r->lbnd) * r->inc);
-                  r->lbnd = s->lbnd;
-                }
-              r->inc += s->inc;
+                r->lbnd = s->lbnd;
+              /* The sum is checked against the type of the stored
+                 increment.  It overflows only if a merged dimension has
+                 extent at most 1, which the diagonal then has too,
+                 leaving its increment unused.  */
+              if (INT_ADD_WRAPV (r->inc, s->inc, &r->inc))
+                r->inc = 0;
+              /* Keep an empty diagonal's extent computable.  */
+              if (r->ubnd < r->lbnd)
+                r->ubnd = r->lbnd - 1;
             }
         }
       if (ndim > 0)
         SCM_MISC_ERROR ("bad argument list", SCM_EOL);
+      /* The increment of a diagonal is a sum of increments, so RES is
+         not valid merely because RA is.  */
+      {
+        int64_t lo, hi;
+        if (!scm_i_array_descriptor_valid_p (res, &lo, &hi))
+          SCM_MISC_ERROR ("diagonal out of range", SCM_EOL);
+      }
       return res;
     }
 }
