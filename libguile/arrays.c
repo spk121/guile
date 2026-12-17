@@ -634,6 +634,52 @@ SCM_DEFINE (scm_make_array, "make-array", 1, 0, 1,
 #undef FUNC_NAME
 
 
+/* Return nonzero if the descriptor of the array RA is valid: every
+   bound lies in [-SCM_T_IDX_MAX, SCM_T_IDX_MAX - 1], the element count
+   and the sum of |(extent - 1) * inc| over all dimensions do not exceed
+   SCM_T_IDX_MAX and, unless RA is empty, every element lies within the
+   root vector.  Store in *LO and *HI the least and greatest root
+   positions that RA addresses, or 0 and -1 if RA is empty.  */
+int
+scm_i_array_descriptor_valid_p (SCM ra, scm_t_idx *lo, scm_t_idx *hi)
+{
+  scm_t_array_dim *s = SCM_I_ARRAY_DIMS (ra);
+  size_t k = SCM_I_ARRAY_NDIM (ra);
+  scm_t_idx count = 1, neg = 0, pos = 0, span, d;
+  int empty = 0, too_many = 0;
+
+  *lo = 0, *hi = -1;
+  while (k--)
+    {
+      if (s[k].lbnd < -SCM_T_IDX_MAX || s[k].ubnd > SCM_T_IDX_MAX - 1
+          || s[k].ubnd < s[k].lbnd - 1
+          || INT_SUBTRACT_WRAPV (s[k].ubnd, s[k].lbnd, &span)
+          || span > SCM_T_IDX_MAX - 1)
+        return 0;
+      if (span < 0)
+        empty = 1;
+      else if (INT_MULTIPLY_WRAPV (count, span + 1, &count))
+        too_many = 1;
+      if (span > 0
+          && (INT_MULTIPLY_WRAPV (span, s[k].inc, &d)
+              || (d < 0 ? INT_ADD_WRAPV (neg, d, &neg)
+                  : INT_ADD_WRAPV (pos, d, &pos))))
+        return 0;
+    }
+  if ((too_many && !empty) || INT_SUBTRACT_WRAPV (pos, neg, &d))
+    return 0;
+  if (empty)
+    return 1;
+  if (SCM_I_ARRAY_BASE (ra) > (size_t) SCM_T_IDX_MAX)
+    return 0;
+  d = SCM_I_ARRAY_BASE (ra);
+  if (d + neg < 0 || INT_ADD_WRAPV (d, pos, hi)
+      || (size_t) *hi >= scm_c_array_length (SCM_I_ARRAY_V (ra)))
+    return 0;
+  *lo = d + neg;
+  return 1;
+}
+
 SCM_DEFINE (scm_make_shared_array, "make-shared-array", 2, 0, 1,
             (SCM oldra, SCM mapfunc, SCM dims),
             "@code{make-shared-array} can be used to create shared subarrays\n"
@@ -659,7 +705,7 @@ SCM_DEFINE (scm_make_shared_array, "make-shared-array", 2, 0, 1,
   SCM inds, indptr;
   SCM imap;
   size_t k;
-  scm_t_idx i;
+  scm_t_idx i, span;
   scm_t_idx old_base, old_min, new_min, old_max, new_max;
   scm_t_array_dim *s;
 
@@ -672,15 +718,11 @@ SCM_DEFINE (scm_make_shared_array, "make-shared-array", 2, 0, 1,
   if (SCM_I_ARRAYP (oldra))
     {
       SCM_I_ARRAY_SET_V (ra, SCM_I_ARRAY_V (oldra));
-      old_base = old_min = old_max = SCM_I_ARRAY_BASE (oldra);
-      s = scm_array_handle_dims (&old_handle);
-      k = scm_array_handle_rank (&old_handle);
-      while (k--)
+      old_base = SCM_I_ARRAY_BASE (oldra);
+      if (!scm_i_array_descriptor_valid_p (oldra, &old_min, &old_max))
         {
-          if (s[k].inc > 0)
-            old_max += (s[k].ubnd - s[k].lbnd) * s[k].inc;
-          else
-            old_min += (s[k].ubnd - s[k].lbnd) * s[k].inc;
+          scm_array_handle_release (&old_handle);
+          SCM_WRONG_TYPE_ARG (1, oldra);
         }
     }
   else
@@ -697,6 +739,13 @@ SCM_DEFINE (scm_make_shared_array, "make-shared-array", 2, 0, 1,
       inds = scm_cons (scm_from_idx (s[k].lbnd), inds);
       if (s[k].ubnd < s[k].lbnd)
         {
+          /* RA is empty and keeps the increments of scm_i_shap2ra,
+             unless its other dimensions are so long that the span of
+             those would overflow.  Nothing is addressed through them,
+             so use 0 then.  */
+          if (!scm_i_array_descriptor_valid_p (ra, &new_min, &new_max))
+            for (k = SCM_I_ARRAY_NDIM (ra); k--;)
+              s[k].inc = 0;
           if (1 == SCM_I_ARRAY_NDIM (ra))
             ra = scm_make_generalized_vector (scm_array_type (ra),
                                               SCM_INUM0, SCM_UNDEFINED);
@@ -710,8 +759,7 @@ SCM_DEFINE (scm_make_shared_array, "make-shared-array", 2, 0, 1,
 
   imap = scm_apply_0 (mapfunc, scm_reverse (inds));
   i = scm_array_handle_pos (&old_handle, imap);
-  new_min = new_max = i + old_base;
-  SCM_I_ARRAY_SET_BASE (ra, new_min);
+  SCM_I_ARRAY_SET_BASE (ra, i + old_base);
   indptr = inds;
   k = SCM_I_ARRAY_NDIM (ra);
   while (k--)
@@ -722,20 +770,26 @@ SCM_DEFINE (scm_make_shared_array, "make-shared-array", 2, 0, 1,
           imap = scm_apply_0 (mapfunc, scm_reverse (inds));
           s[k].inc = scm_array_handle_pos (&old_handle, imap) - i;
           i += s[k].inc;
-          if (s[k].inc > 0)
-            new_max += (s[k].ubnd - s[k].lbnd) * s[k].inc;
-          else
-            new_min += (s[k].ubnd - s[k].lbnd) * s[k].inc;
         }
       else
-        s[k].inc = new_max - new_min + 1;	/* contiguous by default */
+        s[k].inc = 0;
       indptr = SCM_CDR (indptr);
     }
 
   scm_array_handle_release (&old_handle);
 
-  if (old_min > new_min || old_max < new_max)
+  if (!scm_i_array_descriptor_valid_p (ra, &new_min, &new_max)
+      || old_min > new_min || old_max < new_max)
     scm_misc_error (FUNC_NAME, "mapping out of range", SCM_EOL);
+
+  /* Give dimensions of extent 1 the increment they would have if RA
+     were contiguous.  The validation above bounds SPAN.  */
+  span = 0;
+  for (k = SCM_I_ARRAY_NDIM (ra); k--;)
+    if (s[k].ubnd > s[k].lbnd)
+      span += (s[k].ubnd - s[k].lbnd) * (s[k].inc < 0 ? -s[k].inc : s[k].inc);
+    else
+      s[k].inc = span < SCM_T_IDX_MAX ? span + 1 : 1;
   if (1 == SCM_I_ARRAY_NDIM (ra) && 0 == SCM_I_ARRAY_BASE (ra))
     {
       SCM v = SCM_I_ARRAY_V (ra);
