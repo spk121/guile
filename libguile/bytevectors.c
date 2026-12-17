@@ -830,11 +830,12 @@ SCM_DEFINE (scm_uniform_array_to_bytevector, "uniform-array->bytevector",
     scm_wrong_type_arg_msg (FUNC_NAME, 0, array, "uniform contiguous array");
 
   scm_array_get_handle (contents, &h);
-  assert (h.base == 0);
 
-  elts = h.elements;
   len = h.dims->inc * (h.dims->ubnd - h.dims->lbnd + 1);
   sz = scm_array_handle_uniform_element_bit_size (&h);
+  /* CONTENTS may start at an offset into its root.  Being strictly
+     contiguous, it starts on a byte boundary.  */
+  elts = (const char *) h.elements + h.base * sz / 8;
   if (sz >= 8 && ((sz % 8) == 0))
     byte_len = len * (sz / 8);
   else if (sz < 8)

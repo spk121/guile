@@ -899,7 +899,18 @@
 
   (pass-if "bitvector > 32"
     (let ((bv (uniform-array->bytevector (make-bitvector 33 #t))))
-      (= (bytevector-length bv) 8))))
+      (= (bytevector-length bv) 8)))
+
+  ;; These used to abort on an assertion.
+  (pass-if-equal "offset into the root" #vu8(2 3)
+    (uniform-array->bytevector
+     (make-shared-array #u8(1 2 3) (lambda (i) (list (+ i 1))) 2)))
+
+  (pass-if-equal "offset into a wider root" '(3 4)
+    (let ((bv (uniform-array->bytevector
+               (make-shared-array #2u16((1 2) (3 4)) (lambda (i) (list 1 i)) 2))))
+      (list (bytevector-u16-native-ref bv 0)
+            (bytevector-u16-native-ref bv 2)))))
 
 
 (with-test-prefix "srfi-4 homogeneous numeric vectors as bytevectors"
