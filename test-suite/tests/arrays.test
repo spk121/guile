@@ -727,7 +727,17 @@
       (and (array-equal? b #3(((0 4 8) (12 16 20)) ((1 5 9) (13 17 21))
                               ((2 6 10) (14 18 22)) ((3 7 11) (15 19 23))))
            (eq? (shared-array-root a)
-                (shared-array-root b))))))
+                (shared-array-root b)))))
+
+  (pass-if-equal "empty diagonal of distant dimensions" 0
+    ;; Without a check, the base is shifted by (2 * idx-max - 2) * inc.
+    (shared-array-offset
+     (transpose-array
+      (make-shared-array #2((a b) (c d))
+                         (lambda (i j) (list (- i (- idx-max 2)) (+ j idx-max)))
+                         (list (- idx-max 2) (- idx-max 1))
+                         (list (- idx-max) (- 1 idx-max)))
+      0 0))))
 
 ;;;
 ;;; array->list
