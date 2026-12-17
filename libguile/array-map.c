@@ -93,8 +93,52 @@ cindk (SCM ra, int64_t *ve, int kend)
 
 #define LBND(ra, k) SCM_I_ARRAY_DIMS (ra)[k].lbnd
 #define UBND(ra, k) SCM_I_ARRAY_DIMS (ra)[k].ubnd
-#define MAX(A, B) ((A) >= (B) ? (A) : (B))
 
+
+/* Return the least K >= KMIN such that axes K..KMAX of RA, taken over
+   the extents of REF, can be traversed as one axis, and store its
+   increment in *INC.  Axes of extent at most 1 never step, so their
+   increments do not matter; if no axis steps, *INC is 0.  Such an axis
+   is only skipped if it starts at the same index in RA as in REF:
+   otherwise RA's position along it has to come from cindk, which only
+   sees the axes that are not unrolled.
+
+   The merged increment cannot overflow.  Each product below is the
+   increment of an axis of RA times the extent of that axis in REF,
+   which is at most its extent in RA; a valid array keeps that product
+   representable for the axes that step, and the others have an extent
+   of at most 1 here.  */
+static int
+unroll_depth (SCM ref, SCM ra, int kmin, int kmax, int64_t *inc)
+{
+  /* Whether *INC has been set, from the innermost axis not skipped.  */
+  int inc_is_set = 0;
+  /* The increment the next axis must have to be merged with the axes
+     inside it: the increment of the last axis seen times its extent.  */
+  int64_t expected_inc = 0;
+  int k;
+
+  *inc = 0;
+  for (k = kmax; k >= kmin; --k)
+    {
+      int64_t extent = UBND (ref, k) - LBND (ref, k) + 1;
+      int64_t axis_inc = SCM_I_ARRAY_DIMS (ra)[k].inc;
+
+      if (extent <= 1 && LBND (ref, k) == LBND (ra, k))
+        continue;
+
+      if (!inc_is_set)
+        {
+          *inc = axis_inc;
+          inc_is_set = 1;
+        }
+      else if (axis_inc != expected_inc)
+        return k + 1;
+
+      expected_inc = axis_inc * extent;
+    }
+  return kmin;
+}
 
 /* scm_ramapc() always calls cproc with rank-1 arrays created by
    make1array. cproc (rafe, ramap, rafill, racp) can assume that the
@@ -112,16 +156,8 @@ scm_ramapc (void *cproc_ptr, SCM data, SCM ra0, SCM lra, const char *what)
   if (SCM_I_ARRAYP (ra0))
     {
       kmax = SCM_I_ARRAY_NDIM (ra0)-1;
-      inc = kmax < 0 ?  0 : SCM_I_ARRAY_DIMS (ra0)[kmax].inc;
+      kroll = unroll_depth (ra0, ra0, 0, kmax, &inc);
       va0 = make1array (SCM_I_ARRAY_V (ra0), inc);
-
-      /* Find unroll depth */
-      for (kroll = MAX (0, kmax); kroll > 0; --kroll)
-        {
-          inc *= (UBND (ra0, kroll) - LBND (ra0, kroll) + 1);
-          if (inc != SCM_I_ARRAY_DIMS (ra0)[kroll-1].inc)
-            break;
-        }
     }
   else
     {
@@ -139,27 +175,11 @@ scm_ramapc (void *cproc_ptr, SCM data, SCM ra0, SCM lra, const char *what)
         {
           if (kmax != SCM_I_ARRAY_NDIM (ra1) - 1)
             scm_misc_error (what, "array shape mismatch: ~S", scm_list_1 (ra0));
-          inc = kmax < 0 ? 0 : SCM_I_ARRAY_DIMS (ra1)[kmax].inc;
-          va1 = make1array (SCM_I_ARRAY_V (ra1), inc);
-
-          /* Check unroll depth. */
-          for (k = kmax; k > kroll; --k)
-            {
-              int64_t l0 = LBND (ra0, k), u0 = UBND (ra0, k);
-              if (l0 < LBND (ra1, k) || u0 > UBND (ra1, k))
-                scm_misc_error (what, "array shape mismatch: ~S", scm_list_1 (ra0));
-              inc *= (u0 - l0 + 1);
-              if (inc != SCM_I_ARRAY_DIMS (ra1)[k-1].inc)
-                {
-                  kroll = k;
-                  break;
-                }
-            }
-
-          /* Check matching of not-unrolled axes. */
-          for (; k>=0; --k)
+          for (k = kmax; k >= 0; --k)
             if (LBND (ra0, k) < LBND (ra1, k) || UBND (ra0, k) > UBND (ra1, k))
               scm_misc_error (what, "array shape mismatch: ~S", scm_list_1 (ra0));
+          kroll = unroll_depth (ra0, ra1, kroll, kmax, &inc);
+          va1 = make1array (SCM_I_ARRAY_V (ra1), inc);
         }
       else
         {
@@ -174,13 +194,14 @@ scm_ramapc (void *cproc_ptr, SCM data, SCM ra0, SCM lra, const char *what)
       plva = SCM_CDRLOC (*plva);
     }
 
-  /* Check emptiness of not-unrolled axes. */
-  for (k = 0; k < kroll; ++k)
+  /* Nothing to do if RA0 is empty.  */
+  for (k = 0; k <= kmax; ++k)
     if (0 == (UBND (ra0, k) - LBND (ra0, k) + 1))
       return 1;
 
-  /* Set unrolled size. */
-  for (len = 1; k <= kmax; ++k)
+  /* Set unrolled size.  RA0 is not empty, so this is at most its
+     element count, which a valid array keeps within SCM_ARRAY_INDEX_MAX.  */
+  for (len = 1, k = kroll; k <= kmax; ++k)
     len *= (UBND (ra0, k) - LBND (ra0, k) + 1);
   UBND (va0, 0) = len - 1;
   for (z = lva; !scm_is_null (z); z = SCM_CDR (z))
