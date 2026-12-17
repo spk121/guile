@@ -157,7 +157,7 @@ initialize_vector_handle (scm_t_array_handle *h, size_t len,
   h->ndims = 1;
   h->dims = &h->dim0;
   h->dim0.lbnd = 0;
-  h->dim0.ubnd = (ssize_t) (len - 1U);
+  h->dim0.ubnd = (int64_t) len - 1;
   h->dim0.inc = 1;
   h->element_type = element_type;
   /* elements != writable_elements is used to check mutability later on.
