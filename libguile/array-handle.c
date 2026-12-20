@@ -156,6 +156,7 @@ initialize_vector_handle (scm_t_array_handle *h, size_t len,
     scm_out_of_range (NULL, scm_from_size_t (len));
 
   h->base = 0;
+  h->length = len;
   h->ndims = 1;
   h->dims = &h->dim0;
   h->dim0.lbnd = 0;
@@ -196,6 +197,8 @@ validate_array_handle (scm_t_array_handle *h)
   if (h->ndims > SCM_ARRAY_MAX_NDIM)
     scm_misc_error (NULL, "array rank exceeds maximum ~a",
                     scm_list_1 (scm_from_int (SCM_ARRAY_MAX_NDIM)));
+  if (h->base > h->length || h->base > SCM_ARRAY_ELEMENTS_MAX)
+    scm_misc_error (NULL, "array base out of range", SCM_EOL);
 
   for (k = 0; k < h->ndims; k++)
     {
@@ -229,10 +232,9 @@ validate_array_handle (scm_t_array_handle *h)
 
   if (elements != 0)
     {
-      size_t length = scm_c_array_length (h->vector);
       int64_t min_pos = (int64_t) h->base + min_offset;
       int64_t max_pos = (int64_t) h->base + max_offset;
-      if (min_pos < 0 || max_pos < min_pos || max_pos >= length)
+      if (min_pos < 0 || max_pos < min_pos || max_pos >= h->length)
         scm_misc_error (NULL, "array offset out of range", SCM_EOL);
     }
 }
@@ -427,7 +429,7 @@ scm_array_handle_elements (scm_t_array_handle *h)
   if (h->element_type != SCM_ARRAY_ELEMENT_TYPE_SCM)
     scm_wrong_type_arg_msg (NULL, 0, h->array, "non-uniform array");
 
-  return ((const SCM *) h->elements) + h->base;
+  return h->elements ? ((const SCM *) h->elements) + h->base : NULL;
 }
 
 SCM *

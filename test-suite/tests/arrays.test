@@ -955,6 +955,10 @@
     exception:out-of-range
     (make-array #f 46341 46341))
 
+  (pass-if-exception "shared array product above maximum"
+    exception:out-of-range
+    (make-shared-array #() (lambda (i j) (list 0)) 46341 46341))
+
   (pass-if-exception "lower bound below minimum"
     exception:out-of-range
     (make-array #f '(-2147483648 -2147483648)))
@@ -967,7 +971,9 @@
     (let ((a (make-array #f '(-2147483647 -2147483647)))
           (b (make-array #f '(2147483646 2147483646))))
       (and (array-in-bounds? a -2147483647)
-           (array-in-bounds? b 2147483646))))
+           (eq? #f (array-ref a -2147483647))
+           (array-in-bounds? b 2147483646)
+           (eq? #f (array-ref b 2147483646)))))
 
   (pass-if "empty extent at minimum index"
     (zero? (array-length

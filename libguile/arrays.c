@@ -240,11 +240,11 @@ SCM_DEFINE (scm_array_in_bounds_p, "array-in-bounds?", 1, 0, 1,
 
   for (k = 0; k < ndim; k++)
     {
-      long ind;
+      int32_t ind;
 
       if (!scm_is_pair (args))
         SCM_WRONG_NUM_ARGS ();
-      ind = scm_to_long (SCM_CAR (args));
+      ind = scm_to_int32 (SCM_CAR (args));
       args = SCM_CDR (args);
 
       if (ind < s[k].lbnd || ind > s[k].ubnd)
@@ -430,13 +430,27 @@ SCM_DEFINE (scm_array_to_list, "array->list", 1, 0, 0,
 }
 #undef FUNC_NAME
 
+static void
+validate_array_limits (SCM array)
+{
+  scm_t_array_handle handle;
+  scm_array_get_handle (array, &handle);
+  scm_array_handle_release (&handle);
+}
+
 size_t
 scm_c_array_rank (SCM array)
 {
   if (SCM_I_ARRAYP (array))
-    return SCM_I_ARRAY_NDIM (array);
+    {
+      validate_array_limits (array);
+      return SCM_I_ARRAY_NDIM (array);
+    }
   else if (scm_is_array (array))
-    return 1;
+    {
+      validate_array_limits (array);
+      return 1;
+    }
   else
     scm_wrong_type_arg_msg ("array-rank", SCM_ARG1, array, "array");
 }
@@ -457,9 +471,15 @@ SCM_DEFINE (scm_shared_array_root, "shared-array-root", 1, 0, 0,
 #define FUNC_NAME s_scm_shared_array_root
 {
   if (SCM_I_ARRAYP (ra))
-    return SCM_I_ARRAY_V (ra);
+    {
+      validate_array_limits (ra);
+      return SCM_I_ARRAY_V (ra);
+    }
   else if (scm_is_array (ra))
-    return ra;
+    {
+      validate_array_limits (ra);
+      return ra;
+    }
   else
     scm_wrong_type_arg_msg (FUNC_NAME, SCM_ARG1, ra, "array");
 }
@@ -472,9 +492,15 @@ SCM_DEFINE (scm_shared_array_offset, "shared-array-offset", 1, 0, 0,
 #define FUNC_NAME s_scm_shared_array_offset
 {
   if (SCM_I_ARRAYP (ra))
-    return scm_from_size_t (SCM_I_ARRAY_BASE (ra));
+    {
+      validate_array_limits (ra);
+      return scm_from_size_t (SCM_I_ARRAY_BASE (ra));
+    }
   else if (scm_is_array (ra))
-    return scm_from_size_t (0);
+    {
+      validate_array_limits (ra);
+      return scm_from_size_t (0);
+    }
   else
     scm_wrong_type_arg_msg (FUNC_NAME, SCM_ARG1, ra, "array");
 }
@@ -488,6 +514,7 @@ SCM_DEFINE (scm_shared_array_increments, "shared-array-increments", 1, 0, 0,
 {
   if (SCM_I_ARRAYP (ra))
     {
+      validate_array_limits (ra);
       size_t k = SCM_I_ARRAY_NDIM (ra);
       SCM res = SCM_EOL;
       scm_t_array_dim *dims = SCM_I_ARRAY_DIMS (ra);
@@ -1084,6 +1111,7 @@ SCM_DEFINE (scm_array_contents, "array-contents", 1, 1, 0,
 {
   if (SCM_I_ARRAYP (ra))
     {
+      validate_array_limits (ra);
       SCM v;
       size_t ndim = SCM_I_ARRAY_NDIM (ra);
       scm_t_array_dim *s = SCM_I_ARRAY_DIMS (ra);
@@ -1097,7 +1125,11 @@ SCM_DEFINE (scm_array_contents, "array-contents", 1, 1, 0,
             {
               if ((int64_t) len * last_inc != s[k].inc)
                 return SCM_BOOL_F;
-              len *= (int64_t) s[k].ubnd - s[k].lbnd + 1;
+              size_t extent = (int64_t) s[k].ubnd - s[k].lbnd + 1;
+              if (extent > SCM_ARRAY_EXTENT_MAX
+                  || (extent != 0 && len > SCM_ARRAY_ELEMENTS_MAX / extent))
+                return SCM_BOOL_F;
+              len *= extent;
             }
         }
 
@@ -1150,7 +1182,8 @@ list_to_array (SCM lst, scm_t_array_handle *handle, int32_t pos, size_t k)
       while (n > 0 && scm_is_pair (lst))
         {
           list_to_array (SCM_CAR (lst), handle, pos, k + 1);
-          pos += inc;
+          if (n > 1)
+            pos += inc;
           lst = SCM_CDR (lst);
           n -= 1;
         }
@@ -1253,7 +1286,7 @@ SCM_DEFINE (scm_list_to_array, "list->array", 2, 0, 0,
  */
 
 static int
-scm_i_print_array_dimension (scm_t_array_handle *h, int dim, int pos,
+scm_i_print_array_dimension (scm_t_array_handle *h, int dim, int32_t pos,
                              SCM port, scm_print_state *pstate)
 {
   if (dim == h->ndims)
@@ -1262,12 +1295,14 @@ scm_i_print_array_dimension (scm_t_array_handle *h, int dim, int pos,
     {
       int32_t i;
       scm_putc ('(', port);
-      for (i = h->dims[dim].lbnd; i <= h->dims[dim].ubnd;
-           i++, pos += h->dims[dim].inc)
+      for (i = h->dims[dim].lbnd; i <= h->dims[dim].ubnd; i++)
         {
           scm_i_print_array_dimension (h, dim+1, pos, port, pstate);
           if (i < h->dims[dim].ubnd)
-            scm_putc (' ', port);
+            {
+              scm_putc (' ', port);
+              pos += h->dims[dim].inc;
+            }
         }
       scm_putc (')', port);
     }

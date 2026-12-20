@@ -66,6 +66,7 @@ typedef struct scm_t_array_handle {
      solution would be, well, nice.
    */
   size_t base;
+  size_t length;
   size_t ndims; /* ndims == the rank of the array */
   scm_t_array_dim *dims;
   scm_t_array_dim dim0;
@@ -116,6 +117,8 @@ scm_array_handle_ref (scm_t_array_handle *h, int32_t p)
         scm_out_of_range (NULL, scm_from_int32 (p));
       pos = h->base + (size_t) p;
     }
+  if (SCM_UNLIKELY (pos >= h->length))
+    scm_out_of_range (NULL, scm_from_size_t (pos));
   return h->vref (h->vector, pos);
 }
 
@@ -136,6 +139,8 @@ scm_array_handle_set (scm_t_array_handle *h, int32_t p, SCM v)
         scm_out_of_range (NULL, scm_from_int32 (p));
       pos = h->base + (size_t) p;
     }
+  if (SCM_UNLIKELY (pos >= h->length))
+    scm_out_of_range (NULL, scm_from_size_t (pos));
   h->vset (h->vector, pos, v);
 }
 
