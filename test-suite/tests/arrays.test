@@ -947,6 +947,15 @@
 
 (with-test-prefix/c&e "array size limits"
 
+  (pass-if "array-in-bounds? rejects unrepresentable indices"
+    (let ((a (make-array #f 1)))
+      (and (not (array-in-bounds? a 999999999999999999999999))
+           (not (array-in-bounds? a -999999999999999999999999))))
+
+  (pass-if-exception "array-in-bounds? still checks index type"
+    exception:wrong-type-arg
+    (array-in-bounds? (make-array #f 1) 'not-an-index))
+
   (pass-if-exception "dimension above maximum"
     exception:out-of-range
     (make-array #f 2147483647))

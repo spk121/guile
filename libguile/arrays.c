@@ -240,14 +240,16 @@ SCM_DEFINE (scm_array_in_bounds_p, "array-in-bounds?", 1, 0, 1,
 
   for (k = 0; k < ndim; k++)
     {
-      int32_t ind;
+      SCM index;
 
       if (!scm_is_pair (args))
         SCM_WRONG_NUM_ARGS ();
-      ind = scm_to_int32 (SCM_CAR (args));
+      index = SCM_CAR (args);
+      if (!scm_is_integer (index))
+        scm_to_int32 (index);
       args = SCM_CDR (args);
 
-      if (ind < s[k].lbnd || ind > s[k].ubnd)
+      if (!scm_is_signed_integer (index, s[k].lbnd, s[k].ubnd))
         {
           res = SCM_BOOL_F;
           /* We do not stop the checking after finding a violation
