@@ -139,7 +139,7 @@ scm_c_array_length (SCM array)
       scm_array_handle_release (&handle);
       scm_wrong_type_arg_msg (NULL, 0, array, "array of nonzero rank");
     }
-  res = handle.dims[0].ubnd - handle.dims[0].lbnd + 1;
+  res = (int64_t) handle.dims[0].ubnd - handle.dims[0].lbnd + 1;
   scm_array_handle_release (&handle);
 
   return res;
@@ -176,10 +176,10 @@ SCM_DEFINE (scm_array_dimensions, "array-dimensions", 1, 0, 0,
 
   while (k--)
     res = scm_cons (s[k].lbnd
-                    ? scm_cons2 (scm_from_ssize_t (s[k].lbnd),
-                                 scm_from_ssize_t (s[k].ubnd),
+                    ? scm_cons2 (scm_from_int32 (s[k].lbnd),
+                                 scm_from_int32 (s[k].ubnd),
                                  SCM_EOL)
-                    : scm_from_ssize_t (1 + s[k].ubnd),
+                    : scm_from_int32 (1 + s[k].ubnd),
                     res);
 
   scm_array_handle_release (&handle);
@@ -264,7 +264,7 @@ SCM_DEFINE (scm_array_in_bounds_p, "array-in-bounds?", 1, 0, 1,
 
 
 SCM
-scm_c_array_ref_1 (SCM array, ssize_t idx0)
+scm_c_array_ref_1 (SCM array, int32_t idx0)
 {
   scm_t_array_handle handle;
   SCM res;
@@ -277,7 +277,7 @@ scm_c_array_ref_1 (SCM array, ssize_t idx0)
 
 
 SCM
-scm_c_array_ref_2 (SCM array, ssize_t idx0, ssize_t idx1)
+scm_c_array_ref_2 (SCM array, int32_t idx0, int32_t idx1)
 {
   scm_t_array_handle handle;
   SCM res;
@@ -303,7 +303,7 @@ scm_array_ref (SCM v, SCM args)
 
 
 void
-scm_c_array_set_1_x (SCM array, SCM obj, ssize_t idx0)
+scm_c_array_set_1_x (SCM array, SCM obj, int32_t idx0)
 {
   scm_t_array_handle handle;
 
@@ -315,7 +315,7 @@ scm_c_array_set_1_x (SCM array, SCM obj, ssize_t idx0)
 
 
 void
-scm_c_array_set_2_x (SCM array, SCM obj, ssize_t idx0, ssize_t idx1)
+scm_c_array_set_2_x (SCM array, SCM obj, int32_t idx0, int32_t idx1)
 {
   scm_t_array_handle handle;
 
@@ -347,9 +347,9 @@ SCM_DEFINE (scm_i_array_ref, "array-ref", 1, 2, 1,
   if (SCM_UNBNDP (idx0))
     return scm_array_ref (v, SCM_EOL);
   else if (SCM_UNBNDP (idx1))
-    return scm_c_array_ref_1 (v, scm_to_ssize_t (idx0));
+    return scm_c_array_ref_1 (v, scm_to_int32 (idx0));
   else if (scm_is_null (idxN))
-    return scm_c_array_ref_2 (v, scm_to_ssize_t (idx0), scm_to_ssize_t (idx1));
+    return scm_c_array_ref_2 (v, scm_to_int32 (idx0), scm_to_int32 (idx1));
   else
     return scm_array_ref (v, scm_cons (idx0, scm_cons (idx1, idxN)));
 }
@@ -365,9 +365,9 @@ SCM_DEFINE (scm_i_array_set_x, "array-set!", 2, 2, 1,
   if (SCM_UNBNDP (idx0))
     scm_array_set_x (v, obj, SCM_EOL);
   else if (SCM_UNBNDP (idx1))
-    scm_c_array_set_1_x (v, obj, scm_to_ssize_t (idx0));
+    scm_c_array_set_1_x (v, obj, scm_to_int32 (idx0));
   else if (scm_is_null (idxN))
-    scm_c_array_set_2_x (v, obj, scm_to_ssize_t (idx0), scm_to_ssize_t (idx1));
+    scm_c_array_set_2_x (v, obj, scm_to_int32 (idx0), scm_to_int32 (idx1));
   else
     scm_array_set_x (v, obj, scm_cons (idx0, scm_cons (idx1, idxN)));
 
@@ -377,22 +377,32 @@ SCM_DEFINE (scm_i_array_set_x, "array-set!", 2, 2, 1,
 
 
 static SCM
-array_to_list (scm_t_array_handle *h, size_t dim, unsigned long pos)
+array_to_list (scm_t_array_handle *h, size_t dim, int32_t pos)
 {
   if (dim == scm_array_handle_rank (h))
     return scm_array_handle_ref (h, pos);
   else
     {
       SCM res = SCM_EOL;
-      long inc;
+      int32_t inc;
       size_t i;
 
-      i = h->dims[dim].ubnd - h->dims[dim].lbnd + 1;
+      i = (int64_t) h->dims[dim].ubnd - h->dims[dim].lbnd + 1;
       inc = h->dims[dim].inc;
-      pos += (i - 1) * inc;
+      if (i == 0)
+        return SCM_EOL;
+      int64_t start_pos = (int64_t) pos + (int64_t) (i - 1) * inc;
+      if (start_pos < -SCM_ARRAY_ELEMENTS_MAX
+          || start_pos > SCM_ARRAY_ELEMENTS_MAX)
+        scm_out_of_range (NULL, scm_from_int64 (start_pos));
+      pos = start_pos;
 
-      for (; i > 0; i--, pos -= inc)
-        res = scm_cons (array_to_list (h, dim + 1, pos), res);
+      for (; i > 0; i--)
+        {
+          res = scm_cons (array_to_list (h, dim + 1, pos), res);
+          if (i > 1)
+            pos -= inc;
+        }
       return res;
     }
 }
@@ -482,11 +492,11 @@ SCM_DEFINE (scm_shared_array_increments, "shared-array-increments", 1, 0, 0,
       SCM res = SCM_EOL;
       scm_t_array_dim *dims = SCM_I_ARRAY_DIMS (ra);
       while (k--)
-        res = scm_cons (scm_from_ssize_t (dims[k].inc), res);
+        res = scm_cons (scm_from_int32 (dims[k].inc), res);
       return res;
     }
   else if (scm_is_array (ra))
-    return scm_list_1 (scm_from_ssize_t (1));
+    return scm_list_1 (scm_from_int32 (1));
   else
     scm_wrong_type_arg_msg (FUNC_NAME, SCM_ARG1, ra, "array");
 }
@@ -496,6 +506,10 @@ SCM_DEFINE (scm_shared_array_increments, "shared-array-increments", 1, 0, 0,
 SCM
 scm_i_make_array (int ndim)
 {
+  if (ndim < 0 || ndim > SCM_ARRAY_MAX_NDIM)
+    scm_misc_error (NULL, "array rank exceeds maximum ~a",
+                    scm_list_1 (scm_from_int (SCM_ARRAY_MAX_NDIM)));
+
   SCM ra = scm_i_raw_array (ndim);
   SCM_I_ARRAY_SET_V (ra, SCM_BOOL_F);
   SCM_I_ARRAY_SET_BASE (ra, 0);
@@ -512,6 +526,9 @@ scm_i_shap2ra (SCM args)
   int ndim = scm_ilength (args);
   if (ndim < 0)
     scm_misc_error (NULL, "bad array bounds ~a", scm_list_1 (args));
+  if (ndim > SCM_ARRAY_MAX_NDIM)
+    scm_misc_error (NULL, "array rank exceeds maximum ~a",
+                    scm_list_1 (scm_from_int (SCM_ARRAY_MAX_NDIM)));
 
   SCM ra = scm_i_make_array (ndim);
   SCM_I_ARRAY_SET_BASE (ra, 0);
@@ -521,24 +538,31 @@ scm_i_shap2ra (SCM args)
       SCM spec = SCM_CAR (args);
       if (scm_is_integer (spec))
         {
+          int32_t extent = scm_to_int32 (spec);
+          if (extent < 0 || extent > SCM_ARRAY_EXTENT_MAX)
+            scm_out_of_range (NULL, spec);
           s->lbnd = 0;
-          s->ubnd = scm_to_ssize_t (spec);
-          if (s->ubnd < 0)
-            scm_misc_error (NULL, "negative array dimension ~a", scm_list_1 (spec));
+          s->ubnd = extent;
           --s->ubnd;
         }
       else
         {
           if (!scm_is_pair (spec) || !scm_is_integer (SCM_CAR (spec)))
             scm_misc_error (NULL, "bad array bound ~a", scm_list_1 (spec));
-          s->lbnd = scm_to_ssize_t (SCM_CAR (spec));
+          s->lbnd = scm_to_int32 (SCM_CAR (spec));
           SCM rest = SCM_CDR (spec);
           if (!scm_is_pair (rest)
               || !scm_is_integer (SCM_CAR (rest))
               || !scm_is_null (SCM_CDR (rest)))
             scm_misc_error (NULL, "bad array bound ~a", scm_list_1 (spec));
-          s->ubnd = scm_to_ssize_t (SCM_CAR (rest));
-          if (s->ubnd - s->lbnd < -1)
+          s->ubnd = scm_to_int32 (SCM_CAR (rest));
+          if (s->lbnd < SCM_ARRAY_INDEX_MIN
+              || s->lbnd > SCM_ARRAY_INDEX_MAX)
+            scm_out_of_range (NULL, SCM_CAR (spec));
+          if (s->ubnd < INT32_MIN || s->ubnd > SCM_ARRAY_INDEX_MAX)
+            scm_out_of_range (NULL, SCM_CAR (rest));
+          if ((int64_t) s->ubnd - s->lbnd + 1 < 0
+              || (int64_t) s->ubnd - s->lbnd + 1 > SCM_ARRAY_EXTENT_MAX)
             scm_misc_error (NULL, "bad array bound ~a", scm_list_1 (spec));
         }
       s->inc = 1;
@@ -561,9 +585,12 @@ SCM_DEFINE (scm_make_typed_array, "make-typed-array", 2, 0, 1,
 
   while (k--)
     {
+      int64_t extent = (int64_t) s[k].ubnd - s[k].lbnd + 1;
+      if (extent < 0 || extent > SCM_ARRAY_EXTENT_MAX
+          || (extent != 0 && rlen > SCM_ARRAY_ELEMENTS_MAX / extent))
+        scm_out_of_range (NULL, bounds);
       s[k].inc = rlen;
-      SCM_ASSERT_RANGE (1, bounds, s[k].lbnd <= s[k].ubnd + 1);
-      rlen = (s[k].ubnd - s[k].lbnd + 1) * s[k].inc;
+      rlen *= extent;
     }
 
   if (scm_is_eq (fill, SCM_UNSPECIFIED))
@@ -614,14 +641,24 @@ SCM_DEFINE (scm_make_shared_array, "make-shared-array", 2, 0, 1,
   SCM ra;
   SCM inds, indptr;
   SCM imap;
-  size_t k;
-  ssize_t i;
-  long old_base, old_min, new_min, old_max, new_max;
+  size_t k, elements = 1;
+  int32_t i;
+  int64_t old_base, old_min, new_min, old_max, new_max;
   scm_t_array_dim *s;
 
   SCM_VALIDATE_REST_ARGUMENT (dims);
   SCM_VALIDATE_PROC (2, mapfunc);
   ra = scm_i_shap2ra (dims);
+  s = SCM_I_ARRAY_DIMS (ra);
+  for (k = 0; k < SCM_I_ARRAY_NDIM (ra); k++)
+    {
+      size_t extent = (int64_t) s[k].ubnd - s[k].lbnd + 1;
+      if (extent > SCM_ARRAY_EXTENT_MAX
+          || (extent != 0
+              && elements > SCM_ARRAY_ELEMENTS_MAX / extent))
+        scm_out_of_range (FUNC_NAME, scm_from_size_t (extent));
+      elements *= extent;
+    }
 
   scm_array_get_handle (oldra, &old_handle);
 
@@ -633,24 +670,29 @@ SCM_DEFINE (scm_make_shared_array, "make-shared-array", 2, 0, 1,
       k = scm_array_handle_rank (&old_handle);
       while (k--)
         {
+          int64_t contribution = ((int64_t) s[k].ubnd - s[k].lbnd) * s[k].inc;
           if (s[k].inc > 0)
-            old_max += (s[k].ubnd - s[k].lbnd) * s[k].inc;
+            old_max += contribution;
           else
-            old_min += (s[k].ubnd - s[k].lbnd) * s[k].inc;
+            old_min += contribution;
+          if (old_min < -SCM_ARRAY_ELEMENTS_MAX
+              || old_max > SCM_ARRAY_ELEMENTS_MAX)
+            scm_misc_error (FUNC_NAME, "array offset out of range", SCM_EOL);
         }
     }
   else
     {
       SCM_I_ARRAY_SET_V (ra, oldra);
       old_base = old_min = 0;
-      old_max = scm_c_array_length (oldra) - 1;
+      size_t length = scm_c_array_length (oldra);
+      old_max = length == 0 ? -1 : (int64_t) length - 1;
     }
 
   inds = SCM_EOL;
   s = SCM_I_ARRAY_DIMS (ra);
   for (k = 0; k < SCM_I_ARRAY_NDIM (ra); k++)
     {
-      inds = scm_cons (scm_from_ssize_t (s[k].lbnd), inds);
+      inds = scm_cons (scm_from_int32 (s[k].lbnd), inds);
       if (s[k].ubnd < s[k].lbnd)
         {
           if (1 == SCM_I_ARRAY_NDIM (ra))
@@ -667,6 +709,8 @@ SCM_DEFINE (scm_make_shared_array, "make-shared-array", 2, 0, 1,
   imap = scm_apply_0 (mapfunc, scm_reverse (inds));
   i = scm_array_handle_pos (&old_handle, imap);
   new_min = new_max = i + old_base;
+  if (new_min < 0 || new_min > SCM_ARRAY_ELEMENTS_MAX)
+    scm_misc_error (FUNC_NAME, "mapping out of range", SCM_EOL);
   SCM_I_ARRAY_SET_BASE (ra, new_min);
   indptr = inds;
   k = SCM_I_ARRAY_NDIM (ra);
@@ -676,15 +720,25 @@ SCM_DEFINE (scm_make_shared_array, "make-shared-array", 2, 0, 1,
         {
           SCM_SETCAR (indptr, scm_sum (SCM_CAR (indptr), scm_from_int (1)));
           imap = scm_apply_0 (mapfunc, scm_reverse (inds));
-          s[k].inc = scm_array_handle_pos (&old_handle, imap) - i;
+          int64_t inc = (int64_t) scm_array_handle_pos (&old_handle, imap) - i;
+          if (inc < SCM_ARRAY_INDEX_MIN || inc > SCM_ARRAY_INDEX_MAX)
+            scm_misc_error (FUNC_NAME, "array increment out of range", SCM_EOL);
+          s[k].inc = inc;
           i += s[k].inc;
           if (s[k].inc > 0)
-            new_max += (s[k].ubnd - s[k].lbnd) * s[k].inc;
+            new_max += ((int64_t) s[k].ubnd - s[k].lbnd) * s[k].inc;
           else
-            new_min += (s[k].ubnd - s[k].lbnd) * s[k].inc;
+            new_min += ((int64_t) s[k].ubnd - s[k].lbnd) * s[k].inc;
+          if (new_min < 0 || new_max > SCM_ARRAY_ELEMENTS_MAX)
+            scm_misc_error (FUNC_NAME, "mapping out of range", SCM_EOL);
         }
       else
-        s[k].inc = new_max - new_min + 1;	/* contiguous by default */
+        {
+          int64_t inc = new_max - new_min + 1;
+          if (inc > SCM_ARRAY_INDEX_MAX)
+            scm_misc_error (FUNC_NAME, "array increment out of range", SCM_EOL);
+          s[k].inc = inc;	/* contiguous by default */
+        }
       indptr = SCM_CDR (indptr);
     }
 
@@ -708,25 +762,33 @@ SCM_DEFINE (scm_make_shared_array, "make-shared-array", 2, 0, 1,
 
 
 static void
-array_from_pos (scm_t_array_handle *handle, size_t *k, SCM *i, ssize_t *pos,
+array_from_pos (scm_t_array_handle *handle, size_t *k, SCM *i, int32_t *pos,
                 scm_t_array_dim **s)
 {
   *s = scm_array_handle_dims (handle);
   *k = scm_array_handle_rank (handle);
   for (; *k>0 && scm_is_pair (*i); --*k, ++*s, *i=scm_cdr (*i))
     {
-      ssize_t ik = scm_to_ssize_t (scm_car (*i));
+      int32_t ik = scm_to_int32 (scm_car (*i));
       if (ik<(*s)->lbnd || ik>(*s)->ubnd)
         {
-          s = NULL;
+          *s = NULL;
           return;
         }
-      *pos += (ik-(*s)->lbnd) * (*s)->inc;
+      int64_t next_pos = (int64_t) *pos
+        + ((int64_t) ik - (*s)->lbnd) * (*s)->inc;
+      if (next_pos < -SCM_ARRAY_ELEMENTS_MAX
+          || next_pos > SCM_ARRAY_ELEMENTS_MAX)
+        {
+          *s = NULL;
+          return;
+        }
+      *pos = next_pos;
     }
 }
 
 static void
-array_from_get_o (scm_t_array_handle *handle, size_t k, scm_t_array_dim *s, ssize_t pos,
+array_from_get_o (scm_t_array_handle *handle, size_t k, scm_t_array_dim *s, int32_t pos,
                   SCM *o)
 {
   if (k==scm_array_handle_rank (handle))
@@ -735,7 +797,13 @@ array_from_get_o (scm_t_array_handle *handle, size_t k, scm_t_array_dim *s, ssiz
     {
       *o = scm_i_make_array (k);
       SCM_I_ARRAY_SET_V (*o, handle->vector);
-      SCM_I_ARRAY_SET_BASE (*o, pos + handle->base);
+      if (pos < 0 && (size_t) -(int64_t) pos > handle->base)
+        scm_out_of_range (NULL, scm_from_int32 (pos));
+      if (pos > 0 && (size_t) pos > SIZE_MAX - handle->base)
+        scm_out_of_range (NULL, scm_from_int32 (pos));
+      SCM_I_ARRAY_SET_BASE (*o, pos < 0
+                            ? handle->base - (size_t) -(int64_t) pos
+                            : handle->base + (size_t) pos);
       scm_t_array_dim * os = SCM_I_ARRAY_DIMS (*o);
       for (; k>0; --k, ++s, ++os)
         {
@@ -764,7 +832,7 @@ SCM_DEFINE (scm_array_slice, "array-slice", 1, 0, 1,
   scm_array_get_handle (ra, &handle);
   SCM i = indices;
   size_t k;
-  ssize_t pos = 0;
+  int32_t pos = 0;
   scm_t_array_dim *s;
   array_from_pos (&handle, &k, &i, &pos, &s);
   if (!s)
@@ -805,7 +873,7 @@ SCM_DEFINE (scm_array_cell_ref, "array-cell-ref", 1, 0, 1,
   scm_array_get_handle (ra, &handle);
   SCM i = indices;
   size_t k;
-  ssize_t pos = 0;
+  int32_t pos = 0;
   scm_t_array_dim *s;
   array_from_pos (&handle, &k, &i, &pos, &s);
   if (!s)
@@ -853,7 +921,7 @@ SCM_DEFINE (scm_array_cell_set_x, "array-cell-set!", 2, 0, 1,
   scm_array_get_handle (ra, &handle);
   SCM i = indices;
   size_t k;
-  ssize_t pos = 0;
+  int32_t pos = 0;
   scm_t_array_dim *s;
   array_from_pos (&handle, &k, &i, &pos, &s);
   if (!s)
@@ -974,10 +1042,20 @@ SCM_DEFINE (scm_transpose_array, "transpose-array", 1, 0, 1,
                 r->ubnd = s->ubnd;
               if (r->lbnd < s->lbnd)
                 {
-                  SCM_I_ARRAY_SET_BASE (res, SCM_I_ARRAY_BASE (res) + (s->lbnd - r->lbnd) * r->inc);
+                  int64_t base = (int64_t) SCM_I_ARRAY_BASE (res)
+                    + ((int64_t) s->lbnd - r->lbnd) * r->inc;
+                  if (base < 0 || base > SCM_ARRAY_ELEMENTS_MAX)
+                    scm_misc_error (FUNC_NAME, "array offset out of range", SCM_EOL);
+                  SCM_I_ARRAY_SET_BASE (res, base);
                   r->lbnd = s->lbnd;
                 }
-              r->inc += s->inc;
+              {
+                int64_t inc = (int64_t) r->inc + s->inc;
+                if (inc < SCM_ARRAY_INDEX_MIN || inc > SCM_ARRAY_INDEX_MAX)
+                  scm_misc_error (FUNC_NAME, "array increment out of range",
+                                  SCM_EOL);
+                r->inc = inc;
+              }
             }
         }
       if (ndim > 0)
@@ -1014,12 +1092,12 @@ SCM_DEFINE (scm_array_contents, "array-contents", 1, 1, 0,
 
       if (k)
         {
-          ssize_t last_inc = s[k - 1].inc;
+          int32_t last_inc = s[k - 1].inc;
           while (k--)
             {
-              if (len*last_inc != s[k].inc)
+              if ((int64_t) len * last_inc != s[k].inc)
                 return SCM_BOOL_F;
-              len *= (s[k].ubnd - s[k].lbnd + 1);
+              len *= (int64_t) s[k].ubnd - s[k].lbnd + 1;
             }
         }
 
@@ -1057,15 +1135,15 @@ SCM_DEFINE (scm_array_contents, "array-contents", 1, 1, 0,
 
 
 static void
-list_to_array (SCM lst, scm_t_array_handle *handle, ssize_t pos, size_t k)
+list_to_array (SCM lst, scm_t_array_handle *handle, int32_t pos, size_t k)
 {
   if (k == scm_array_handle_rank (handle))
     scm_array_handle_set (handle, pos, lst);
   else
     {
       scm_t_array_dim *dim = scm_array_handle_dims (handle) + k;
-      ssize_t inc = dim->inc;
-      size_t len = 1 + dim->ubnd - dim->lbnd, n;
+      int32_t inc = dim->inc;
+      size_t len = (int64_t) dim->ubnd - dim->lbnd + 1, n;
       char *errmsg = NULL;
 
       n = len;
@@ -1111,7 +1189,9 @@ SCM_DEFINE (scm_list_to_typed_array, "list->typed-array", 3, 0, 0,
   row = lst;
   if (scm_is_integer (shape))
     {
-      size_t k = scm_to_size_t (shape);
+      int32_t k = scm_to_int32 (shape);
+      if (k < 0 || k > SCM_ARRAY_MAX_NDIM)
+        scm_out_of_range (FUNC_NAME, shape);
       shape = SCM_EOL;
       while (k-- > 0)
         {
@@ -1122,6 +1202,9 @@ SCM_DEFINE (scm_list_to_typed_array, "list->typed-array", 3, 0, 0,
     }
   else
     {
+      int ndim = scm_ilength (shape);
+      if (ndim < 0 || ndim > SCM_ARRAY_MAX_NDIM)
+        scm_misc_error (FUNC_NAME, "bad array shape ~a", scm_list_1 (shape));
       SCM shape_spec = shape;
       shape = SCM_EOL;
       while (1)
@@ -1177,7 +1260,7 @@ scm_i_print_array_dimension (scm_t_array_handle *h, int dim, int pos,
     scm_iprin1 (scm_array_handle_ref (h, pos), port, pstate);
   else
     {
-      ssize_t i;
+      int32_t i;
       scm_putc ('(', port);
       for (i = h->dims[dim].lbnd; i <= h->dims[dim].ubnd;
            i++, pos += h->dims[dim].inc)

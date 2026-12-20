@@ -83,39 +83,60 @@ typedef struct scm_t_array_handle {
 #define scm_array_handle_dims(h) ((h)->dims)
 
 SCM_API void scm_array_get_handle (SCM array, scm_t_array_handle *h);
-SCM_API ssize_t scm_array_handle_pos (scm_t_array_handle *h, SCM indices);
-SCM_API ssize_t scm_array_handle_pos_1 (scm_t_array_handle *h, ssize_t idx0);
-SCM_API ssize_t scm_array_handle_pos_2 (scm_t_array_handle *h, ssize_t idx0, ssize_t idx1);
+SCM_API int32_t scm_array_handle_pos (scm_t_array_handle *h, SCM indices);
+SCM_API int32_t scm_array_handle_pos_1 (scm_t_array_handle *h, int32_t idx0);
+SCM_API int32_t scm_array_handle_pos_2 (scm_t_array_handle *h,
+                                        int32_t idx0, int32_t idx1);
 SCM_API SCM scm_array_handle_element_type (scm_t_array_handle *h);
 SCM_API void scm_array_handle_release (scm_t_array_handle *h);
 SCM_API const SCM* scm_array_handle_elements (scm_t_array_handle *h);
 SCM_API SCM* scm_array_handle_writable_elements (scm_t_array_handle *h);
 
 
-SCM_INLINE SCM scm_array_handle_ref (scm_t_array_handle *h, ssize_t pos);
-SCM_INLINE void scm_array_handle_set (scm_t_array_handle *h, ssize_t pos, SCM val);
+SCM_INLINE SCM scm_array_handle_ref (scm_t_array_handle *h, int32_t pos);
+SCM_INLINE void scm_array_handle_set (scm_t_array_handle *h, int32_t pos, SCM val);
 
 #if SCM_CAN_INLINE || defined SCM_INLINE_C_IMPLEMENTING_INLINES
 /* Either inlining, or being included from inline.c.  */
 
 SCM_INLINE_IMPLEMENTATION SCM
-scm_array_handle_ref (scm_t_array_handle *h, ssize_t p)
+scm_array_handle_ref (scm_t_array_handle *h, int32_t p)
 {
-  if (SCM_UNLIKELY (p < 0 && ((size_t)-p) > h->base))
-    /* catch overflow */
-    scm_out_of_range (NULL, scm_from_ssize_t (p));
-  /* perhaps should catch overflow here too */
-  return h->vref (h->vector, h->base + (size_t) p);
+  size_t pos;
+  if (p < 0)
+    {
+      size_t magnitude = (size_t) -(int64_t) p;
+      if (SCM_UNLIKELY (magnitude > h->base))
+        scm_out_of_range (NULL, scm_from_int32 (p));
+      pos = h->base - magnitude;
+    }
+  else
+    {
+      if (SCM_UNLIKELY ((size_t) p > SIZE_MAX - h->base))
+        scm_out_of_range (NULL, scm_from_int32 (p));
+      pos = h->base + (size_t) p;
+    }
+  return h->vref (h->vector, pos);
 }
 
 SCM_INLINE_IMPLEMENTATION void
-scm_array_handle_set (scm_t_array_handle *h, ssize_t p, SCM v)
+scm_array_handle_set (scm_t_array_handle *h, int32_t p, SCM v)
 {
-  if (SCM_UNLIKELY (p < 0 && ((size_t)-p) > h->base))
-    /* catch overflow */
-    scm_out_of_range (NULL, scm_from_ssize_t (p));
-  /* perhaps should catch overflow here too */
-  h->vset (h->vector, h->base + (size_t) p, v);
+  size_t pos;
+  if (p < 0)
+    {
+      size_t magnitude = (size_t) -(int64_t) p;
+      if (SCM_UNLIKELY (magnitude > h->base))
+        scm_out_of_range (NULL, scm_from_int32 (p));
+      pos = h->base - magnitude;
+    }
+  else
+    {
+      if (SCM_UNLIKELY ((size_t) p > SIZE_MAX - h->base))
+        scm_out_of_range (NULL, scm_from_int32 (p));
+      pos = h->base + (size_t) p;
+    }
+  h->vset (h->vector, pos, v);
 }
 
 #endif

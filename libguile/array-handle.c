@@ -152,11 +152,14 @@ initialize_vector_handle (scm_t_array_handle *h, size_t len,
                           scm_t_vector_ref vref, scm_t_vector_set vset,
                           const void *elements, int mutable_p)
 {
+  if (len > SCM_ARRAY_ELEMENTS_MAX)
+    scm_out_of_range (NULL, scm_from_size_t (len));
+
   h->base = 0;
   h->ndims = 1;
   h->dims = &h->dim0;
   h->dim0.lbnd = 0;
-  h->dim0.ubnd = (ssize_t) (len - 1U);
+  h->dim0.ubnd = len == 0 ? -1 : (int32_t) (len - 1);
   h->dim0.inc = 1;
   h->element_type = element_type;
   /* elements != writable_elements is used to check mutability later on.
@@ -181,6 +184,57 @@ bitvector_set_x (SCM bv, size_t idx, SCM val)
     scm_c_bitvector_set_bit_x (bv, idx);
   else
     scm_c_bitvector_clear_bit_x (bv, idx);
+}
+
+static void
+validate_array_handle (scm_t_array_handle *h)
+{
+  int64_t min_offset = 0, max_offset = 0;
+  size_t elements = 1;
+  size_t k;
+
+  if (h->ndims > SCM_ARRAY_MAX_NDIM)
+    scm_misc_error (NULL, "array rank exceeds maximum ~a",
+                    scm_list_1 (scm_from_int (SCM_ARRAY_MAX_NDIM)));
+
+  for (k = 0; k < h->ndims; k++)
+    {
+      scm_t_array_dim *dim = &h->dims[k];
+      int64_t extent = (int64_t) dim->ubnd - dim->lbnd + 1;
+
+      if (dim->lbnd < SCM_ARRAY_INDEX_MIN
+          || dim->lbnd > SCM_ARRAY_INDEX_MAX
+          || dim->ubnd < INT32_MIN
+          || dim->ubnd > SCM_ARRAY_INDEX_MAX
+          || extent < 0 || extent > SCM_ARRAY_EXTENT_MAX
+          || dim->inc < SCM_ARRAY_INDEX_MIN
+          || dim->inc > SCM_ARRAY_INDEX_MAX
+          || (extent != 0
+              && elements > SCM_ARRAY_ELEMENTS_MAX / extent))
+        scm_misc_error (NULL, "invalid array dimension", SCM_EOL);
+
+      elements *= extent;
+      if (extent > 0)
+        {
+          int64_t contribution = (extent - 1) * dim->inc;
+          if (dim->inc < 0)
+            min_offset += contribution;
+          else
+            max_offset += contribution;
+          if (min_offset < -SCM_ARRAY_ELEMENTS_MAX
+              || max_offset > SCM_ARRAY_ELEMENTS_MAX)
+            scm_misc_error (NULL, "array offset out of range", SCM_EOL);
+        }
+    }
+
+  if (elements != 0)
+    {
+      size_t length = scm_c_array_length (h->vector);
+      int64_t min_pos = (int64_t) h->base + min_offset;
+      int64_t max_pos = (int64_t) h->base + max_offset;
+      if (min_pos < 0 || max_pos < min_pos || max_pos >= length)
+        scm_misc_error (NULL, "array offset out of range", SCM_EOL);
+    }
 }
 
 void
@@ -267,23 +321,40 @@ scm_array_get_handle (SCM array, scm_t_array_handle *h)
       h->base = SCM_I_ARRAY_BASE (array);
       h->ndims = SCM_I_ARRAY_NDIM (array);
       h->dims = SCM_I_ARRAY_DIMS (array);
+      validate_array_handle (h);
       break;
     default:
       scm_wrong_type_arg_msg (NULL, 0, array, "array");
     }
 }
 
-ssize_t
+static void check_array_index_bounds (scm_t_array_dim *dim, int32_t idx);
+
+static int32_t
+array_handle_pos_add (int32_t pos, int32_t idx, scm_t_array_dim *dim)
+{
+  int64_t result = (int64_t) pos
+    + ((int64_t) idx - dim->lbnd) * dim->inc;
+
+  if (result < -SCM_ARRAY_ELEMENTS_MAX
+      || result > SCM_ARRAY_ELEMENTS_MAX)
+    scm_out_of_range (NULL, scm_from_int64 (result));
+
+  return (int32_t) result;
+}
+
+int32_t
 scm_array_handle_pos (scm_t_array_handle *h, SCM indices)
 {
   scm_t_array_dim *s = scm_array_handle_dims (h);
-  ssize_t pos = 0, i;
+  int32_t pos = 0, i;
   size_t k = scm_array_handle_rank (h);
   
   while (k > 0 && scm_is_pair (indices))
     {
-      i = scm_to_signed_integer (SCM_CAR (indices), s->lbnd, s->ubnd);
-      pos += (i - s->lbnd) * s->inc;
+      i = scm_to_int32 (SCM_CAR (indices));
+      check_array_index_bounds (s, i);
+      pos = array_handle_pos_add (pos, i, s);
       k--;
       s++;
       indices = SCM_CDR (indices);
@@ -295,18 +366,18 @@ scm_array_handle_pos (scm_t_array_handle *h, SCM indices)
 }
 
 static void
-check_array_index_bounds (scm_t_array_dim *dim, ssize_t idx)
+check_array_index_bounds (scm_t_array_dim *dim, int32_t idx)
 {
   if (idx < dim->lbnd || idx > dim->ubnd)
     scm_error (scm_out_of_range_key, NULL, "Value out of range ~S to ~S: ~S",
-               scm_list_3 (scm_from_ssize_t (dim->lbnd),
-                           scm_from_ssize_t (dim->ubnd),
-                           scm_from_ssize_t (idx)),
-               scm_list_1 (scm_from_ssize_t (idx)));
+               scm_list_3 (scm_from_int32 (dim->lbnd),
+                           scm_from_int32 (dim->ubnd),
+                           scm_from_int32 (idx)),
+               scm_list_1 (scm_from_int32 (idx)));
 }
 
-ssize_t
-scm_array_handle_pos_1 (scm_t_array_handle *h, ssize_t idx0)
+int32_t
+scm_array_handle_pos_1 (scm_t_array_handle *h, int32_t idx0)
 {
   scm_t_array_dim *dim = scm_array_handle_dims (h);
 
@@ -316,11 +387,11 @@ scm_array_handle_pos_1 (scm_t_array_handle *h, ssize_t idx0)
 
   check_array_index_bounds (&dim[0], idx0);
 
-  return (idx0 - dim[0].lbnd) * dim[0].inc;
+  return array_handle_pos_add (0, idx0, &dim[0]);
 }
 
-ssize_t
-scm_array_handle_pos_2 (scm_t_array_handle *h, ssize_t idx0, ssize_t idx1)
+int32_t
+scm_array_handle_pos_2 (scm_t_array_handle *h, int32_t idx0, int32_t idx1)
 {
   scm_t_array_dim *dim = scm_array_handle_dims (h);
 
@@ -331,8 +402,8 @@ scm_array_handle_pos_2 (scm_t_array_handle *h, ssize_t idx0, ssize_t idx1)
   check_array_index_bounds (&dim[0], idx0);
   check_array_index_bounds (&dim[1], idx1);
 
-  return ((idx0 - dim[0].lbnd) * dim[0].inc
-          + (idx1 - dim[1].lbnd) * dim[1].inc);
+  return array_handle_pos_add (array_handle_pos_add (0, idx0, &dim[0]),
+                               idx1, &dim[1]);
 }
 
 SCM

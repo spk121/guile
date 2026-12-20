@@ -945,6 +945,40 @@
       (array-set! b #t 1 1)
       (array-equal? a b))))
 
+(with-test-prefix/c&e "array size limits"
+
+  (pass-if-exception "dimension above maximum"
+    exception:out-of-range
+    (make-array #f 2147483647))
+
+  (pass-if-exception "product above maximum"
+    exception:out-of-range
+    (make-array #f 46341 46341))
+
+  (pass-if-exception "lower bound below minimum"
+    exception:out-of-range
+    (make-array #f '(-2147483648 -2147483648)))
+
+  (pass-if-exception "upper bound above maximum"
+    exception:out-of-range
+    (make-array #f '(0 2147483647)))
+
+  (pass-if "index bounds at limits"
+    (let ((a (make-array #f '(-2147483647 -2147483647)))
+          (b (make-array #f '(2147483646 2147483646))))
+      (and (array-in-bounds? a -2147483647)
+           (array-in-bounds? b 2147483646))))
+
+  (pass-if "empty extent at minimum index"
+    (zero? (array-length
+            (make-array #f '(-2147483647 -2147483648)))))
+
+  (pass-if-exception "rank above maximum"
+    (cons 'misc-error "array rank exceeds maximum")
+    (apply make-array #f
+           (let loop ((n 257) (dims '()))
+             (if (zero? n) dims (loop (1- n) (cons 1 dims)))))))
+
 ;;;
 ;;; equal? with vector and one-dimensional array
 ;;;

@@ -53,13 +53,41 @@
 /* The WHAT argument for `scm_gc_malloc ()' et al.  */
 static const char vi_gc_hint[] = "array-indices";
 
-static SCM
-make1array (SCM v, ssize_t inc)
+static size_t
+array_next_pos (size_t pos, int32_t inc)
 {
+  if (inc < 0)
+    {
+      size_t magnitude = (size_t) -(int64_t) inc;
+      if (pos < magnitude)
+        scm_out_of_range (NULL, scm_from_size_t (pos));
+      return pos - magnitude;
+    }
+
+  if ((size_t) inc > SCM_ARRAY_ELEMENTS_MAX - pos)
+    scm_out_of_range (NULL, scm_from_size_t (pos));
+  return pos + (size_t) inc;
+}
+
+static int32_t
+array_scaled_offset (int32_t index, int32_t inc)
+{
+  int64_t offset = (int64_t) index * inc;
+  if (offset < SCM_ARRAY_INDEX_MIN || offset > SCM_ARRAY_INDEX_MAX)
+    scm_out_of_range (NULL, scm_from_int64 (offset));
+  return offset;
+}
+
+static SCM
+make1array (SCM v, int32_t inc)
+{
+  size_t len = scm_c_array_length (v);
+  if (len > SCM_ARRAY_ELEMENTS_MAX)
+    scm_out_of_range (NULL, scm_from_size_t (len));
   SCM a = scm_i_make_array (1);
   SCM_I_ARRAY_SET_BASE (a, 0);
   SCM_I_ARRAY_DIMS (a)->lbnd = 0;
-  SCM_I_ARRAY_DIMS (a)->ubnd = scm_c_array_length (v) - 1;
+  SCM_I_ARRAY_DIMS (a)->ubnd = len == 0 ? -1 : (int32_t) (len - 1);
   SCM_I_ARRAY_DIMS (a)->inc = inc;
   SCM_I_ARRAY_SET_V (a, v);
   return a;
@@ -67,15 +95,20 @@ make1array (SCM v, ssize_t inc)
 
 /* Linear index of not-unrolled index set. */
 static size_t
-cindk (SCM ra, ssize_t *ve, int kend)
+cindk (SCM ra, int32_t *ve, int kend)
 {
   if (SCM_I_ARRAYP (ra))
     {
       int k;
-      size_t i = SCM_I_ARRAY_BASE (ra);
+      int64_t i = SCM_I_ARRAY_BASE (ra);
       for (k = 0; k < kend; ++k)
-        i += (ve[k] - SCM_I_ARRAY_DIMS (ra)[k].lbnd) * SCM_I_ARRAY_DIMS (ra)[k].inc;
-      return i;
+        {
+          i += ((int64_t) ve[k] - SCM_I_ARRAY_DIMS (ra)[k].lbnd)
+            * SCM_I_ARRAY_DIMS (ra)[k].inc;
+          if (i < 0 || i > SCM_ARRAY_ELEMENTS_MAX)
+            scm_out_of_range (NULL, scm_from_int64 (i));
+        }
+      return (size_t) i;
     }
   else
     return 0; /* this is BASE */
@@ -104,7 +137,7 @@ scm_ramapc (void *cproc_ptr, SCM data, SCM ra0, SCM lra, const char *what)
   int (*cproc) () = cproc_ptr;
   SCM z, va0, lva, *plva;
   int k, kmax, kroll;
-  ssize_t *vi, inc;
+  int32_t *vi, inc;
   size_t len;
 
   /* Prepare reference argument. */
@@ -117,7 +150,13 @@ scm_ramapc (void *cproc_ptr, SCM data, SCM ra0, SCM lra, const char *what)
       /* Find unroll depth */
       for (kroll = MAX (0, kmax); kroll > 0; --kroll)
         {
-          inc *= (UBND (ra0, kroll) - LBND (ra0, kroll) + 1);
+          int64_t extent = (int64_t) UBND (ra0, kroll) - LBND (ra0, kroll) + 1;
+          int64_t unrolled_inc = (int64_t) inc * extent;
+          if (unrolled_inc < SCM_ARRAY_INDEX_MIN
+              || unrolled_inc > SCM_ARRAY_INDEX_MAX)
+            scm_misc_error (what, "array increment out of range: ~S",
+                            scm_list_1 (ra0));
+          inc = unrolled_inc;
           if (inc != SCM_I_ARRAY_DIMS (ra0)[kroll-1].inc)
             break;
         }
@@ -144,10 +183,16 @@ scm_ramapc (void *cproc_ptr, SCM data, SCM ra0, SCM lra, const char *what)
           /* Check unroll depth. */
           for (k = kmax; k > kroll; --k)
             {
-              ssize_t l0 = LBND (ra0, k), u0 = UBND (ra0, k);
+              int32_t l0 = LBND (ra0, k), u0 = UBND (ra0, k);
               if (l0 < LBND (ra1, k) || u0 > UBND (ra1, k))
                 scm_misc_error (what, "array shape mismatch: ~S", scm_list_1 (ra0));
-              inc *= (u0 - l0 + 1);
+              int64_t extent = (int64_t) u0 - l0 + 1;
+              int64_t unrolled_inc = (int64_t) inc * extent;
+              if (unrolled_inc < SCM_ARRAY_INDEX_MIN
+                  || unrolled_inc > SCM_ARRAY_INDEX_MAX)
+                scm_misc_error (what, "array increment out of range: ~S",
+                                scm_list_1 (ra0));
+              inc = unrolled_inc;
               if (inc != SCM_I_ARRAY_DIMS (ra1)[k-1].inc)
                 {
                   kroll = k;
@@ -175,18 +220,24 @@ scm_ramapc (void *cproc_ptr, SCM data, SCM ra0, SCM lra, const char *what)
 
   /* Check emptiness of not-unrolled axes. */
   for (k = 0; k < kroll; ++k)
-    if (0 == (UBND (ra0, k) - LBND (ra0, k) + 1))
+    if (UBND (ra0, k) == LBND (ra0, k) - 1)
       return 1;
 
   /* Set unrolled size. */
   for (len = 1; k <= kmax; ++k)
-    len *= (UBND (ra0, k) - LBND (ra0, k) + 1);
+    {
+      size_t extent = (int64_t) UBND (ra0, k) - LBND (ra0, k) + 1;
+      if (extent > SCM_ARRAY_ELEMENTS_MAX
+          || (extent != 0 && len > SCM_ARRAY_ELEMENTS_MAX / extent))
+        scm_misc_error (what, "array size exceeds maximum", scm_list_1 (ra0));
+      len *= extent;
+    }
   UBND (va0, 0) = len - 1;
   for (z = lva; !scm_is_null (z); z = SCM_CDR (z))
     UBND (SCM_CAR (z), 0) = len - 1;
 
   /* Set starting indices and go. */
-  vi = scm_gc_malloc_pointerless (sizeof(ssize_t) * kroll, vi_gc_hint);
+  vi = scm_gc_malloc_pointerless (sizeof(int32_t) * kroll, vi_gc_hint);
   for (k = 0; k < kroll; ++k)
     vi[k] = LBND (ra0, k);
   do
@@ -223,15 +274,19 @@ scm_ramapc (void *cproc_ptr, SCM data, SCM ra0, SCM lra, const char *what)
 static int
 rafill (SCM dst, SCM fill, SCM ignored)
 {
-  size_t n = SCM_I_ARRAY_DIMS (dst)->ubnd + 1;
+  size_t n = (int64_t) SCM_I_ARRAY_DIMS (dst)->ubnd + 1;
   size_t i = SCM_I_ARRAY_BASE (dst);
-  ssize_t inc = SCM_I_ARRAY_DIMS (dst)->inc;
+  int32_t inc = SCM_I_ARRAY_DIMS (dst)->inc;
   scm_t_array_handle h;
   dst = SCM_I_ARRAY_V (dst);
   scm_array_get_handle (dst, &h);
 
-  for (; n-- > 0; i += inc)
-    h.vset (h.vector, i, fill);
+  while (n > 0)
+    {
+      h.vset (h.vector, i, fill);
+      if (--n > 0)
+        i = array_next_pos (i, inc);
+    }
 
   scm_array_handle_release (&h);
   return 1;
@@ -253,12 +308,12 @@ static int
 racp (SCM src, SCM dst)
 {
   size_t i_s, i_d, n;
-  ssize_t inc_s, inc_d;
+  int32_t inc_s, inc_d;
   scm_t_array_handle h_s, h_d;
   dst = SCM_CAR (dst);
   i_s = SCM_I_ARRAY_BASE (src);
   i_d = SCM_I_ARRAY_BASE (dst);
-  n = (SCM_I_ARRAY_DIMS (src)->ubnd + 1);
+  n = (int64_t) SCM_I_ARRAY_DIMS (src)->ubnd + 1;
   inc_s = SCM_I_ARRAY_DIMS (src)->inc;
   inc_d = SCM_I_ARRAY_DIMS (dst)->inc;
   src = SCM_I_ARRAY_V (src);
@@ -273,12 +328,26 @@ racp (SCM src, SCM dst)
       SCM * el_d = h_d.writable_elements;
       if (!el_d && n>0)
         scm_wrong_type_arg_msg ("array-copy!", SCM_ARG2, dst, "mutable array");
-      for (; n-- > 0; i_s += inc_s, i_d += inc_d)
-        el_d[i_d] = el_s[i_s];
+      while (n > 0)
+        {
+          el_d[i_d] = el_s[i_s];
+          if (--n > 0)
+            {
+              i_s = array_next_pos (i_s, inc_s);
+              i_d = array_next_pos (i_d, inc_d);
+            }
+        }
     }
   else
-    for (; n-- > 0; i_s += inc_s, i_d += inc_d)
-      h_d.vset (h_d.vector, i_d, h_s.vref (h_s.vector, i_s));
+    while (n > 0)
+      {
+        h_d.vset (h_d.vector, i_d, h_s.vref (h_s.vector, i_s));
+        if (--n > 0)
+          {
+            i_s = array_next_pos (i_s, inc_s);
+            i_d = array_next_pos (i_d, inc_d);
+          }
+      }
 
   scm_array_handle_release (&h_d);
   scm_array_handle_release (&h_s);
@@ -308,39 +377,58 @@ static int
 ramap (SCM ra0, SCM proc, SCM ras)
 {
   size_t i0 = SCM_I_ARRAY_BASE (ra0);
-  ssize_t inc0 = SCM_I_ARRAY_DIMS (ra0)->inc;
-  size_t n = SCM_I_ARRAY_DIMS (ra0)->ubnd + 1;
+  int32_t inc0 = SCM_I_ARRAY_DIMS (ra0)->inc;
+  size_t n = (int64_t) SCM_I_ARRAY_DIMS (ra0)->ubnd + 1;
   scm_t_array_handle h0;
   ra0 = SCM_I_ARRAY_V (ra0);
   scm_array_get_handle (ra0, &h0);
 
   if (scm_is_null (ras))
-    for (; n--; i0 += inc0)
-      h0.vset (h0.vector, i0, scm_call_0 (proc));
+    while (n > 0)
+      {
+        h0.vset (h0.vector, i0, scm_call_0 (proc));
+        if (--n > 0)
+          i0 = array_next_pos (i0, inc0);
+      }
   else
     {
       SCM ra1 = SCM_CAR (ras);
       size_t i1 = SCM_I_ARRAY_BASE (ra1);
-      ssize_t inc1 = SCM_I_ARRAY_DIMS (ra1)->inc;
+      int32_t inc1 = SCM_I_ARRAY_DIMS (ra1)->inc;
       scm_t_array_handle h1;
       ra1 = SCM_I_ARRAY_V (ra1);
       scm_array_get_handle (ra1, &h1);
       ras = SCM_CDR (ras);
       if (scm_is_null (ras))
-        for (; n--; i0 += inc0, i1 += inc1)
-          h0.vset (h0.vector, i0, scm_call_1 (proc, h1.vref (h1.vector, i1)));
+        while (n > 0)
+          {
+            h0.vset (h0.vector, i0, scm_call_1 (proc, h1.vref (h1.vector, i1)));
+            if (--n > 0)
+              {
+                i0 = array_next_pos (i0, inc0);
+                i1 = array_next_pos (i1, inc1);
+              }
+          }
       else
         {
           SCM ra2 = SCM_CAR (ras);
           size_t i2 = SCM_I_ARRAY_BASE (ra2);
-          ssize_t inc2 = SCM_I_ARRAY_DIMS (ra2)->inc;
+          int32_t inc2 = SCM_I_ARRAY_DIMS (ra2)->inc;
           scm_t_array_handle h2;
           ra2 = SCM_I_ARRAY_V (ra2);
           scm_array_get_handle (ra2, &h2);
           ras = SCM_CDR (ras);
           if (scm_is_null (ras))
-            for (; n--; i0 += inc0, i1 += inc1, i2 += inc2)
-              h0.vset (h0.vector, i0, scm_call_2 (proc, h1.vref (h1.vector, i1), h2.vref (h2.vector, i2)));
+            while (n > 0)
+              {
+                h0.vset (h0.vector, i0, scm_call_2 (proc, h1.vref (h1.vector, i1), h2.vref (h2.vector, i2)));
+                if (--n > 0)
+                  {
+                    i0 = array_next_pos (i0, inc0);
+                    i1 = array_next_pos (i1, inc1);
+                    i2 = array_next_pos (i2, inc2);
+                  }
+              }
           else
             {
               scm_t_array_handle *hs;
@@ -349,7 +437,7 @@ ramap (SCM ra0, SCM proc, SCM ras)
               SCM *p = &args;
               SCM **sa = scm_gc_malloc (sizeof(SCM *) * restn, vi_gc_hint);
               size_t k;
-              ssize_t i;
+              int32_t i;
               
               for (k = 0; k < restn; ++k)
                 {
@@ -362,11 +450,18 @@ ramap (SCM ra0, SCM proc, SCM ras)
               for (k = 0; k < restn; ++k, ras = scm_cdr (ras))
                 scm_array_get_handle (scm_car (ras), hs+k);
 
-              for (i = 0; n--; i0 += inc0, i1 += inc1, i2 += inc2, ++i)
+              for (i = 0; n > 0; ++i, --n)
                 {
                   for (k = 0; k < restn; ++k)
-                    *(sa[k]) = scm_array_handle_ref (hs+k, i*hs[k].dims[0].inc);
+                    *(sa[k]) = scm_array_handle_ref
+                      (hs+k, array_scaled_offset (i, hs[k].dims[0].inc));
                   h0.vset (h0.vector, i0, scm_apply_2 (proc, h1.vref (h1.vector, i1), h2.vref (h2.vector, i2), args));
+                  if (n > 1)
+                    {
+                      i0 = array_next_pos (i0, inc0);
+                      i1 = array_next_pos (i1, inc1);
+                      i2 = array_next_pos (i2, inc2);
+                    }
                 }
 
               for (k = 0; k < restn; ++k)
@@ -410,15 +505,19 @@ static int
 rafe (SCM ra0, SCM proc, SCM ras)
 {
   size_t i0 = SCM_I_ARRAY_BASE (ra0);
-  ssize_t inc0 = SCM_I_ARRAY_DIMS (ra0)->inc;
-  size_t n = SCM_I_ARRAY_DIMS (ra0)->ubnd + 1;
+  int32_t inc0 = SCM_I_ARRAY_DIMS (ra0)->inc;
+  size_t n = (int64_t) SCM_I_ARRAY_DIMS (ra0)->ubnd + 1;
   scm_t_array_handle h0;
   ra0 = SCM_I_ARRAY_V (ra0);
   scm_array_get_handle (ra0, &h0);
 
   if (scm_is_null (ras))
-    for (; n--; i0 += inc0)
-      scm_call_1 (proc, h0.vref (h0.vector, i0));
+    while (n > 0)
+      {
+        scm_call_1 (proc, h0.vref (h0.vector, i0));
+        if (--n > 0)
+          i0 = array_next_pos (i0, inc0);
+      }
   else
     {
       scm_t_array_handle *hs;      
@@ -438,11 +537,14 @@ rafe (SCM ra0, SCM proc, SCM ras)
       for (size_t k = 0; k < restn; ++k, ras = scm_cdr (ras))
         scm_array_get_handle (scm_car (ras), hs+k);
 
-      for (ssize_t i = 0; n--; i0 += inc0, ++i)
+      for (int32_t i = 0; n > 0; ++i, --n)
         {
           for (size_t k = 0; k < restn; ++k)
-            *(sa[k]) = scm_array_handle_ref (hs+k, i*hs[k].dims[0].inc);
+            *(sa[k]) = scm_array_handle_ref
+              (hs+k, array_scaled_offset (i, hs[k].dims[0].inc));
           scm_apply_1 (proc, h0.vref (h0.vector, i0), args);
+          if (n > 1)
+            i0 = array_next_pos (i0, inc0);
         }
 
       for (size_t k = 0; k < restn; ++k)
@@ -469,12 +571,16 @@ static void
 array_index_map_1 (SCM ra, SCM proc)
 {
   scm_t_array_handle h;
-  ssize_t i, inc;
-  size_t p;
+  int32_t i, inc;
+  int32_t p = 0;
   scm_array_get_handle (ra, &h);
   inc = h.dims[0].inc;
-  for (i = h.dims[0].lbnd, p = h.base; i <= h.dims[0].ubnd; ++i, p += inc)
-    h.vset (h.vector, p, scm_call_1 (proc, scm_from_ssize_t (i)));
+  for (i = h.dims[0].lbnd; i <= h.dims[0].ubnd; ++i)
+    {
+      scm_array_handle_set (&h, p, scm_call_1 (proc, scm_from_int32 (i)));
+      if (i < h.dims[0].ubnd)
+        p += inc;
+    }
   scm_array_handle_release (&h);
 }
 
@@ -488,7 +594,7 @@ array_index_map_n (SCM ra, SCM proc)
   SCM args = SCM_EOL;
   SCM *p = &args;
 
-  ssize_t *vi = scm_gc_malloc_pointerless (sizeof(ssize_t) * (kmax + 1), vi_gc_hint);
+  int32_t *vi = scm_gc_malloc_pointerless (sizeof(int32_t) * (kmax + 1), vi_gc_hint);
   SCM **si = scm_gc_malloc_pointerless (sizeof(SCM *) * (kmax + 1), vi_gc_hint);
 
   for (k = 0; k <= kmax; k++)
@@ -496,7 +602,7 @@ array_index_map_n (SCM ra, SCM proc)
       vi[k] = SCM_I_ARRAY_DIMS (ra)[k].lbnd;
       if (vi[k] > SCM_I_ARRAY_DIMS (ra)[k].ubnd)
         return;
-      *p = scm_cons (scm_from_ssize_t (vi[k]), SCM_EOL);
+      *p = scm_cons (scm_from_int32 (vi[k]), SCM_EOL);
       si[k] = SCM_CARLOC (*p);
       p = SCM_CDRLOC (*p);
     }
@@ -512,15 +618,16 @@ array_index_map_n (SCM ra, SCM proc)
           i = cindk (ra, vi, kmax+1);
           for (; vi[kmax] <= SCM_I_ARRAY_DIMS (ra)[kmax].ubnd; ++vi[kmax])
             {
-              *(si[kmax]) = scm_from_ssize_t (vi[kmax]);
+              *(si[kmax]) = scm_from_int32 (vi[kmax]);
               h.vset (h.vector, i, scm_apply_0 (proc, args));
-              i += SCM_I_ARRAY_DIMS (ra)[kmax].inc;
+              if (vi[kmax] < SCM_I_ARRAY_DIMS (ra)[kmax].ubnd)
+                i = array_next_pos (i, SCM_I_ARRAY_DIMS (ra)[kmax].inc);
             }
           k--;
         }
       else if (vi[k] < SCM_I_ARRAY_DIMS (ra)[k].ubnd)
         {
-          *(si[k]) = scm_from_ssize_t (++vi[k]);
+          *(si[k]) = scm_from_int32 (++vi[k]);
           k++;
         }
       else
@@ -576,30 +683,46 @@ SCM_DEFINE (scm_array_index_map_x, "array-index-map!", 2, 0, 0,
 
 static int
 array_compare (scm_t_array_handle *hx, scm_t_array_handle *hy,
-               size_t dim, unsigned long posx, unsigned long posy)
+               size_t dim, int32_t posx, int32_t posy)
 {
   if (dim == scm_array_handle_rank (hx))
     return scm_is_true (scm_equal_p (scm_array_handle_ref (hx, posx),
                                      scm_array_handle_ref (hy, posy)));
   else
     {
-      long incx, incy;
+      int32_t incx, incy;
       size_t i;
 
       if (hx->dims[dim].lbnd != hy->dims[dim].lbnd
           || hx->dims[dim].ubnd != hy->dims[dim].ubnd)
         return 0;
 
-      i = hx->dims[dim].ubnd - hx->dims[dim].lbnd + 1;
+      i = (int64_t) hx->dims[dim].ubnd - hx->dims[dim].lbnd + 1;
+      if (i == 0)
+        return 1;
 
       incx = hx->dims[dim].inc;
       incy = hy->dims[dim].inc;
-      posx += (i - 1) * incx;
-      posy += (i - 1) * incy;
+      int64_t startx = (int64_t) posx + (int64_t) (i - 1) * incx;
+      int64_t starty = (int64_t) posy + (int64_t) (i - 1) * incy;
+      if (startx < -SCM_ARRAY_ELEMENTS_MAX
+          || startx > SCM_ARRAY_ELEMENTS_MAX
+          || starty < -SCM_ARRAY_ELEMENTS_MAX
+          || starty > SCM_ARRAY_ELEMENTS_MAX)
+        scm_misc_error (NULL, "array offset out of range", SCM_EOL);
+      posx = startx;
+      posy = starty;
 
-      for (; i > 0; i--, posx -= incx, posy -= incy)
-        if (!array_compare (hx, hy, dim + 1, posx, posy))
-          return 0;
+      for (; i > 0; i--)
+        {
+          if (!array_compare (hx, hy, dim + 1, posx, posy))
+            return 0;
+          if (i > 1)
+            {
+              posx -= incx;
+              posy -= incy;
+            }
+        }
       return 1;
     }
 }
@@ -667,6 +790,8 @@ SCM
 scm_i_array_rebase (SCM a, size_t base)
 {
     size_t ndim = SCM_I_ARRAY_NDIM (a);
+    if (ndim > SCM_ARRAY_MAX_NDIM || base > SCM_ARRAY_ELEMENTS_MAX)
+      scm_misc_error (NULL, "array offset out of range", SCM_EOL);
     SCM b = scm_i_raw_array (ndim);
     SCM_I_ARRAY_SET_V (b, SCM_I_ARRAY_V (a));
 /* FIXME do check base */
@@ -675,7 +800,31 @@ scm_i_array_rebase (SCM a, size_t base)
     return b;
 }
 
-static inline size_t padtoptr(size_t d) { return (d + (sizeof (void *) - 1)) & ~(sizeof (void *) - 1); }
+static inline size_t
+padtoptr (size_t d)
+{
+  return (d + (sizeof (void *) - 1)) & ~(sizeof (void *) - 1);
+}
+
+static size_t
+checked_padded_size (size_t count, size_t item_size)
+{
+  if (count > SIZE_MAX / item_size)
+    scm_misc_error (NULL, "array iteration workspace is too large", SCM_EOL);
+  size_t bytes = count * item_size;
+  if (bytes > SIZE_MAX - (sizeof (void *) - 1))
+    scm_misc_error (NULL, "array iteration workspace is too large", SCM_EOL);
+  return padtoptr (bytes);
+}
+
+static void
+add_pool_size (size_t *size, size_t count, size_t item_size)
+{
+  size_t bytes = checked_padded_size (count, item_size);
+  if (bytes > SIZE_MAX - *size)
+    scm_misc_error (NULL, "array iteration workspace is too large", SCM_EOL);
+  *size += bytes;
+}
 
 SCM_DEFINE (scm_array_slice_for_each, "array-slice-for-each", 2, 0, 1,
             (SCM frame_rank, SCM op, SCM args),
@@ -703,12 +852,12 @@ SCM_DEFINE (scm_array_slice_for_each, "array-slice-for-each", 2, 0, 1,
   int const N = scm_ilength (args);
   int const frank = scm_to_int (frame_rank);
   int ocd;
-  ssize_t step;
+  int32_t step;
   SCM dargs_ = SCM_EOL;
   char const * msg;
   scm_t_array_dim * ais;
   int n, k;
-  ssize_t z;
+  int32_t z;
 
   /* to be allocated inside the pool */
   scm_t_array_handle * ah;
@@ -716,30 +865,34 @@ SCM_DEFINE (scm_array_slice_for_each, "array-slice-for-each", 2, 0, 1,
   scm_t_array_dim ** as;
   int * rank;
 
-  ssize_t * s;
+  int32_t * s;
   SCM * ai;
   SCM ** dargs;
-  ssize_t * i;
+  int32_t * i;
 
   int * order;
-  size_t * base;
+  int64_t * base;
 
   /* size the pool */
   char * pool;
   char * pool0;
   size_t pool_size = 0;
-  pool_size += padtoptr(N*sizeof (scm_t_array_handle));
-  pool_size += padtoptr(N*sizeof (SCM));
-  pool_size += padtoptr(N*sizeof (scm_t_array_dim *));
-  pool_size += padtoptr(N*sizeof (int));
+  if (N < 0 || frank < 0 || frank > SCM_ARRAY_MAX_NDIM)
+    scm_misc_error (FUNC_NAME, "invalid frame rank or array list", SCM_EOL);
+  if (N == 0)
+    return SCM_UNSPECIFIED;
+  add_pool_size (&pool_size, N, sizeof (scm_t_array_handle));
+  add_pool_size (&pool_size, N, sizeof (SCM));
+  add_pool_size (&pool_size, N, sizeof (scm_t_array_dim *));
+  add_pool_size (&pool_size, N, sizeof (int));
 
-  pool_size += padtoptr(frank*sizeof (ssize_t));
-  pool_size += padtoptr(N*sizeof (SCM));
-  pool_size += padtoptr(N*sizeof (SCM *));
-  pool_size += padtoptr(frank*sizeof (ssize_t));
+  add_pool_size (&pool_size, frank, sizeof (int32_t));
+  add_pool_size (&pool_size, N, sizeof (SCM));
+  add_pool_size (&pool_size, N, sizeof (SCM *));
+  add_pool_size (&pool_size, frank, sizeof (int32_t));
 
-  pool_size += padtoptr(frank*sizeof (int));
-  pool_size += padtoptr(N*sizeof (size_t));
+  add_pool_size (&pool_size, frank, sizeof (int));
+  add_pool_size (&pool_size, N, sizeof (int64_t));
   pool = scm_gc_malloc (pool_size, "pool");
 
   /* place the items in the pool */
@@ -753,13 +906,13 @@ SCM_DEFINE (scm_array_slice_for_each, "array-slice-for-each", 2, 0, 1,
   AFIC_ALLOC_ADVANCE (pool, N, scm_t_array_dim *, as);
   AFIC_ALLOC_ADVANCE (pool, N, int, rank);
 
-  AFIC_ALLOC_ADVANCE (pool, frank, ssize_t, s);
+  AFIC_ALLOC_ADVANCE (pool, frank, int32_t, s);
   AFIC_ALLOC_ADVANCE (pool, N, SCM, ai);
   AFIC_ALLOC_ADVANCE (pool, N, SCM *, dargs);
-  AFIC_ALLOC_ADVANCE (pool, frank, ssize_t, i);
+  AFIC_ALLOC_ADVANCE (pool, frank, int32_t, i);
 
   AFIC_ALLOC_ADVANCE (pool, frank, int, order);
-  AFIC_ALLOC_ADVANCE (pool, N, size_t, base);
+  AFIC_ALLOC_ADVANCE (pool, N, int64_t, base);
   assert((pool0+pool_size==pool) && "internal error");
 #undef AFIC_ALLOC_ADVANCE
 
@@ -790,7 +943,7 @@ SCM_DEFINE (scm_array_slice_for_each, "array-slice-for-each", 2, 0, 1,
                   msg = "mismatched frames: ~S, ~S";
                   goto check_msg;
                 }
-              s[k] = as[n][k].ubnd - as[n][k].lbnd + 1;
+              s[k] = (int64_t) as[n][k].ubnd - as[n][k].lbnd + 1;
 
               /* this check is needed if the array cannot be entirely */
               /* unrolled, because the unrolled subloop will be run before */
@@ -849,10 +1002,17 @@ SCM_DEFINE (scm_array_slice_for_each, "array-slice-for-each", 2, 0, 1,
   /* find outermost compact dim. */
   step = s[order[0]];
   ocd = 1;
-  for (; ocd<frank; step *= s[order[ocd]], ++ocd)
-    for (n=0; n!=N; ++n)
-      if (step*as[n][order[0]].inc!=as[n][order[ocd]].inc)
-        goto ocd_reached;
+  for (; ocd<frank; ++ocd)
+    {
+      for (n=0; n!=N; ++n)
+        if ((int64_t) step * as[n][order[0]].inc
+            != as[n][order[ocd]].inc)
+          goto ocd_reached;
+      int64_t next_step = (int64_t) step * s[order[ocd]];
+      if (next_step > SCM_ARRAY_ELEMENTS_MAX)
+        scm_misc_error (FUNC_NAME, "array size exceeds maximum", SCM_EOL);
+      step = next_step;
+    }
  ocd_reached: ;
   /* rank loop. */
   for (n=0; n!=N; ++n)
@@ -869,7 +1029,10 @@ SCM_DEFINE (scm_array_slice_for_each, "array-slice-for-each", 2, 0, 1,
           /* should be in Scheme. */
           for (n=0; n<N; ++n)
             {
-              *dargs[n] = scm_i_array_rebase(ai[n], base[n]);
+              if (base[n] < 0 || base[n] > SCM_ARRAY_ELEMENTS_MAX)
+                scm_misc_error (FUNC_NAME, "array offset out of range",
+                                SCM_EOL);
+              *dargs[n] = scm_i_array_rebase(ai[n], (size_t) base[n]);
               base[n] += as[n][order[0]].inc;
             }
           scm_apply_0(op, dargs_);
@@ -891,7 +1054,8 @@ SCM_DEFINE (scm_array_slice_for_each, "array-slice-for-each", 2, 0, 1,
             {
               i[order[k]] = 0;
               for (n=0; n<N; ++n)
-                base[n] += as[n][order[k]].inc*(1-s[order[k]]);
+                base[n] += (int64_t) as[n][order[k]].inc
+                  * (1 - (int64_t) s[order[k]]);
             }
         }
     }
