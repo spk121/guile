@@ -245,7 +245,7 @@ SCM_DEFINE (scm_array_in_bounds_p, "array-in-bounds?", 1, 0, 1,
       if (!scm_is_pair (args))
         SCM_WRONG_NUM_ARGS ();
       index = SCM_CAR (args);
-      if (!scm_is_integer (index))
+      if (!scm_is_exact_integer (index))
         scm_to_int32 (index);
       args = SCM_CDR (args);
 
@@ -607,18 +607,35 @@ SCM_DEFINE (scm_make_typed_array, "make-typed-array", 2, 0, 1,
   size_t k, rlen = 1;
   scm_t_array_dim *s;
   SCM ra;
+  int empty = 0;
 
   ra = scm_i_shap2ra (bounds);
   s = SCM_I_ARRAY_DIMS (ra);
   k = SCM_I_ARRAY_NDIM (ra);
 
+  for (size_t j = 0; j < k; j++)
+    if (s[j].ubnd < s[j].lbnd)
+      empty = 1;
+
   while (k--)
     {
       int64_t extent = (int64_t) s[k].ubnd - s[k].lbnd + 1;
-      if (extent < 0 || extent > SCM_ARRAY_EXTENT_MAX
-          || (extent != 0 && rlen > SCM_ARRAY_ELEMENTS_MAX / extent))
+      if (extent < 0 || extent > SCM_ARRAY_EXTENT_MAX)
         scm_out_of_range (NULL, bounds);
+      if (rlen > SCM_ARRAY_INDEX_MAX)
+        {
+          if (!empty)
+            scm_out_of_range (NULL, bounds);
+          rlen = 0;
+        }
       s[k].inc = rlen;
+      if (extent != 0 && rlen > SCM_ARRAY_ELEMENTS_MAX / extent)
+        {
+          if (!empty)
+            scm_out_of_range (NULL, bounds);
+          rlen = 0;
+          continue;
+        }
       rlen *= extent;
     }
 
@@ -671,6 +688,7 @@ SCM_DEFINE (scm_make_shared_array, "make-shared-array", 2, 0, 1,
   SCM inds, indptr;
   SCM imap;
   size_t k, elements = 1;
+  int empty = 0;
   int32_t i;
   int64_t old_base, old_min, new_min, old_max, new_max;
   scm_t_array_dim *s;
@@ -681,12 +699,19 @@ SCM_DEFINE (scm_make_shared_array, "make-shared-array", 2, 0, 1,
   s = SCM_I_ARRAY_DIMS (ra);
   for (k = 0; k < SCM_I_ARRAY_NDIM (ra); k++)
     {
-      size_t extent = (int64_t) s[k].ubnd - s[k].lbnd + 1;
-      if (extent > SCM_ARRAY_EXTENT_MAX
-          || (extent != 0
-              && elements > SCM_ARRAY_ELEMENTS_MAX / extent))
-        scm_out_of_range (FUNC_NAME, scm_from_size_t (extent));
-      elements *= extent;
+      int64_t extent = (int64_t) s[k].ubnd - s[k].lbnd + 1;
+      if (extent < 0 || extent > SCM_ARRAY_EXTENT_MAX)
+        scm_out_of_range (FUNC_NAME, scm_from_int64 (extent));
+      if (extent == 0)
+        empty = 1;
+    }
+  if (!empty)
+    for (k = 0; k < SCM_I_ARRAY_NDIM (ra); k++)
+      {
+        size_t extent = (int64_t) s[k].ubnd - s[k].lbnd + 1;
+        if (elements > SCM_ARRAY_ELEMENTS_MAX / extent)
+          scm_out_of_range (FUNC_NAME, scm_from_size_t (extent));
+        elements *= extent;
     }
 
   scm_array_get_handle (oldra, &old_handle);
@@ -697,7 +722,11 @@ SCM_DEFINE (scm_make_shared_array, "make-shared-array", 2, 0, 1,
       old_base = old_min = old_max = SCM_I_ARRAY_BASE (oldra);
       s = scm_array_handle_dims (&old_handle);
       k = scm_array_handle_rank (&old_handle);
-      while (k--)
+      int old_empty = 0;
+      for (size_t j = 0; j < k; j++)
+        if (s[j].ubnd < s[j].lbnd)
+          old_empty = 1;
+      while (k-- && !old_empty)
         {
           int64_t contribution = ((int64_t) s[k].ubnd - s[k].lbnd) * s[k].inc;
           if (s[k].inc > 0)

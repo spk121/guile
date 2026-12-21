@@ -950,11 +950,15 @@
   (pass-if "array-in-bounds? rejects unrepresentable indices"
     (let ((a (make-array #f 1)))
       (and (not (array-in-bounds? a 999999999999999999999999))
-           (not (array-in-bounds? a -999999999999999999999999))))
+           (not (array-in-bounds? a -999999999999999999999999)))))
 
   (pass-if-exception "array-in-bounds? still checks index type"
     exception:wrong-type-arg
     (array-in-bounds? (make-array #f 1) 'not-an-index))
+
+  (pass-if-exception "array-in-bounds? rejects inexact indices with a type error"
+    exception:wrong-type-arg
+    (array-in-bounds? (make-array #f 1) 0.0))
 
   (pass-if-exception "dimension above maximum"
     exception:out-of-range
@@ -987,6 +991,26 @@
   (pass-if "empty extent at minimum index"
     (zero? (array-length
             (make-array #f '(-2147483647 -2147483648)))))
+
+  (pass-if "empty shape skips oversized intermediate products"
+    (let ((a (make-array #f 46341 46341 0)))
+      (and (= 3 (array-rank a))
+           (not (array-in-bounds? a 0 0 0)))))
+
+  (pass-if "empty shared shape skips oversized intermediate products"
+    (let ((a (make-shared-array #()
+                                (lambda (i j k) (list 0))
+                                46341 46341 0)))
+      (= 3 (array-rank a))))
+
+  (pass-if "compiled shared arrays preserve packed dimensions"
+    (let* ((a (make-shared-array #(a b c)
+                                 (lambda (i) (list (* 2 (+ i 2))))
+                                 '(-2 -1)))
+           (compiled (compile a)))
+      (and (equal? (array-shape compiled) '((-2 -1)))
+           (equal? (shared-array-increments compiled) '(2))
+           (equal? (array->list compiled) '(a c)))))
 
   (pass-if-exception "rank above maximum"
     (cons 'misc-error "array rank exceeds maximum")

@@ -597,8 +597,7 @@ scm_from_contiguous_typed_array (SCM type, SCM bounds, const void *bytes,
                                  size_t byte_len)
 #define FUNC_NAME "scm_from_contiguous_typed_array"
 {
-  size_t k, rlen = 1;
-  scm_t_array_dim *s;
+  size_t rlen;
   SCM ra;
   scm_t_array_handle h;
   void *elts;
@@ -609,20 +608,10 @@ scm_from_contiguous_typed_array (SCM type, SCM bounds, const void *bytes,
      "Instead, use scm_make_typed_array() and the array handle functions "
      "to copy data to the new array.");
 
-  ra = scm_i_shap2ra (bounds);
-  s = SCM_I_ARRAY_DIMS (ra);
-  k = SCM_I_ARRAY_NDIM (ra);
-
-  while (k--)
-    {
-      s[k].inc = rlen;
-      SCM_ASSERT_RANGE (1, bounds, s[k].lbnd <= s[k].ubnd + 1);
-      rlen = (s[k].ubnd - s[k].lbnd + 1) * s[k].inc;
-    }
-  SCM_I_ARRAY_SET_V (ra, scm_make_generalized_vector (type, scm_from_size_t (rlen), SCM_UNDEFINED));
-
+  ra = scm_make_typed_array (type, SCM_UNDEFINED, bounds);
 
   scm_array_get_handle (ra, &h);
+  rlen = h.length;
   elts = h.writable_elements;
   sz = scm_array_handle_uniform_element_bit_size (&h);
   scm_array_handle_release (&h);

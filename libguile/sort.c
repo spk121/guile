@@ -105,11 +105,17 @@ SCM_DEFINE (scm_restricted_vector_sort_x, "restricted-vector-sort!", 4, 0, 0,
       scm_error (scm_out_of_range_key, FUNC_NAME, "endpos ~s out of range of ~s",
                  scm_list_2 (endpos, vec), scm_list_1 (endpos));
     }
-  if (handle.element_type == SCM_ARRAY_ELEMENT_TYPE_SCM)
-    quicksort (scm_array_handle_writable_elements (&handle) - dims[0].lbnd * dims[0].inc,
-               spos, epos, dims[0].inc, less);
-  else
-    quicksorta (&handle, spos, epos, less);
+  if (epos >= spos)
+    {
+      if (handle.element_type == SCM_ARRAY_ELEMENT_TYPE_SCM)
+        {
+          int64_t start_offset = ((int64_t) spos - dims[0].lbnd) * dims[0].inc;
+          quicksort (scm_array_handle_writable_elements (&handle) + start_offset,
+                     0, epos - spos, dims[0].inc, less);
+        }
+      else
+        quicksorta (&handle, spos, epos, less);
+    }
 
   scm_array_handle_release (&handle);
   return SCM_UNSPECIFIED;

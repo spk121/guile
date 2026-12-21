@@ -140,6 +140,30 @@ cindk (SCM ra, int32_t *ve, int kend)
     return 0; /* this is BASE */
 }
 
+static size_t
+cindk_with_unrolled_start (SCM ra, SCM reference, int32_t *ve,
+                           int kend, int kmax)
+{
+  int64_t i = cindk (ra, ve, kend);
+
+  if (SCM_I_ARRAYP (ra))
+    for (int k = kend; k <= kmax; k++)
+      {
+        int64_t offset = ((int64_t) LBND (reference, k) - LBND (ra, k))
+          * SCM_I_ARRAY_DIMS (ra)[k].inc;
+        if ((offset > 0 && i > INT64_MAX - offset)
+            || (offset < 0 && i < INT64_MIN - offset))
+          scm_out_of_range (NULL, scm_from_int64 (i));
+        i += offset;
+      }
+  else
+    i += LBND (reference, 0);
+
+  if (i < 0 || i > SCM_ARRAY_ELEMENTS_MAX)
+    scm_out_of_range (NULL, scm_from_int64 (i));
+  return (size_t) i;
+}
+
 /* array mapper: apply cproc to each dimension of the given arrays?.
      int (*cproc) ();   procedure to call on unrolled arrays?
 			   cproc (dest, source list) or
@@ -182,13 +206,9 @@ scm_ramapc (void *cproc_ptr, SCM data, SCM ra0, SCM lra, const char *what)
         {
           int64_t extent = (int64_t) UBND (ra0, kroll) - LBND (ra0, kroll) + 1;
           int64_t unrolled_inc = (int64_t) inc * extent;
-          if (unrolled_inc < SCM_ARRAY_INDEX_MIN
-              || unrolled_inc > SCM_ARRAY_INDEX_MAX)
-            scm_misc_error (what, "array increment out of range: ~S",
-                            scm_list_1 (ra0));
-          inc = unrolled_inc;
-          if (inc != SCM_I_ARRAY_DIMS (ra0)[kroll-1].inc)
+          if (unrolled_inc != SCM_I_ARRAY_DIMS (ra0)[kroll-1].inc)
             break;
+          inc = unrolled_inc;
         }
     }
   else
@@ -218,16 +238,12 @@ scm_ramapc (void *cproc_ptr, SCM data, SCM ra0, SCM lra, const char *what)
                 scm_misc_error (what, "array shape mismatch: ~S", scm_list_1 (ra0));
               int64_t extent = (int64_t) u0 - l0 + 1;
               int64_t unrolled_inc = (int64_t) inc * extent;
-              if (unrolled_inc < SCM_ARRAY_INDEX_MIN
-                  || unrolled_inc > SCM_ARRAY_INDEX_MAX)
-                scm_misc_error (what, "array increment out of range: ~S",
-                                scm_list_1 (ra0));
-              inc = unrolled_inc;
-              if (inc != SCM_I_ARRAY_DIMS (ra1)[k-1].inc)
+              if (unrolled_inc != SCM_I_ARRAY_DIMS (ra1)[k-1].inc)
                 {
                   kroll = k;
                   break;
                 }
+              inc = unrolled_inc;
             }
 
           /* Check matching of not-unrolled axes. */
@@ -256,15 +272,23 @@ scm_ramapc (void *cproc_ptr, SCM data, SCM ra0, SCM lra, const char *what)
   /* Set unrolled size. */
   for (len = 1; k <= kmax; ++k)
     {
-      size_t extent = (int64_t) UBND (ra0, k) - LBND (ra0, k) + 1;
-      if (extent > SCM_ARRAY_ELEMENTS_MAX
-          || (extent != 0 && len > SCM_ARRAY_ELEMENTS_MAX / extent))
+      int64_t extent = (int64_t) UBND (ra0, k) - LBND (ra0, k) + 1;
+      if (extent < 0 || extent > SCM_ARRAY_EXTENT_MAX)
+        scm_misc_error (what, "array size exceeds maximum", scm_list_1 (ra0));
+      if (extent == 0)
+        {
+          len = 0;
+          break;
+        }
+      if (len > SCM_ARRAY_ELEMENTS_MAX / extent)
         scm_misc_error (what, "array size exceeds maximum", scm_list_1 (ra0));
       len *= extent;
     }
-  UBND (va0, 0) = len == 0 ? -1 : (int32_t) (len - 1);
+  if (len == 0)
+    return 1;
+  UBND (va0, 0) = (int32_t) (len - 1);
   for (z = lva; !scm_is_null (z); z = SCM_CDR (z))
-    UBND (SCM_CAR (z), 0) = len == 0 ? -1 : (int32_t) (len - 1);
+    UBND (SCM_CAR (z), 0) = (int32_t) (len - 1);
 
   /* Set starting indices and go. */
   vi = array_gc_malloc_pointerless (kroll, sizeof (int32_t), vi_gc_hint);
@@ -277,7 +301,9 @@ scm_ramapc (void *cproc_ptr, SCM data, SCM ra0, SCM lra, const char *what)
           SCM y = lra;
           SCM_I_ARRAY_SET_BASE (va0, cindk (ra0, vi, kroll));
           for (z = lva; !scm_is_null (z); z = SCM_CDR (z), y = SCM_CDR (y))
-            SCM_I_ARRAY_SET_BASE (SCM_CAR (z), cindk (SCM_CAR (y), vi, kroll));
+            SCM_I_ARRAY_SET_BASE
+              (SCM_CAR (z), cindk_with_unrolled_start
+               (SCM_CAR (y), ra0, vi, kroll, kmax));
           if (! (SCM_UNBNDP (data) ? cproc (va0, lva) : cproc (va0, data, lva)))
             return 0;
           --k;
@@ -838,10 +864,17 @@ scm_i_array_rebase (SCM a, size_t base)
     return b;
 }
 
+union array_pool_alignment
+{
+  void *pointer;
+  int64_t integer;
+};
+
 static inline size_t
 padtoptr (size_t d)
 {
-  return (d + (sizeof (void *) - 1)) & ~(sizeof (void *) - 1);
+  size_t alignment = sizeof (union array_pool_alignment);
+  return ((d + alignment - 1) / alignment) * alignment;
 }
 
 static size_t
@@ -850,7 +883,7 @@ checked_padded_size (size_t count, size_t item_size)
   if (count > SIZE_MAX / item_size)
     scm_misc_error (NULL, "array iteration workspace is too large", SCM_EOL);
   size_t bytes = count * item_size;
-  if (bytes > SIZE_MAX - (sizeof (void *) - 1))
+  if (bytes > SIZE_MAX - (sizeof (union array_pool_alignment) - 1))
     scm_misc_error (NULL, "array iteration workspace is too large", SCM_EOL);
   return padtoptr (bytes);
 }
@@ -918,7 +951,11 @@ SCM_DEFINE (scm_array_slice_for_each, "array-slice-for-each", 2, 0, 1,
   if (N < 0 || frank < 0 || frank > SCM_ARRAY_MAX_NDIM)
     scm_misc_error (FUNC_NAME, "invalid frame rank or array list", SCM_EOL);
   if (N == 0)
-    return SCM_UNSPECIFIED;
+    {
+      if (frank == 0)
+        scm_apply_0 (op, SCM_EOL);
+      return SCM_UNSPECIFIED;
+    }
   add_pool_size (&pool_size, N, sizeof (scm_t_array_handle));
   add_pool_size (&pool_size, N, sizeof (SCM));
   add_pool_size (&pool_size, N, sizeof (scm_t_array_dim *));

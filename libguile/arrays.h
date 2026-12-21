@@ -115,7 +115,8 @@ static inline SCM
 scm_i_raw_array (int ndim)
 {
   return scm_words (((scm_t_bits) ndim << 17) + scm_tc7_array,
-                    3 + (uint32_t)ndim*3);
+                    3 + ((uint32_t) ndim * 3 * sizeof (int32_t)
+                         + sizeof (scm_t_bits) - 1) / sizeof (scm_t_bits));
 }
 
 SCM_INTERNAL SCM scm_i_make_array (int ndim);

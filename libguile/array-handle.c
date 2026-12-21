@@ -193,11 +193,12 @@ validate_array_handle (scm_t_array_handle *h)
   int64_t min_offset = 0, max_offset = 0;
   size_t elements = 1;
   size_t k;
+  int empty = 0;
 
   if (h->ndims > SCM_ARRAY_MAX_NDIM)
     scm_misc_error (NULL, "array rank exceeds maximum ~a",
                     scm_list_1 (scm_from_int (SCM_ARRAY_MAX_NDIM)));
-  if (h->base > h->length || h->base > SCM_ARRAY_ELEMENTS_MAX)
+  if (h->base > SCM_ARRAY_ELEMENTS_MAX)
     scm_misc_error (NULL, "array base out of range", SCM_EOL);
 
   for (k = 0; k < h->ndims; k++)
@@ -211,32 +212,42 @@ validate_array_handle (scm_t_array_handle *h)
           || dim->ubnd > SCM_ARRAY_INDEX_MAX
           || extent < 0 || extent > SCM_ARRAY_EXTENT_MAX
           || dim->inc < SCM_ARRAY_INDEX_MIN
-          || dim->inc > SCM_ARRAY_INDEX_MAX
-          || (extent != 0
-              && elements > SCM_ARRAY_ELEMENTS_MAX / extent))
+          || dim->inc > SCM_ARRAY_INDEX_MAX)
         scm_misc_error (NULL, "invalid array dimension", SCM_EOL);
 
-      elements *= extent;
-      if (extent > 0)
-        {
-          int64_t contribution = (extent - 1) * dim->inc;
-          if (dim->inc < 0)
-            min_offset += contribution;
-          else
-            max_offset += contribution;
-          if (min_offset < -SCM_ARRAY_ELEMENTS_MAX
-              || max_offset > SCM_ARRAY_ELEMENTS_MAX)
-            scm_misc_error (NULL, "array offset out of range", SCM_EOL);
-        }
+      if (extent == 0)
+        empty = 1;
     }
 
-  if (elements != 0)
+  if (empty)
+    return;
+
+  if (h->base > h->length)
+    scm_misc_error (NULL, "array base out of range", SCM_EOL);
+
+  for (k = 0; k < h->ndims; k++)
     {
-      int64_t min_pos = (int64_t) h->base + min_offset;
-      int64_t max_pos = (int64_t) h->base + max_offset;
-      if (min_pos < 0 || max_pos < min_pos || max_pos >= h->length)
+      scm_t_array_dim *dim = &h->dims[k];
+      int64_t extent = (int64_t) dim->ubnd - dim->lbnd + 1;
+
+      if (elements > SCM_ARRAY_ELEMENTS_MAX / extent)
+        scm_misc_error (NULL, "invalid array dimension", SCM_EOL);
+      elements *= extent;
+
+      int64_t contribution = (extent - 1) * dim->inc;
+      if (dim->inc < 0)
+        min_offset += contribution;
+      else
+        max_offset += contribution;
+      if (min_offset < -SCM_ARRAY_ELEMENTS_MAX
+          || max_offset > SCM_ARRAY_ELEMENTS_MAX)
         scm_misc_error (NULL, "array offset out of range", SCM_EOL);
     }
+
+  int64_t min_pos = (int64_t) h->base + min_offset;
+  int64_t max_pos = (int64_t) h->base + max_offset;
+  if (min_pos < 0 || max_pos < min_pos || max_pos >= h->length)
+    scm_misc_error (NULL, "array offset out of range", SCM_EOL);
 }
 
 void

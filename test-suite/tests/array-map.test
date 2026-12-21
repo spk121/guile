@@ -518,6 +518,12 @@
 
 (with-test-prefix "array-slice-for-each"
 
+  (pass-if-equal "rank-zero frame with no array arguments invokes the callback"
+      1
+    (let ((calls 0))
+      (array-slice-for-each 0 (lambda () (set! calls (1+ calls))))
+      calls))
+
   (pass-if-equal "1 argument frame rank 1"
       #2((1 3 9) (2 7 8))
       (let* ((a (list->array 2 '((9 1 3) (7 8 2)))))
@@ -550,3 +556,14 @@
         (make-shared-array (make-array 1. 0 1) (const '(0 0)) 0 3)
         (make-array 2. 0 3))
       x)))
+
+(with-test-prefix "array-map!"
+
+  (pass-if-equal "source with wider lower bounds is indexed at destination bounds"
+      '((f g))
+    (let ((dst (make-shared-array #(x0 x1 x2 x3 x4 x5 x6)
+                                  (lambda (i j) (list j))
+                                  1 '(5 6)))
+          (src #2((a b c d e f g))))
+      (array-map! dst values src)
+      (array->list dst))))

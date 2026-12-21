@@ -1906,7 +1906,9 @@ should be .data or .rodata), and return the resulting linker object.
        ((uniform-vector-backing-store? x)
         (bytevector-length (uniform-vector-backing-store-bytes x)))
        ((array? x)
-        (* word-size (+ 3 (* 3 (array-rank x)))))
+        (* word-size
+           (+ 3 (quotient (+ (* 12 (array-rank x)) (1- word-size))
+                          word-size))))
        (else
         word-size)))
 
@@ -2075,10 +2077,10 @@ should be .data or .rodata), and return the resulting linker object.
             ;; array tag + rank
             ;; see libguile/arrays.h: SCM_I_ARRAY_NDIM, SCM_I_ARRAYP, scm_i_raw_array
             (((tag) (logior tc7-array (ash (array-rank obj) 17)))
-             ((bv-set! bvs-set!)
+             ((bv-set!)
               (case word-size
-                ((4) (values bytevector-u32-set! bytevector-s32-set!))
-                ((8) (values bytevector-u64-set! bytevector-s64-set!))
+                ((4) bytevector-u32-set!)
+                ((8) bytevector-u64-set!)
                 (else (error "bad word size")))))
           (bv-set! buf pos tag endianness)
           (write-placeholder asm buf (+ pos word-size))      ; root vector (fixed later)
@@ -2087,10 +2089,10 @@ should be .data or .rodata), and return the resulting linker object.
                    (bounds (array-shape obj))
                    (incs (shared-array-increments obj)))
             (when (pair? bounds)
-              (bvs-set! buf pos (first (first bounds)) endianness)
-              (bvs-set! buf (+ pos word-size) (second (first bounds)) endianness)
-              (bvs-set! buf (+ pos (* word-size 2)) (first incs) endianness)
-              (lp (+ pos (* 3 word-size)) (cdr bounds) (cdr incs))))))
+              (bytevector-s32-set! buf pos (first (first bounds)) endianness)
+              (bytevector-s32-set! buf (+ pos 4) (second (first bounds)) endianness)
+              (bytevector-s32-set! buf (+ pos 8) (first incs) endianness)
+              (lp (+ pos 12) (cdr bounds) (cdr incs))))))
 
        (else
         (error "unrecognized object" obj))))
@@ -2324,7 +2326,7 @@ needed."
 
 ;; FIXME: Define these somewhere central, shared with C.
 (define *bytecode-major-version* #x0300)
-(define *bytecode-minor-version* 7)
+(define *bytecode-minor-version* 8)
 
 (define (link-dynamic-section asm text rw rw-init frame-maps)
   "Link the dynamic section for an ELF image with bytecode @var{text},

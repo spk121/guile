@@ -102,6 +102,15 @@
   (pass-if "sort! of non-zero base index array"
     (test-sort-inplace! (make-array 0 '(-99 0))))
 
+  (pass-if "sort! of array with large lower bound and stride"
+    (let ((a (make-shared-array (vector 3 2 1)
+                                (lambda (i)
+                                  (list (* 2 (- i 1073741824))))
+                                '(1073741824 1073741825))))
+      (sort! a <)
+      (and (= 1 (array-ref a 1073741824))
+           (= 3 (array-ref a 1073741825)))))
+
   (pass-if "sort! of non-zero base index typed array"
     (test-sort-inplace! (make-typed-array 'f64 0 '(-99 0))))
 
