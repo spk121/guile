@@ -111,6 +111,11 @@
       (and (= 1 (array-ref a 1073741824))
            (= 3 (array-ref a 1073741825)))))
 
+  (pass-if "sort! of a one-element typed array at the largest index"
+    (let ((a (make-typed-array 's32 7 '(2147483646 2147483646))))
+      (sort! a <)
+      (= 7 (array-ref a 2147483646))))
+
   (pass-if "sort! of non-zero base index typed array"
     (test-sort-inplace! (make-typed-array 'f64 0 '(-99 0))))
 

@@ -1199,19 +1199,23 @@ SCM_DEFINE (scm_array_contents, "array-contents", 1, 1, 0,
             }
         }
 
+      /* An empty result refers to no element, so it gets base 0, as
+         uniform-array->bytevector expects of a contiguous array.  */
+      size_t base = empty ? 0 : SCM_I_ARRAY_BASE (ra);
+
       if (!SCM_UNBNDP (strict) && scm_is_true (strict))
         {
           if (ndim && (1 != s[ndim - 1].inc))
             return SCM_BOOL_F;
           if (scm_is_bitvector (SCM_I_ARRAY_V (ra))
               && (len != scm_c_bitvector_length (SCM_I_ARRAY_V (ra)) ||
-                  SCM_I_ARRAY_BASE (ra) % SCM_LONG_BIT ||
+                  base % SCM_LONG_BIT ||
                   len % SCM_LONG_BIT))
             return SCM_BOOL_F;
         }
 
       v = SCM_I_ARRAY_V (ra);
-      if ((len == scm_c_array_length (v)) && (0 == SCM_I_ARRAY_BASE (ra)))
+      if ((len == scm_c_array_length (v)) && (0 == base))
         return v;
       else
         {
@@ -1219,7 +1223,7 @@ SCM_DEFINE (scm_array_contents, "array-contents", 1, 1, 0,
           SCM_I_ARRAY_DIMS (sra)->lbnd = 0;
           SCM_I_ARRAY_DIMS (sra)->ubnd = (int32_t) len - 1;
           SCM_I_ARRAY_SET_V (sra, v);
-          SCM_I_ARRAY_SET_BASE (sra, SCM_I_ARRAY_BASE (ra));
+          SCM_I_ARRAY_SET_BASE (sra, base);
           SCM_I_ARRAY_DIMS (sra)->inc = (ndim ? SCM_I_ARRAY_DIMS (ra)[ndim - 1].inc : 1);
           return sra;
         }

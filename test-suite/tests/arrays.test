@@ -1036,6 +1036,11 @@
       '()
     (array->list (array-contents (make-array #f 0 46341 46341))))
 
+  (pass-if-equal "array-contents of an empty array has base 0"
+      #vu8()
+    ((@ (rnrs bytevectors) uniform-array->bytevector)
+     (transpose-array (make-typed-array 'u8 0 '(1 1) '(0 0) 1) 0 0 1)))
+
   (pass-if-exception "rank above maximum"
     (cons 'misc-error "array rank exceeds maximum")
     (apply make-array #f

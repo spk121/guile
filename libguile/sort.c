@@ -113,7 +113,12 @@ SCM_DEFINE (scm_restricted_vector_sort_x, "restricted-vector-sort!", 4, 0, 0,
           quicksort (scm_array_handle_writable_elements (&handle) + start_offset,
                      0, epos - spos, dims[0].inc, less);
         }
-      else
+      /* A single element is already sorted.  Skip it: at the largest
+         index, the insertion pass of quicksorta would step past
+         SSIZE_MAX on 32-bit targets.  (The SCM path above sorts from
+         index 0, and asking for writable elements there keeps the
+         error for an immutable vector.)  */
+      else if (epos > spos)
         quicksorta (&handle, spos, epos, less);
     }
 
