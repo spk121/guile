@@ -1087,7 +1087,11 @@ scm_read_array (int c, SCM port)
 				   "array length must be non-negative",
 				   SCM_EOL);
 
-	      s = scm_list_2 (s, scm_from_ssize_t (lbnd+len-1));
+	      /* Compute the upper bound as a Scheme number: LBND+LEN-1
+		 may not fit in an ssize_t.  */
+	      s = scm_list_2 (s, scm_difference (scm_sum (s,
+							  scm_from_ssize_t (len)),
+						 SCM_INUM1));
 	    }
 
 	  shape = scm_cons (s, shape);

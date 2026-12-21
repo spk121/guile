@@ -55,29 +55,29 @@
 #define	STACK_NOT_EMPTY	 (stack < top)
 
 static void
-NAME (VEC_PARAM ssize_t lbnd, ssize_t ubnd, INC_PARAM SCM less)
+NAME (VEC_PARAM int64_t lbnd, int64_t ubnd, INC_PARAM SCM less)
 {
   /* Stack node declarations used to store unfulfilled partition obligations. */
   typedef struct {
-    ssize_t lo;
-    ssize_t hi;
+    int64_t lo;
+    int64_t hi;
   } stack_node;
 
   static const char s_buggy_less[] = "buggy less predicate used when sorting";
 
   if (ubnd-lbnd+1 > MAX_THRESH)
     {
-      ssize_t lo = lbnd;
-      ssize_t hi = ubnd;
+      int64_t lo = lbnd;
+      int64_t hi = ubnd;
 
       stack_node stack[STACK_SIZE];
       stack_node *top = stack + 1;
 
       while (STACK_NOT_EMPTY)
 	{
-	  ssize_t left;
-	  ssize_t right;
-	  ssize_t mid = lo + (hi - lo) / 2;
+	  int64_t left;
+	  int64_t right;
+	  int64_t mid = lo + (hi - lo) / 2;
 	  SCM pivot;
 
 	  /* Select median value from among LO, MID, and HI. Rearrange
@@ -176,10 +176,10 @@ NAME (VEC_PARAM ssize_t lbnd, ssize_t ubnd, INC_PARAM SCM less)
      one beyond it!). */
 
   {
-    ssize_t tmp = lbnd;
-    ssize_t end = ubnd;
-    ssize_t thresh = MIN (end, MAX_THRESH);
-    ssize_t run;
+    int64_t tmp = lbnd;
+    int64_t end = ubnd;
+    int64_t thresh = MIN (end, MAX_THRESH);
+    int64_t run;
 
     /* Find smallest element in first threshold and place it at the
        array's beginning.  This is the smallest array element,
@@ -213,7 +213,7 @@ NAME (VEC_PARAM ssize_t lbnd, ssize_t ubnd, INC_PARAM SCM less)
 	if (tmp != run)
 	  {
             SCM to_insert = GET(run);
-            ssize_t hi, lo;
+            int64_t hi, lo;
 
             for (hi = lo = run; --lo >= tmp; hi = lo)
               SET(hi, GET(lo));

@@ -80,8 +80,10 @@ SCM_DEFINE (scm_restricted_vector_sort_x, "restricted-vector-sort!", 4, 0, 0,
 	    "is not specified.")
 #define FUNC_NAME s_scm_restricted_vector_sort_x
 {
-  ssize_t spos = scm_to_ssize_t (startpos);
-  ssize_t epos = scm_to_ssize_t (endpos)-1;
+  /* ENDPOS may be one past an upper bound of INT32_MAX, which does not
+     fit in a 32-bit ssize_t.  */
+  int64_t spos = scm_to_int64 (startpos);
+  int64_t epos = scm_to_int64 (endpos) - 1;
 
   scm_t_array_handle handle;
   scm_t_array_dim const * dims;
@@ -113,12 +115,7 @@ SCM_DEFINE (scm_restricted_vector_sort_x, "restricted-vector-sort!", 4, 0, 0,
           quicksort (scm_array_handle_writable_elements (&handle) + start_offset,
                      0, epos - spos, dims[0].inc, less);
         }
-      /* A single element is already sorted.  Skip it: at the largest
-         index, the insertion pass of quicksorta would step past
-         SSIZE_MAX on 32-bit targets.  (The SCM path above sorts from
-         index 0, and asking for writable elements there keeps the
-         error for an immutable vector.)  */
-      else if (epos > spos)
+      else
         quicksorta (&handle, spos, epos, less);
     }
 
@@ -172,7 +169,8 @@ SCM_DEFINE (scm_sorted_p, "sorted?", 2, 0, 0,
   else
     {
       SCM result = SCM_BOOL_T;
-      ssize_t i, end;
+      /* int64_t can hold one past an upper bound of INT32_MAX.  */
+      int64_t i, end;
       scm_t_array_handle handle;
       scm_t_array_dim const * dims;
       scm_array_get_handle (items, &handle);
@@ -188,7 +186,8 @@ SCM_DEFINE (scm_sorted_p, "sorted?", 2, 0, 0,
         {
           ssize_t inc = dims[0].inc;
           const SCM *elts = scm_array_handle_elements (&handle);
-          for (i = dims[0].lbnd+1, end = dims[0].ubnd+1; i < end; ++i, elts += inc)
+          for (i = (int64_t) dims[0].lbnd + 1, end = (int64_t) dims[0].ubnd + 1;
+               i < end; ++i, elts += inc)
             {
               if (scm_is_true (scm_call_2 (less, elts[inc], elts[0])))
                 {
@@ -199,7 +198,8 @@ SCM_DEFINE (scm_sorted_p, "sorted?", 2, 0, 0,
         }
       else
         {
-          for (i = 1, end = dims[0].ubnd-dims[0].lbnd+1; i < end; ++i)
+          for (i = 1, end = (int64_t) dims[0].ubnd - dims[0].lbnd + 1;
+               i < end; ++i)
             {
               if (scm_is_true (scm_call_2 (less,
                                            scm_array_handle_ref (&handle, i*dims[0].inc),
@@ -452,8 +452,8 @@ SCM_DEFINE (scm_sort_x, "sort!", 2, 0, 0,
 
       scm_restricted_vector_sort_x (items,
 				    less,
-				    scm_from_ssize_t (dims[0].lbnd),
-                                    scm_from_ssize_t (dims[0].ubnd+1));
+				    scm_from_int32 (dims[0].lbnd),
+                                    scm_from_int64 ((int64_t) dims[0].ubnd + 1));
 
       scm_array_handle_release (&handle);
       return items;

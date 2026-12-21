@@ -544,7 +544,9 @@ vector_scale_x (SCM v, double c)
 {
   scm_t_array_handle handle;
   scm_t_array_dim const * dims;
-  ssize_t i, inc, ubnd;
+  /* An int64_t counter can pass an upper bound of INT32_MAX.  */
+  int64_t i;
+  ssize_t inc, ubnd;
 
   scm_array_get_handle (v, &handle);
   dims = scm_array_handle_dims (&handle);
@@ -578,7 +580,9 @@ vector_sum_squares (SCM v)
   double x, sum = 0.0;
   scm_t_array_handle handle;
   scm_t_array_dim const * dims;
-  ssize_t i, inc, ubnd;
+  /* An int64_t counter can pass an upper bound of INT32_MAX.  */
+  int64_t i;
+  ssize_t inc, ubnd;
 
   scm_array_get_handle (v, &handle);
   dims = scm_array_handle_dims (&handle);
@@ -666,7 +670,8 @@ SCM_DEFINE (scm_random_normal_vector_x, "random:normal-vector!", 1, 1, 0,
 {
   scm_t_array_handle handle;
   scm_t_array_dim const * dims;
-  ssize_t i;
+  /* An int64_t counter can pass an upper bound of INT32_MAX.  */
+  int64_t i;
 
   if (SCM_UNBNDP (state))
     state = SCM_VARIABLE_REF (scm_var_random_state);

@@ -179,7 +179,7 @@ SCM_DEFINE (scm_array_dimensions, "array-dimensions", 1, 0, 0,
                     ? scm_cons2 (scm_from_int32 (s[k].lbnd),
                                  scm_from_int32 (s[k].ubnd),
                                  SCM_EOL)
-                    : scm_from_int32 (1 + s[k].ubnd),
+                    : scm_from_int64 ((int64_t) s[k].ubnd + 1),
                     res);
 
   scm_array_handle_release (&handle);
@@ -825,7 +825,7 @@ SCM_DEFINE (scm_make_shared_array, "make-shared-array", 2, 0, 1,
     {
       SCM v = SCM_I_ARRAY_V (ra);
       size_t length = scm_c_array_length (v);
-      if (1 == s->inc && 0 == s->lbnd && length == 1 + s->ubnd)
+      if (1 == s->inc && 0 == s->lbnd && length == (int64_t) s->ubnd + 1)
         return v;
       if (s->ubnd < s->lbnd)
         return scm_make_generalized_vector (scm_array_type (ra), SCM_INUM0,
@@ -1368,9 +1368,9 @@ scm_i_print_array_dimension (scm_t_array_handle *h, int dim, int32_t pos,
     scm_iprin1 (scm_array_handle_ref (h, pos), port, pstate);
   else
     {
-      int32_t i;
       scm_putc ('(', port);
-      for (i = h->dims[dim].lbnd; i <= h->dims[dim].ubnd; i++)
+      /* An int64_t counter can pass an upper bound of INT32_MAX.  */
+      for (int64_t i = h->dims[dim].lbnd; i <= h->dims[dim].ubnd; i++)
         {
           scm_i_print_array_dimension (h, dim+1, pos, empty, port, pstate);
           if (i < h->dims[dim].ubnd)
