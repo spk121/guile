@@ -116,6 +116,12 @@
       (sort! a <)
       (= 7 (array-ref a 2147483646))))
 
+  (pass-if-equal "sort! of typed array with positive lower bound"
+      #1s32@5(1 2 6 7 8 9)
+    (let ((a (list->typed-array 's32 '((5 10)) '(9 8 7 6 1 2))))
+      (sort! a <)
+      a))
+
   (pass-if "sort! of non-zero base index typed array"
     (test-sort-inplace! (make-typed-array 'f64 0 '(-99 0))))
 

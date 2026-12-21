@@ -178,7 +178,7 @@ NAME (VEC_PARAM int64_t lbnd, int64_t ubnd, INC_PARAM SCM less)
   {
     int64_t tmp = lbnd;
     int64_t end = ubnd;
-    int64_t thresh = MIN (end, MAX_THRESH);
+    int64_t thresh = MIN (end, lbnd + MAX_THRESH);
     int64_t run;
 
     /* Find smallest element in first threshold and place it at the
