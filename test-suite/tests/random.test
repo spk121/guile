@@ -58,7 +58,16 @@
   (pass-if "empty argument"
     (random:normal-vector! (vector) (random-state-from-platform))
     (random:normal-vector! (f64vector) (random-state-from-platform))
-    #t))
+    #t)
+
+  (pass-if "bounds at INT32_MAX"
+    (let ((a (make-array 0 '(2147483646 2147483647)))
+          (b (make-typed-array 'f64 0 '(2147483646 2147483647))))
+      (random:normal-vector! a (random-state-from-platform))
+      (random:normal-vector! b (random-state-from-platform))
+      (and (not (equal? a (make-array 0 '(2147483646 2147483647))))
+           (not (equal? b (make-typed-array 'f64 0
+                                            '(2147483646 2147483647))))))))
 
 ;;;
 ;;; random:hollow-sphere!
@@ -95,4 +104,16 @@
   (pass-if "empty argument"
     (random:hollow-sphere! (vector))
     (random:hollow-sphere! (f64vector))
-    #t))
+    #t)
+
+  (pass-if "bounds at INT32_MAX"
+    (let ((a (make-array 0. '(2147483645 2147483647)))
+          (b (make-typed-array 'f64 0. '(2147483645 2147483647))))
+      (define (norm a)
+        (sqrt (+ (sqr (array-ref a 2147483645))
+                 (sqr (array-ref a 2147483646))
+                 (sqr (array-ref a 2147483647)))))
+      (random:hollow-sphere! a)
+      (random:hollow-sphere! b)
+      (and (< (magnitude (- 1 (norm a))) double-eps)
+           (< (magnitude (- 1 (norm b))) double-eps)))))

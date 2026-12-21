@@ -41,11 +41,19 @@
 
 /** Arrays */
 
+/* The bounds and increments of an array dimension are int32_t, and
+   may be any int32_t value, as long as the dimension has at most
+   SCM_ARRAY_EXTENT_MAX elements.  An empty dimension has an upper bound
+   one below its lower bound, so its lower bound cannot be INT32_MIN.
+
+   An array has at most SCM_ARRAY_ELEMENTS_MAX elements, so the offset
+   of one element from another is in [-INT32_MAX, INT32_MAX], and fits
+   in an int32_t.  */
 #define SCM_ARRAY_MAX_NDIM 256
-#define SCM_ARRAY_INDEX_MIN (-INT32_MAX)
-#define SCM_ARRAY_INDEX_MAX (INT32_MAX - 1)
-#define SCM_ARRAY_EXTENT_MAX (INT32_MAX - 1)
-#define SCM_ARRAY_ELEMENTS_MAX (INT32_MAX - 1)
+#define SCM_ARRAY_INDEX_MIN INT32_MIN
+#define SCM_ARRAY_INDEX_MAX INT32_MAX
+#define SCM_ARRAY_EXTENT_MAX INT32_MAX
+#define SCM_ARRAY_ELEMENTS_MAX INT32_MAX
 
 SCM_API SCM scm_make_array (SCM fill, SCM bounds);
 SCM_API SCM scm_make_typed_array (SCM type, SCM fill, SCM bounds);

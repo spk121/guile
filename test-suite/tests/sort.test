@@ -112,9 +112,30 @@
            (= 3 (array-ref a 1073741825)))))
 
   (pass-if "sort! of a one-element typed array at the largest index"
-    (let ((a (make-typed-array 's32 7 '(2147483646 2147483646))))
+    (let ((a (make-typed-array 's32 7 '(2147483647 2147483647))))
       (sort! a <)
-      (= 7 (array-ref a 2147483646))))
+      (= 7 (array-ref a 2147483647))))
+
+  (pass-if-equal "sort! of an array at the largest indices"
+      #1@2147483645(1 2 3)
+    (let ((a (list->array '((2147483645 2147483647)) '(3 1 2))))
+      (sort! a <)
+      a))
+
+  (pass-if-equal "sort! of a typed array at the largest indices"
+      #1s32@2147483645(1 2 3)
+    (let ((a (list->typed-array 's32 '((2147483645 2147483647)) '(3 1 2))))
+      (sort! a <)
+      a))
+
+  (pass-if "sorted? of an array at the largest indices"
+    (and (sorted? (list->array '((2147483646 2147483647)) '(1 2)) <)
+         (not (sorted? (list->array '((2147483646 2147483647)) '(2 1)) <))
+         (sorted? (list->typed-array 's32 '((2147483646 2147483647)) '(1 2))
+                  <)
+         (not (sorted? (list->typed-array 's32 '((2147483646 2147483647))
+                                          '(2 1))
+                       <))))
 
   (pass-if-equal "sort! of typed array with positive lower bound"
       #1s32@5(1 2 6 7 8 9)

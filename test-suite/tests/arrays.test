@@ -962,7 +962,7 @@
 
   (pass-if-exception "dimension above maximum"
     exception:out-of-range
-    (make-array #f 2147483647))
+    (make-array #f 2147483648))
 
   (pass-if-exception "product above maximum"
     exception:out-of-range
@@ -974,23 +974,57 @@
 
   (pass-if-exception "lower bound below minimum"
     exception:out-of-range
-    (make-array #f '(-2147483648 -2147483648)))
+    (make-array #f '(-2147483649 -2147483649)))
 
   (pass-if-exception "upper bound above maximum"
     exception:out-of-range
-    (make-array #f '(0 2147483647)))
+    (make-array #f '(0 2147483648)))
+
+  (pass-if-exception "extent above maximum"
+    (cons 'misc-error "^bad array bound")
+    (make-array #f '(-1 2147483647)))
 
   (pass-if "index bounds at limits"
-    (let ((a (make-array #f '(-2147483647 -2147483647)))
-          (b (make-array #f '(2147483646 2147483646))))
-      (and (array-in-bounds? a -2147483647)
-           (eq? #f (array-ref a -2147483647))
-           (array-in-bounds? b 2147483646)
-           (eq? #f (array-ref b 2147483646)))))
+    (let ((a (make-array #f '(-2147483648 -2147483648)))
+          (b (make-array #f '(2147483647 2147483647))))
+      (and (array-in-bounds? a -2147483648)
+           (eq? #f (array-ref a -2147483648))
+           (not (array-in-bounds? a -2147483647))
+           (array-in-bounds? b 2147483647)
+           (eq? #f (array-ref b 2147483647))
+           (not (array-in-bounds? b 2147483646)))))
 
-  (pass-if "empty extent at minimum index"
+  (pass-if "empty extent just above minimum index"
     (zero? (array-length
             (make-array #f '(-2147483647 -2147483648)))))
+
+  ;; Its upper bound would be one below INT32_MIN.
+  (pass-if-exception "no empty extent at minimum index"
+    exception:out-of-range
+    (make-array #f '(-2147483648 -2147483649)))
+
+  (pass-if-equal "extent at maximum"
+      '(2147483647)
+    (array-dimensions
+     (make-shared-array #(x) (lambda (i) (list 0)) 2147483647)))
+
+  (pass-if-equal "array->list with bounds at the limits"
+      '((a b) (c d))
+    (array->list
+     (list->array '((-2147483648 -2147483647) (2147483646 2147483647))
+                  '((a b) (c d)))))
+
+  (pass-if-equal "printing with bounds at the limits"
+      "#2@-2147483648@2147483646((a b) (c d))"
+    (object->string
+     (list->array '((-2147483648 -2147483647) (2147483646 2147483647))
+                  '((a b) (c d)))))
+
+  (pass-if-equal "reading with bounds at the limits"
+      '((-2147483648 -2147483647) (2147483646 2147483647))
+    (array-shape
+     (call-with-input-string "#2@-2147483648@2147483646((a b) (c d))"
+                             read)))
 
   (pass-if "empty shape skips oversized intermediate products"
     (let ((a (make-array #f 46341 46341 0)))
@@ -1016,21 +1050,21 @@
   ;; permitted: offsets along it would overflow, but none are used.
   (pass-if-equal "array->list of an empty array with a large increment"
       '(() () ())
-    (array->list (array-slice (transpose-array (make-array #f 0 3 2147483646)
+    (array->list (array-slice (transpose-array (make-array #f 0 3 2147483647)
                                                2 1 0)
                               0)))
 
   (pass-if "printing an empty array with a large increment"
     (string? (object->string
-              (array-slice (transpose-array (make-array #f 0 3 2147483646)
+              (array-slice (transpose-array (make-array #f 0 3 2147483647)
                                             2 1 0)
                            0))))
 
   (pass-if "slices of an empty array keep a valid base"
     (let ((a (make-shared-array #(x) (lambda (i j k) (list 0))
-                                2147483646 2147483646 0)))
-      (= 1 (array-rank (array-slice (array-slice a 2147483645)
-                                    2147483645)))))
+                                2147483647 2147483647 0)))
+      (= 1 (array-rank (array-slice (array-slice a 2147483646)
+                                    2147483646)))))
 
   (pass-if-equal "array-contents of an empty array with oversized products"
       '()

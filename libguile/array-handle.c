@@ -36,6 +36,7 @@
 #include "strings.h"
 #include "symbols.h"
 #include "vectors.h"
+#include "verify.h"
 
 #include "array-handle.h"
 
@@ -187,6 +188,13 @@ bitvector_set_x (SCM bv, size_t idx, SCM val)
     scm_c_bitvector_clear_bit_x (bv, idx);
 }
 
+/* Dimensions store bounds and increments as int32_t without further
+   checks, and positions are int32_t offsets of at most
+   SCM_ARRAY_ELEMENTS_MAX either way.  */
+verify (SCM_ARRAY_INDEX_MIN == INT32_MIN);
+verify (SCM_ARRAY_INDEX_MAX == INT32_MAX);
+verify (SCM_ARRAY_ELEMENTS_MAX <= INT32_MAX);
+
 static void
 validate_array_handle (scm_t_array_handle *h)
 {
@@ -206,13 +214,9 @@ validate_array_handle (scm_t_array_handle *h)
       scm_t_array_dim *dim = &h->dims[k];
       int64_t extent = (int64_t) dim->ubnd - dim->lbnd + 1;
 
-      if (dim->lbnd < SCM_ARRAY_INDEX_MIN
-          || dim->lbnd > SCM_ARRAY_INDEX_MAX
-          || dim->ubnd < INT32_MIN
-          || dim->ubnd > SCM_ARRAY_INDEX_MAX
-          || extent < 0 || extent > SCM_ARRAY_EXTENT_MAX
-          || dim->inc < SCM_ARRAY_INDEX_MIN
-          || dim->inc > SCM_ARRAY_INDEX_MAX)
+      /* Any int32_t is a valid bound or increment, so only the extent
+         needs checking.  */
+      if (extent < 0 || extent > SCM_ARRAY_EXTENT_MAX)
         scm_misc_error (NULL, "invalid array dimension", SCM_EOL);
 
       if (extent == 0)

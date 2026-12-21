@@ -602,11 +602,8 @@ scm_i_shap2ra (SCM args)
               || !scm_is_null (SCM_CDR (rest)))
             scm_misc_error (NULL, "bad array bound ~a", scm_list_1 (spec));
           s->ubnd = scm_to_int32 (SCM_CAR (rest));
-          if (s->lbnd < SCM_ARRAY_INDEX_MIN
-              || s->lbnd > SCM_ARRAY_INDEX_MAX)
-            scm_out_of_range (NULL, SCM_CAR (spec));
-          if (s->ubnd < INT32_MIN || s->ubnd > SCM_ARRAY_INDEX_MAX)
-            scm_out_of_range (NULL, SCM_CAR (rest));
+          /* scm_to_int32 has checked that both bounds are in
+             [SCM_ARRAY_INDEX_MIN, SCM_ARRAY_INDEX_MAX].  */
           if ((int64_t) s->ubnd - s->lbnd + 1 < 0
               || (int64_t) s->ubnd - s->lbnd + 1 > SCM_ARRAY_EXTENT_MAX)
             scm_misc_error (NULL, "bad array bound ~a", scm_list_1 (spec));

@@ -557,6 +557,67 @@
         (make-array 2. 0 3))
       x)))
 
+(with-test-prefix "bounds at the int32_t limits"
+
+  ;; Shape ((-2147483648 -2147483647) (2147483646 2147483647)).  It is
+  ;; transposed, so not contiguous: the mappers step through its first
+  ;; dimension one index at a time, starting at INT32_MIN, and through
+  ;; its second up to INT32_MAX.
+  (define (edge-array)
+    (transpose-array (make-array 0 '(2147483646 2147483647)
+                                 '(-2147483648 -2147483647))
+                     1 0))
+
+  (define edge-indices
+    '(((-2147483648 2147483646) (-2147483648 2147483647))
+      ((-2147483647 2147483646) (-2147483647 2147483647))))
+
+  (define (edge-index-array)
+    (let ((a (edge-array)))
+      (array-index-map! a list)
+      a))
+
+  (pass-if-equal "array-index-map!, rank 1, at INT32_MIN"
+      '(-2147483648 -2147483647)
+    (let ((a (make-array 0 '(-2147483648 -2147483647))))
+      (array-index-map! a values)
+      (array->list a)))
+
+  (pass-if-equal "array-index-map!, rank 1, at INT32_MAX"
+      '(2147483646 2147483647)
+    (let ((a (make-array 0 '(2147483646 2147483647))))
+      (array-index-map! a values)
+      (array->list a)))
+
+  (pass-if-equal "array-index-map!, rank 2"
+      edge-indices
+    (array->list (edge-index-array)))
+
+  (pass-if-equal "array-fill!"
+      '((z z) (z z))
+    (let ((a (edge-array)))
+      (array-fill! a 'z)
+      (array->list a)))
+
+  (pass-if-equal "array-copy!"
+      edge-indices
+    (let ((a (edge-array)))
+      (array-copy! (edge-index-array) a)
+      (array->list a)))
+
+  (pass-if-equal "array-map!"
+      '((2147483646 2147483647) (2147483646 2147483647))
+    (let ((a (edge-array)))
+      (array-map! a cadr (edge-index-array))
+      (array->list a)))
+
+  (pass-if-equal "array-for-each"
+      (apply append edge-indices)
+    (let ((visited '()))
+      (array-for-each (lambda (x) (set! visited (cons x visited)))
+                      (edge-index-array))
+      (reverse visited))))
+
 (with-test-prefix "empty arrays with large extents or increments"
 
   ;; The product of the first two extents exceeds the element limit, but
@@ -576,9 +637,9 @@
         (and (= 1 (array-rank cell))
              (= 0 (array-length cell))))))
 
-  ;; Shape (3 0), with a first increment of 2147483646.
+  ;; Shape (3 0), with a first increment of 2147483647.
   (define (empty-slice)
-    (array-slice (transpose-array (make-array #f 0 3 2147483646) 2 1 0) 0))
+    (array-slice (transpose-array (make-array #f 0 3 2147483647) 2 1 0) 0))
 
   (pass-if "array-equal?"
     (let ((a (empty-slice)))
