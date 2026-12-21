@@ -45,8 +45,12 @@
 
 /* Major and minor versions must be single characters. */
 #define SCM_OBJCODE_MAJOR_VERSION 4
-#define SCM_OBJCODE_MINIMUM_MINOR_VERSION 8
-#define SCM_OBJCODE_MINOR_VERSION 8
+/* Array literals store each dimension as three 32-bit fields since
+   minor version 9.  Earlier runtimes accept up to minor version 8, so
+   objects that contain such literals must be newer, and older objects
+   cannot be loaded by this runtime.  */
+#define SCM_OBJCODE_MINIMUM_MINOR_VERSION 9
+#define SCM_OBJCODE_MINOR_VERSION 9
 #define SCM_OBJCODE_MAJOR_VERSION_STRING        \
   SCM_CPP_STRINGIFY(SCM_OBJCODE_MAJOR_VERSION)
 #define SCM_OBJCODE_MINOR_VERSION_STRING        \

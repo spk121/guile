@@ -636,9 +636,8 @@ scm_from_contiguous_typed_array (SCM type, SCM bounds, const void *bytes,
 
   memcpy (elts, bytes, byte_len);
 
-  if (1 == SCM_I_ARRAY_NDIM (ra) && 0 == SCM_I_ARRAY_BASE (ra))
-    if (0 == s->lbnd)
-      return SCM_I_ARRAY_V (ra);
+  /* scm_make_typed_array already returned the root vector for a rank-1
+     array with a lower bound of 0.  */
   return ra;
 }
 #undef FUNC_NAME

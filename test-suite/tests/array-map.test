@@ -557,6 +557,40 @@
         (make-array 2. 0 3))
       x)))
 
+(with-test-prefix "empty arrays with large extents or increments"
+
+  ;; The product of the first two extents exceeds the element limit, but
+  ;; the array is empty.
+  (pass-if "array-fill!"
+    (begin
+      (array-fill! (make-array #f 46341 46341 0) #t)
+      #t))
+
+  (pass-if "array-slice-for-each visits the empty cells"
+    (catch 'stop
+      (lambda ()
+        (array-slice-for-each 2 (lambda (cell) (throw 'stop cell))
+                              (make-array #f 46341 46341 0))
+        #f)
+      (lambda (key cell)
+        (and (= 1 (array-rank cell))
+             (= 0 (array-length cell))))))
+
+  ;; Shape (3 0), with a first increment of 2147483646.
+  (define (empty-slice)
+    (array-slice (transpose-array (make-array #f 0 3 2147483646) 2 1 0) 0))
+
+  (pass-if "array-equal?"
+    (let ((a (empty-slice)))
+      (array-equal? a a)))
+
+  (pass-if-equal "array-slice-for-each"
+      3
+    (let ((calls 0))
+      (array-slice-for-each 1 (lambda (cell) (set! calls (1+ calls)))
+                            (empty-slice))
+      calls)))
+
 (with-test-prefix "array-map!"
 
   (pass-if-equal "source with wider lower bounds is indexed at destination bounds"

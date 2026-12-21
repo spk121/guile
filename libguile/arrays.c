@@ -378,8 +378,22 @@ SCM_DEFINE (scm_i_array_set_x, "array-set!", 2, 2, 1,
 #undef FUNC_NAME
 
 
+/* Return nonzero if the array of handle H has no elements.  Element
+   offsets in such an array are never used, and computing them may
+   overflow, since an empty array may have large increments.  */
+static int
+array_handle_empty_p (scm_t_array_handle *h)
+{
+  for (size_t k = 0; k < h->ndims; k++)
+    if (h->dims[k].ubnd < h->dims[k].lbnd)
+      return 1;
+  return 0;
+}
+
+/* EMPTY is nonzero if H has no elements, in which case POS is not
+   used.  */
 static SCM
-array_to_list (scm_t_array_handle *h, size_t dim, int32_t pos)
+array_to_list (scm_t_array_handle *h, size_t dim, int32_t pos, int empty)
 {
   if (dim == scm_array_handle_rank (h))
     return scm_array_handle_ref (h, pos);
@@ -393,16 +407,19 @@ array_to_list (scm_t_array_handle *h, size_t dim, int32_t pos)
       inc = h->dims[dim].inc;
       if (i == 0)
         return SCM_EOL;
-      int64_t start_pos = (int64_t) pos + (int64_t) (i - 1) * inc;
-      if (start_pos < -SCM_ARRAY_ELEMENTS_MAX
-          || start_pos > SCM_ARRAY_ELEMENTS_MAX)
-        scm_out_of_range (NULL, scm_from_int64 (start_pos));
-      pos = start_pos;
+      if (!empty)
+        {
+          int64_t start_pos = (int64_t) pos + (int64_t) (i - 1) * inc;
+          if (start_pos < -SCM_ARRAY_ELEMENTS_MAX
+              || start_pos > SCM_ARRAY_ELEMENTS_MAX)
+            scm_out_of_range (NULL, scm_from_int64 (start_pos));
+          pos = start_pos;
+        }
 
       for (; i > 0; i--)
         {
-          res = scm_cons (array_to_list (h, dim + 1, pos), res);
-          if (i > 1)
+          res = scm_cons (array_to_list (h, dim + 1, pos, empty), res);
+          if (i > 1 && !empty)
             pos -= inc;
         }
       return res;
@@ -425,7 +442,7 @@ SCM_DEFINE (scm_array_to_list, "array->list", 1, 0, 0,
   SCM res;
 
   scm_array_get_handle (array, &h);
-  res = array_to_list (&h, 0, 0);
+  res = array_to_list (&h, 0, 0, array_handle_empty_p (&h));
   scm_array_handle_release (&h);
 
   return res;
@@ -823,6 +840,11 @@ static void
 array_from_pos (scm_t_array_handle *handle, size_t *k, SCM *i, int32_t *pos,
                 scm_t_array_dim **s)
 {
+  /* If the array is empty, so is every slice of it, and its element
+     offsets are not used.  Leave POS at 0 then, so that the slice keeps
+     the array's base.  */
+  int empty = array_handle_empty_p (handle);
+
   *s = scm_array_handle_dims (handle);
   *k = scm_array_handle_rank (handle);
   for (; *k>0 && scm_is_pair (*i); --*k, ++*s, *i=scm_cdr (*i))
@@ -833,6 +855,8 @@ array_from_pos (scm_t_array_handle *handle, size_t *k, SCM *i, int32_t *pos,
           *s = NULL;
           return;
         }
+      if (empty)
+        continue;
       int64_t next_pos = (int64_t) *pos
         + ((int64_t) ik - (*s)->lbnd) * (*s)->inc;
       if (next_pos < -SCM_ARRAY_ELEMENTS_MAX
@@ -855,13 +879,12 @@ array_from_get_o (scm_t_array_handle *handle, size_t k, scm_t_array_dim *s, int3
     {
       *o = scm_i_make_array (k);
       SCM_I_ARRAY_SET_V (*o, handle->vector);
-      if (pos < 0 && (size_t) -(int64_t) pos > handle->base)
+      /* The base of a valid array is at most SCM_ARRAY_ELEMENTS_MAX, and
+         so must be that of the slice.  */
+      int64_t base = (int64_t) handle->base + pos;
+      if (base < 0 || base > SCM_ARRAY_ELEMENTS_MAX)
         scm_out_of_range (NULL, scm_from_int32 (pos));
-      if (pos > 0 && (size_t) pos > SIZE_MAX - handle->base)
-        scm_out_of_range (NULL, scm_from_int32 (pos));
-      SCM_I_ARRAY_SET_BASE (*o, pos < 0
-                            ? handle->base - (size_t) -(int64_t) pos
-                            : handle->base + (size_t) pos);
+      SCM_I_ARRAY_SET_BASE (*o, (size_t) base);
       scm_t_array_dim * os = SCM_I_ARRAY_DIMS (*o);
       for (; k>0; --k, ++s, ++os)
         {
@@ -1148,8 +1171,20 @@ SCM_DEFINE (scm_array_contents, "array-contents", 1, 1, 0,
       scm_t_array_dim *s = SCM_I_ARRAY_DIMS (ra);
       size_t k = ndim;
       size_t len = 1;
+      int empty = 0;
 
-      if (k)
+      /* An empty array unrolls into an empty vector, whatever its
+         increments.  Do not multiply its extents: the product of those
+         before an extent of 0 may exceed SCM_ARRAY_ELEMENTS_MAX, as
+         make-typed-array allows.  */
+      for (k = 0; k < ndim; k++)
+        if (s[k].ubnd < s[k].lbnd)
+          empty = 1;
+      k = ndim;
+
+      if (empty)
+        len = 0;
+      else if (k)
         {
           int32_t last_inc = s[k - 1].inc;
           while (k--)
@@ -1182,7 +1217,7 @@ SCM_DEFINE (scm_array_contents, "array-contents", 1, 1, 0,
         {
           SCM sra = scm_i_make_array (1);
           SCM_I_ARRAY_DIMS (sra)->lbnd = 0;
-          SCM_I_ARRAY_DIMS (sra)->ubnd = len - 1;
+          SCM_I_ARRAY_DIMS (sra)->ubnd = (int32_t) len - 1;
           SCM_I_ARRAY_SET_V (sra, v);
           SCM_I_ARRAY_SET_BASE (sra, SCM_I_ARRAY_BASE (ra));
           SCM_I_ARRAY_DIMS (sra)->inc = (ndim ? SCM_I_ARRAY_DIMS (ra)[ndim - 1].inc : 1);
@@ -1197,8 +1232,11 @@ SCM_DEFINE (scm_array_contents, "array-contents", 1, 1, 0,
 #undef FUNC_NAME
 
 
+/* EMPTY is nonzero if HANDLE has no elements, in which case POS is not
+   used.  */
 static void
-list_to_array (SCM lst, scm_t_array_handle *handle, int32_t pos, size_t k)
+list_to_array (SCM lst, scm_t_array_handle *handle, int32_t pos, size_t k,
+               int empty)
 {
   if (k == scm_array_handle_rank (handle))
     scm_array_handle_set (handle, pos, lst);
@@ -1212,8 +1250,8 @@ list_to_array (SCM lst, scm_t_array_handle *handle, int32_t pos, size_t k)
       n = len;
       while (n > 0 && scm_is_pair (lst))
         {
-          list_to_array (SCM_CAR (lst), handle, pos, k + 1);
-          if (n > 1)
+          list_to_array (SCM_CAR (lst), handle, pos, k + 1, empty);
+          if (n > 1 && !empty)
             pos += inc;
           lst = SCM_CDR (lst);
           n -= 1;
@@ -1297,7 +1335,7 @@ SCM_DEFINE (scm_list_to_typed_array, "list->typed-array", 3, 0, 0,
                              scm_reverse_x (shape, SCM_EOL));
 
   scm_array_get_handle (ra, &handle);
-  list_to_array (lst, &handle, 0, 0);
+  list_to_array (lst, &handle, 0, 0, array_handle_empty_p (&handle));
   scm_array_handle_release (&handle);
 
   return ra;
@@ -1316,9 +1354,11 @@ SCM_DEFINE (scm_list_to_array, "list->array", 2, 0, 0,
 /* Print dimension DIM of ARRAY.
  */
 
+/* EMPTY is nonzero if H has no elements, in which case POS is not
+   used.  */
 static int
 scm_i_print_array_dimension (scm_t_array_handle *h, int dim, int32_t pos,
-                             SCM port, scm_print_state *pstate)
+                             int empty, SCM port, scm_print_state *pstate)
 {
   if (dim == h->ndims)
     scm_iprin1 (scm_array_handle_ref (h, pos), port, pstate);
@@ -1328,11 +1368,12 @@ scm_i_print_array_dimension (scm_t_array_handle *h, int dim, int32_t pos,
       scm_putc ('(', port);
       for (i = h->dims[dim].lbnd; i <= h->dims[dim].ubnd; i++)
         {
-          scm_i_print_array_dimension (h, dim+1, pos, port, pstate);
+          scm_i_print_array_dimension (h, dim+1, pos, empty, port, pstate);
           if (i < h->dims[dim].ubnd)
             {
               scm_putc (' ', port);
-              pos += h->dims[dim].inc;
+              if (!empty)
+                pos += h->dims[dim].inc;
             }
         }
       scm_putc (')', port);
@@ -1374,12 +1415,13 @@ scm_i_print_array (SCM array, SCM port, scm_print_state *pstate)
          can be modified with array-set!, say.
       */
       scm_putc ('(', port);
-      scm_i_print_array_dimension (&h, 0, 0, port, pstate);
+      scm_i_print_array_dimension (&h, 0, 0, 0, port, pstate);
       scm_putc (')', port);
       d = 1;
     }
   else
-    d = scm_i_print_array_dimension (&h, 0, 0, port, pstate);
+    d = scm_i_print_array_dimension (&h, 0, 0, array_handle_empty_p (&h),
+                                     port, pstate);
 
   scm_array_handle_release (&h);
   return d;

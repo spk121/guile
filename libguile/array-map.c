@@ -119,6 +119,10 @@ make1array (SCM v, int32_t inc)
   return a;
 }
 
+#define LBND(ra, k) SCM_I_ARRAY_DIMS (ra)[k].lbnd
+#define UBND(ra, k) SCM_I_ARRAY_DIMS (ra)[k].ubnd
+#define MAX(A, B) ((A) >= (B) ? (A) : (B))
+
 /* Linear index of not-unrolled index set. */
 static size_t
 cindk (SCM ra, int32_t *ve, int kend)
@@ -172,10 +176,6 @@ cindk_with_unrolled_start (SCM ra, SCM reference, int32_t *ve,
      SCM ra0;           destination array.
      SCM lra;           list of source arrays.
      const char *what;  caller, for error reporting. */
-
-#define LBND(ra, k) SCM_I_ARRAY_DIMS (ra)[k].lbnd
-#define UBND(ra, k) SCM_I_ARRAY_DIMS (ra)[k].ubnd
-#define MAX(A, B) ((A) >= (B) ? (A) : (B))
 
 
 /* scm_ramapc() always calls cproc with rank-1 arrays created by
@@ -264,28 +264,24 @@ scm_ramapc (void *cproc_ptr, SCM data, SCM ra0, SCM lra, const char *what)
       plva = SCM_CDRLOC (*plva);
     }
 
-  /* Check emptiness of not-unrolled axes. */
-  for (k = 0; k < kroll; ++k)
+  /* Nothing to do if RA0 is empty.  Check every axis before multiplying
+     extents: an empty array may have other extents whose product
+     exceeds SCM_ARRAY_ELEMENTS_MAX.  */
+  for (k = 0; k <= kmax; ++k)
     if (UBND (ra0, k) == LBND (ra0, k) - 1)
       return 1;
+  k = kroll;
 
   /* Set unrolled size. */
   for (len = 1; k <= kmax; ++k)
     {
       int64_t extent = (int64_t) UBND (ra0, k) - LBND (ra0, k) + 1;
-      if (extent < 0 || extent > SCM_ARRAY_EXTENT_MAX)
+      if (extent < 1 || extent > SCM_ARRAY_EXTENT_MAX)
         scm_misc_error (what, "array size exceeds maximum", scm_list_1 (ra0));
-      if (extent == 0)
-        {
-          len = 0;
-          break;
-        }
       if (len > SCM_ARRAY_ELEMENTS_MAX / extent)
         scm_misc_error (what, "array size exceeds maximum", scm_list_1 (ra0));
       len *= extent;
     }
-  if (len == 0)
-    return 1;
   UBND (va0, 0) = (int32_t) (len - 1);
   for (z = lva; !scm_is_null (z); z = SCM_CDR (z))
     UBND (SCM_CAR (z), 0) = (int32_t) (len - 1);
@@ -745,9 +741,24 @@ SCM_DEFINE (scm_array_index_map_x, "array-index-map!", 2, 0, 0,
 #undef FUNC_NAME
 
 
+/* Return nonzero if the array of handle H has no elements.  Element
+   offsets in such an array are never used, and computing them may
+   overflow, since an empty array may have large increments.  */
+static int
+array_handle_empty_p (scm_t_array_handle *h)
+{
+  for (size_t k = 0; k < h->ndims; k++)
+    if (h->dims[k].ubnd < h->dims[k].lbnd)
+      return 1;
+  return 0;
+}
+
+/* EMPTY is nonzero if HX or HY has no elements.  The leaves are then
+   never reached: they would be only if the shapes of HX and HY matched
+   and neither had an extent of 0.  POSX and POSY are not used then.  */
 static int
 array_compare (scm_t_array_handle *hx, scm_t_array_handle *hy,
-               size_t dim, int32_t posx, int32_t posy)
+               size_t dim, int32_t posx, int32_t posy, int empty)
 {
   if (dim == scm_array_handle_rank (hx))
     return scm_is_true (scm_equal_p (scm_array_handle_ref (hx, posx),
@@ -767,21 +778,24 @@ array_compare (scm_t_array_handle *hx, scm_t_array_handle *hy,
 
       incx = hx->dims[dim].inc;
       incy = hy->dims[dim].inc;
-      int64_t startx = (int64_t) posx + (int64_t) (i - 1) * incx;
-      int64_t starty = (int64_t) posy + (int64_t) (i - 1) * incy;
-      if (startx < -SCM_ARRAY_ELEMENTS_MAX
-          || startx > SCM_ARRAY_ELEMENTS_MAX
-          || starty < -SCM_ARRAY_ELEMENTS_MAX
-          || starty > SCM_ARRAY_ELEMENTS_MAX)
-        scm_misc_error (NULL, "array offset out of range", SCM_EOL);
-      posx = startx;
-      posy = starty;
+      if (!empty)
+        {
+          int64_t startx = (int64_t) posx + (int64_t) (i - 1) * incx;
+          int64_t starty = (int64_t) posy + (int64_t) (i - 1) * incy;
+          if (startx < -SCM_ARRAY_ELEMENTS_MAX
+              || startx > SCM_ARRAY_ELEMENTS_MAX
+              || starty < -SCM_ARRAY_ELEMENTS_MAX
+              || starty > SCM_ARRAY_ELEMENTS_MAX)
+            scm_misc_error (NULL, "array offset out of range", SCM_EOL);
+          posx = startx;
+          posy = starty;
+        }
 
       for (; i > 0; i--)
         {
-          if (!array_compare (hx, hy, dim + 1, posx, posy))
+          if (!array_compare (hx, hy, dim + 1, posx, posy, empty))
             return 0;
-          if (i > 1)
+          if (i > 1 && !empty)
             {
               posx -= incx;
               posy -= incy;
@@ -816,7 +830,9 @@ scm_array_equal_p (SCM x, SCM y)
   res = scm_from_bool (hx.ndims == hy.ndims && t1 == t2);
 
   if (scm_is_true (res))
-    res = scm_from_bool (array_compare (&hx, &hy, 0, 0, 0));
+    res = scm_from_bool (array_compare (&hx, &hy, 0, 0, 0,
+                                        array_handle_empty_p (&hx)
+                                        || array_handle_empty_p (&hy)));
 
   scm_array_handle_release (&hy);
   scm_array_handle_release (&hx);
@@ -943,6 +959,7 @@ SCM_DEFINE (scm_array_slice_for_each, "array-slice-for-each", 2, 0, 1,
 
   int * order;
   int64_t * base;
+  int * cell_empty;
 
   /* size the pool */
   char * pool;
@@ -968,6 +985,7 @@ SCM_DEFINE (scm_array_slice_for_each, "array-slice-for-each", 2, 0, 1,
 
   add_pool_size (&pool_size, frank, sizeof (int));
   add_pool_size (&pool_size, N, sizeof (int64_t));
+  add_pool_size (&pool_size, N, sizeof (int));
   pool = scm_gc_malloc (pool_size, "pool");
 
   /* place the items in the pool */
@@ -988,6 +1006,7 @@ SCM_DEFINE (scm_array_slice_for_each, "array-slice-for-each", 2, 0, 1,
 
   AFIC_ALLOC_ADVANCE (pool, frank, int, order);
   AFIC_ALLOC_ADVANCE (pool, N, int64_t, base);
+  AFIC_ALLOC_ADVANCE (pool, N, int, cell_empty);
   assert((pool0+pool_size==pool) && "internal error");
 #undef AFIC_ALLOC_ADVANCE
 
@@ -1043,9 +1062,12 @@ SCM_DEFINE (scm_array_slice_for_each, "array-slice-for-each", 2, 0, 1,
       /* FIXME scm_array_handle_base (ah+n) should be in Guile */
       SCM_I_ARRAY_SET_BASE (ai[n], ah[n].base);
       ais = SCM_I_ARRAY_DIMS(ai[n]);
+      cell_empty[n] = 0;
       for (k=frank; k!=rank[n]; ++k)
         {
           ais[k-frank] = as[n][k];
+          if (as[n][k].ubnd < as[n][k].lbnd)
+            cell_empty[n] = 1;
         }
     }
   /* prepare rest list for callee. */
@@ -1083,13 +1105,18 @@ SCM_DEFINE (scm_array_slice_for_each, "array-slice-for-each", 2, 0, 1,
         if ((int64_t) step * as[n][order[0]].inc
             != as[n][order[ocd]].inc)
           goto ocd_reached;
+      /* The frame may have more cells than SCM_ARRAY_ELEMENTS_MAX when
+         they are empty.  Leave the remaining dimensions to the outer
+         loop then.  */
       int64_t next_step = (int64_t) step * s[order[ocd]];
       if (next_step > SCM_ARRAY_ELEMENTS_MAX)
-        scm_misc_error (FUNC_NAME, "array size exceeds maximum", SCM_EOL);
+        goto ocd_reached;
       step = next_step;
     }
  ocd_reached: ;
-  /* rank loop. */
+  /* rank loop.  The cells of an argument whose cells are empty have no
+     elements to address: they all keep the argument's own base, which
+     is valid, as moving it by the frame increments might not be.  */
   for (n=0; n!=N; ++n)
     base[n] = SCM_I_ARRAY_BASE(ai[n]);
   for (;;)
@@ -1108,12 +1135,14 @@ SCM_DEFINE (scm_array_slice_for_each, "array-slice-for-each", 2, 0, 1,
                 scm_misc_error (FUNC_NAME, "array offset out of range",
                                 SCM_EOL);
               *dargs[n] = scm_i_array_rebase(ai[n], (size_t) base[n]);
-              base[n] += as[n][order[0]].inc;
+              if (!cell_empty[n])
+                base[n] += as[n][order[0]].inc;
             }
           scm_apply_0(op, dargs_);
         }
       for (n=0; n<N; ++n)
-        base[n] -= (int64_t) step * as[n][order[0]].inc;
+        if (!cell_empty[n])
+          base[n] -= (int64_t) step * as[n][order[0]].inc;
       for (k=ocd; ; ++k)
         {
           if (k==frank)
@@ -1122,15 +1151,17 @@ SCM_DEFINE (scm_array_slice_for_each, "array-slice-for-each", 2, 0, 1,
             {
               ++i[order[k]];
               for (n=0; n<N; ++n)
-                base[n] += as[n][order[k]].inc;
+                if (!cell_empty[n])
+                  base[n] += as[n][order[k]].inc;
               break;
             }
           else
             {
               i[order[k]] = 0;
               for (n=0; n<N; ++n)
-                base[n] += (int64_t) as[n][order[k]].inc
-                  * (1 - (int64_t) s[order[k]]);
+                if (!cell_empty[n])
+                  base[n] += (int64_t) as[n][order[k]].inc
+                    * (1 - (int64_t) s[order[k]]);
             }
         }
     }
