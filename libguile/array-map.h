@@ -27,7 +27,7 @@
 
 
 SCM_API int scm_ra_matchp (SCM ra0, SCM ras);
-SCM_API int scm_ramapc (void *cproc, SCM data, SCM ra0, SCM lra,
+SCM_API int scm_ramapc (const void *cproc, SCM data, SCM ra0, SCM lra,
 			const char *what);
 SCM_API SCM scm_array_fill_x (SCM ra, SCM fill);
 SCM_API SCM scm_array_copy_x (SCM src, SCM dst);

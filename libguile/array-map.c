@@ -67,13 +67,12 @@ make1array (SCM v, ssize_t inc)
 
 /* Linear index of not-unrolled index set. */
 static size_t
-cindk (SCM ra, ssize_t *ve, int kend)
+cindk (SCM ra, const ssize_t *ve, int kend)
 {
   if (SCM_I_ARRAYP (ra))
     {
-      int k;
       size_t i = SCM_I_ARRAY_BASE (ra);
-      for (k = 0; k < kend; ++k)
+      for (int k = 0; k < kend; ++k)
         i += (ve[k] - SCM_I_ARRAY_DIMS (ra)[k].lbnd) * SCM_I_ARRAY_DIMS (ra)[k].inc;
       return i;
     }
@@ -99,10 +98,10 @@ cindk (SCM ra, ssize_t *ve, int kend)
    make1array. cproc (rafe, ramap, rafill, racp) can assume that the
    dims[0].lbnd of these arrays is always 0. */
 int
-scm_ramapc (void *cproc_ptr, SCM data, SCM ra0, SCM lra, const char *what)
+scm_ramapc (const void *cproc_ptr, SCM data, SCM ra0, SCM lra, const char *what)
 {
   int (*cproc) () = cproc_ptr;
-  SCM z, va0, lva, *plva;
+  SCM va0, lva, *plva;
   int k, kmax, kroll;
   ssize_t *vi, inc;
   size_t len;
@@ -115,11 +114,15 @@ scm_ramapc (void *cproc_ptr, SCM data, SCM ra0, SCM lra, const char *what)
       va0 = make1array (SCM_I_ARRAY_V (ra0), inc);
 
       /* Find unroll depth */
-      for (kroll = MAX (0, kmax); kroll > 0; --kroll)
+      kroll = 0;
+      for (int axis = MAX (0, kmax); axis > 0; --axis)
         {
-          inc *= (UBND (ra0, kroll) - LBND (ra0, kroll) + 1);
-          if (inc != SCM_I_ARRAY_DIMS (ra0)[kroll-1].inc)
-            break;
+          inc *= (UBND (ra0, axis) - LBND (ra0, axis) + 1);
+          if (inc != SCM_I_ARRAY_DIMS (ra0)[axis-1].inc)
+            {
+              kroll = axis;
+              break;
+            }
         }
     }
   else
@@ -131,7 +134,7 @@ scm_ramapc (void *cproc_ptr, SCM data, SCM ra0, SCM lra, const char *what)
   /* Prepare rest arguments. */
   lva = SCM_EOL;
   plva = &lva;
-  for (z = lra; !scm_is_null (z); z = SCM_CDR (z))
+  for (SCM z = lra; !scm_is_null (z); z = SCM_CDR (z))
     {
       SCM va1, ra1 = SCM_CAR (z);
       if (SCM_I_ARRAYP (ra1))
@@ -142,23 +145,18 @@ scm_ramapc (void *cproc_ptr, SCM data, SCM ra0, SCM lra, const char *what)
           va1 = make1array (SCM_I_ARRAY_V (ra1), inc);
 
           /* Check unroll depth. */
-          for (k = kmax; k > kroll; --k)
+          for (int axis = kmax; axis >= 0; --axis)
             {
-              ssize_t l0 = LBND (ra0, k), u0 = UBND (ra0, k);
-              if (l0 < LBND (ra1, k) || u0 > UBND (ra1, k))
+              ssize_t l0 = LBND (ra0, axis), u0 = UBND (ra0, axis);
+              if (l0 < LBND (ra1, axis) || u0 > UBND (ra1, axis))
                 scm_misc_error (what, "array shape mismatch: ~S", scm_list_1 (ra0));
-              inc *= (u0 - l0 + 1);
-              if (inc != SCM_I_ARRAY_DIMS (ra1)[k-1].inc)
+              if (axis > kroll)
                 {
-                  kroll = k;
-                  break;
+                  inc *= (u0 - l0 + 1);
+                  if (inc != SCM_I_ARRAY_DIMS (ra1)[axis-1].inc)
+                    kroll = axis;
                 }
             }
-
-          /* Check matching of not-unrolled axes. */
-          for (; k>=0; --k)
-            if (LBND (ra0, k) < LBND (ra1, k) || UBND (ra0, k) > UBND (ra1, k))
-              scm_misc_error (what, "array shape mismatch: ~S", scm_list_1 (ra0));
         }
       else
         {
@@ -174,29 +172,34 @@ scm_ramapc (void *cproc_ptr, SCM data, SCM ra0, SCM lra, const char *what)
     }
 
   /* Check emptiness of not-unrolled axes. */
-  for (k = 0; k < kroll; ++k)
-    if (0 == (UBND (ra0, k) - LBND (ra0, k) + 1))
+  for (int axis = 0; axis < kroll; ++axis)
+    if (0 == (UBND (ra0, axis) - LBND (ra0, axis) + 1))
       return 1;
 
   /* Set unrolled size. */
-  for (len = 1; k <= kmax; ++k)
-    len *= (UBND (ra0, k) - LBND (ra0, k) + 1);
+  len = 1;
+  for (int axis = kroll; axis <= kmax; ++axis)
+    len *= (UBND (ra0, axis) - LBND (ra0, axis) + 1);
   UBND (va0, 0) = len - 1;
-  for (z = lva; !scm_is_null (z); z = SCM_CDR (z))
+  for (SCM z = lva; !scm_is_null (z); z = SCM_CDR (z))
     UBND (SCM_CAR (z), 0) = len - 1;
 
-  /* Set starting indices and go. */
+  /* Set starting indices and traverse the remaining axes as an odometer. */
   vi = scm_gc_malloc_pointerless (sizeof(ssize_t) * kroll, vi_gc_hint);
-  for (k = 0; k < kroll; ++k)
-    vi[k] = LBND (ra0, k);
+  for (int axis = 0; axis < kroll; ++axis)
+    vi[axis] = LBND (ra0, axis);
+  k = kroll;
   do
     {
       if (k == kroll)
         {
           SCM y = lra;
           SCM_I_ARRAY_SET_BASE (va0, cindk (ra0, vi, kroll));
-          for (z = lva; !scm_is_null (z); z = SCM_CDR (z), y = SCM_CDR (y))
-            SCM_I_ARRAY_SET_BASE (SCM_CAR (z), cindk (SCM_CAR (y), vi, kroll));
+          for (SCM z = lva; !scm_is_null (z); z = SCM_CDR (z))
+            {
+              SCM_I_ARRAY_SET_BASE (SCM_CAR (z), cindk (SCM_CAR (y), vi, kroll));
+              y = SCM_CDR (y);
+            }
           if (! (SCM_UNBNDP (data) ? cproc (va0, lva) : cproc (va0, data, lva)))
             return 0;
           --k;
@@ -230,8 +233,11 @@ rafill (SCM dst, SCM fill, SCM ignored)
   dst = SCM_I_ARRAY_V (dst);
   scm_array_get_handle (dst, &h);
 
-  for (; n-- > 0; i += inc)
-    h.vset (h.vector, i, fill);
+  for (size_t k = 0; k < n; ++k)
+    {
+      h.vset (h.vector, i, fill);
+      i += inc;
+    }
 
   scm_array_handle_release (&h);
   return 1;
@@ -273,12 +279,20 @@ racp (SCM src, SCM dst)
       SCM * el_d = h_d.writable_elements;
       if (!el_d && n>0)
         scm_wrong_type_arg_msg ("array-copy!", SCM_ARG2, dst, "mutable array");
-      for (; n-- > 0; i_s += inc_s, i_d += inc_d)
-        el_d[i_d] = el_s[i_s];
+      for (size_t k = 0; k < n; ++k)
+        {
+          el_d[i_d] = el_s[i_s];
+          i_s += inc_s;
+          i_d += inc_d;
+        }
     }
   else
-    for (; n-- > 0; i_s += inc_s, i_d += inc_d)
-      h_d.vset (h_d.vector, i_d, h_s.vref (h_s.vector, i_s));
+    for (size_t k = 0; k < n; ++k)
+      {
+        h_d.vset (h_d.vector, i_d, h_s.vref (h_s.vector, i_s));
+        i_s += inc_s;
+        i_d += inc_d;
+      }
 
   scm_array_handle_release (&h_d);
   scm_array_handle_release (&h_s);
@@ -315,8 +329,11 @@ ramap (SCM ra0, SCM proc, SCM ras)
   scm_array_get_handle (ra0, &h0);
 
   if (scm_is_null (ras))
-    for (; n--; i0 += inc0)
-      h0.vset (h0.vector, i0, scm_call_0 (proc));
+    for (size_t i = 0; i < n; ++i)
+      {
+        h0.vset (h0.vector, i0, scm_call_0 (proc));
+        i0 += inc0;
+      }
   else
     {
       SCM ra1 = SCM_CAR (ras);
@@ -327,8 +344,12 @@ ramap (SCM ra0, SCM proc, SCM ras)
       scm_array_get_handle (ra1, &h1);
       ras = SCM_CDR (ras);
       if (scm_is_null (ras))
-        for (; n--; i0 += inc0, i1 += inc1)
-          h0.vset (h0.vector, i0, scm_call_1 (proc, h1.vref (h1.vector, i1)));
+        for (size_t i = 0; i < n; ++i)
+          {
+            h0.vset (h0.vector, i0, scm_call_1 (proc, h1.vref (h1.vector, i1)));
+            i0 += inc0;
+            i1 += inc1;
+          }
       else
         {
           SCM ra2 = SCM_CAR (ras);
@@ -339,8 +360,13 @@ ramap (SCM ra0, SCM proc, SCM ras)
           scm_array_get_handle (ra2, &h2);
           ras = SCM_CDR (ras);
           if (scm_is_null (ras))
-            for (; n--; i0 += inc0, i1 += inc1, i2 += inc2)
-              h0.vset (h0.vector, i0, scm_call_2 (proc, h1.vref (h1.vector, i1), h2.vref (h2.vector, i2)));
+            for (size_t i = 0; i < n; ++i)
+              {
+                h0.vset (h0.vector, i0, scm_call_2 (proc, h1.vref (h1.vector, i1), h2.vref (h2.vector, i2)));
+                i0 += inc0;
+                i1 += inc1;
+                i2 += inc2;
+              }
           else
             {
               scm_t_array_handle *hs;
@@ -348,10 +374,8 @@ ramap (SCM ra0, SCM proc, SCM ras)
               SCM args = SCM_EOL;
               SCM *p = &args;
               SCM **sa = scm_gc_malloc (sizeof(SCM *) * restn, vi_gc_hint);
-              size_t k;
-              ssize_t i;
-              
-              for (k = 0; k < restn; ++k)
+
+              for (size_t k = 0; k < restn; ++k)
                 {
                   *p = scm_cons (SCM_UNSPECIFIED, SCM_EOL);
                   sa[k] = SCM_CARLOC (*p);
@@ -359,18 +383,24 @@ ramap (SCM ra0, SCM proc, SCM ras)
                 }
 
               hs = scm_gc_malloc (sizeof(scm_t_array_handle) * restn, vi_gc_hint);
-              for (k = 0; k < restn; ++k, ras = scm_cdr (ras))
-                scm_array_get_handle (scm_car (ras), hs+k);
-
-              for (i = 0; n--; i0 += inc0, i1 += inc1, i2 += inc2, ++i)
+              for (size_t k = 0; k < restn; ++k)
                 {
-                  for (k = 0; k < restn; ++k)
-                    *(sa[k]) = scm_array_handle_ref (hs+k, i*hs[k].dims[0].inc);
-                  h0.vset (h0.vector, i0, scm_apply_2 (proc, h1.vref (h1.vector, i1), h2.vref (h2.vector, i2), args));
+                  scm_array_get_handle (scm_car (ras), &hs[k]);
+                  ras = scm_cdr (ras);
                 }
 
-              for (k = 0; k < restn; ++k)
-                scm_array_handle_release (hs+k);
+              for (size_t i = 0; i < n; ++i)
+                {
+                  for (size_t k = 0; k < restn; ++k)
+                    *(sa[k]) = scm_array_handle_ref (&hs[k], (ssize_t) i * hs[k].dims[0].inc);
+                  h0.vset (h0.vector, i0, scm_apply_2 (proc, h1.vref (h1.vector, i1), h2.vref (h2.vector, i2), args));
+                  i0 += inc0;
+                  i1 += inc1;
+                  i2 += inc2;
+                }
+
+              for (size_t k = 0; k < restn; ++k)
+                scm_array_handle_release (&hs[k]);
             }
           scm_array_handle_release (&h2);
         }
@@ -417,8 +447,11 @@ rafe (SCM ra0, SCM proc, SCM ras)
   scm_array_get_handle (ra0, &h0);
 
   if (scm_is_null (ras))
-    for (; n--; i0 += inc0)
-      scm_call_1 (proc, h0.vref (h0.vector, i0));
+    for (size_t i = 0; i < n; ++i)
+      {
+        scm_call_1 (proc, h0.vref (h0.vector, i0));
+        i0 += inc0;
+      }
   else
     {
       scm_t_array_handle *hs;      
@@ -435,18 +468,22 @@ rafe (SCM ra0, SCM proc, SCM ras)
         }
 
       hs = scm_gc_malloc (sizeof(scm_t_array_handle) * restn, vi_gc_hint);
-      for (size_t k = 0; k < restn; ++k, ras = scm_cdr (ras))
-        scm_array_get_handle (scm_car (ras), hs+k);
+      for (size_t k = 0; k < restn; ++k)
+        {
+          scm_array_get_handle (scm_car (ras), &hs[k]);
+          ras = scm_cdr (ras);
+        }
 
-      for (ssize_t i = 0; n--; i0 += inc0, ++i)
+      for (size_t i = 0; i < n; ++i)
         {
           for (size_t k = 0; k < restn; ++k)
-            *(sa[k]) = scm_array_handle_ref (hs+k, i*hs[k].dims[0].inc);
+            *(sa[k]) = scm_array_handle_ref (&hs[k], (ssize_t) i * hs[k].dims[0].inc);
           scm_apply_1 (proc, h0.vref (h0.vector, i0), args);
+          i0 += inc0;
         }
 
       for (size_t k = 0; k < restn; ++k)
-        scm_array_handle_release (hs+k);
+        scm_array_handle_release (&hs[k]);
     }
   scm_array_handle_release (&h0);
   return 1;
@@ -469,12 +506,16 @@ static void
 array_index_map_1 (SCM ra, SCM proc)
 {
   scm_t_array_handle h;
-  ssize_t i, inc;
+  ssize_t inc;
   size_t p;
   scm_array_get_handle (ra, &h);
   inc = h.dims[0].inc;
-  for (i = h.dims[0].lbnd, p = h.base; i <= h.dims[0].ubnd; ++i, p += inc)
-    h.vset (h.vector, p, scm_call_1 (proc, scm_from_ssize_t (i)));
+  p = h.base;
+  for (ssize_t i = h.dims[0].lbnd; i <= h.dims[0].ubnd; ++i)
+    {
+      h.vset (h.vector, p, scm_call_1 (proc, scm_from_ssize_t (i)));
+      p += inc;
+    }
   scm_array_handle_release (&h);
 }
 
@@ -491,13 +532,13 @@ array_index_map_n (SCM ra, SCM proc)
   ssize_t *vi = scm_gc_malloc_pointerless (sizeof(ssize_t) * (kmax + 1), vi_gc_hint);
   SCM **si = scm_gc_malloc_pointerless (sizeof(SCM *) * (kmax + 1), vi_gc_hint);
 
-  for (k = 0; k <= kmax; k++)
+  for (int axis = 0; axis <= kmax; axis++)
     {
-      vi[k] = SCM_I_ARRAY_DIMS (ra)[k].lbnd;
-      if (vi[k] > SCM_I_ARRAY_DIMS (ra)[k].ubnd)
+      vi[axis] = SCM_I_ARRAY_DIMS (ra)[axis].lbnd;
+      if (vi[axis] > SCM_I_ARRAY_DIMS (ra)[axis].ubnd)
         return;
-      *p = scm_cons (scm_from_ssize_t (vi[k]), SCM_EOL);
-      si[k] = SCM_CARLOC (*p);
+      *p = scm_cons (scm_from_ssize_t (vi[axis]), SCM_EOL);
+      si[axis] = SCM_CARLOC (*p);
       p = SCM_CDRLOC (*p);
     }
 
@@ -510,9 +551,9 @@ array_index_map_n (SCM ra, SCM proc)
           size_t i;
           vi[kmax] = SCM_I_ARRAY_DIMS (ra)[kmax].lbnd;
           i = cindk (ra, vi, kmax+1);
-          for (; vi[kmax] <= SCM_I_ARRAY_DIMS (ra)[kmax].ubnd; ++vi[kmax])
+          for (ssize_t index = vi[kmax]; index <= SCM_I_ARRAY_DIMS (ra)[kmax].ubnd; ++index)
             {
-              *(si[kmax]) = scm_from_ssize_t (vi[kmax]);
+              *(si[kmax]) = scm_from_ssize_t (index);
               h.vset (h.vector, i, scm_apply_0 (proc, args));
               i += SCM_I_ARRAY_DIMS (ra)[kmax].inc;
             }
@@ -597,9 +638,13 @@ array_compare (scm_t_array_handle *hx, scm_t_array_handle *hy,
       posx += (i - 1) * incx;
       posy += (i - 1) * incy;
 
-      for (; i > 0; i--, posx -= incx, posy -= incy)
-        if (!array_compare (hx, hy, dim + 1, posx, posy))
-          return 0;
+      for (size_t remaining = i; remaining > 0; --remaining)
+        {
+          if (!array_compare (hx, hy, dim + 1, posx, posy))
+            return 0;
+          posx -= incx;
+          posy -= incy;
+        }
       return 1;
     }
 }
@@ -649,13 +694,12 @@ SCM_DEFINE (scm_i_array_equal_p, "array-equal?", 0, 2, 1,
   if (SCM_UNBNDP (ra0) || SCM_UNBNDP (ra1))
     return SCM_BOOL_T;
 
-  while (!scm_is_null (rest))
+  for (SCM tail = rest; !scm_is_null (tail); tail = scm_cdr (tail))
     {
       if (scm_is_false (scm_array_equal_p (ra0, ra1)))
         return SCM_BOOL_F;
       ra0 = ra1;
-      ra1 = scm_car (rest);
-      rest = scm_cdr (rest);
+      ra1 = scm_car (tail);
     }
   return scm_array_equal_p (ra0, ra1);
 }
@@ -699,7 +743,6 @@ SCM_DEFINE (scm_array_slice_for_each, "array-slice-for-each", 2, 0, 1,
             "@end lisp")
 #define FUNC_NAME s_scm_array_slice_for_each
 {
-  SCM xargs = args;
   int const N = scm_ilength (args);
   int const frank = scm_to_int (frame_rank);
   int ocd;
@@ -707,8 +750,6 @@ SCM_DEFINE (scm_array_slice_for_each, "array-slice-for-each", 2, 0, 1,
   SCM dargs_ = SCM_EOL;
   char const * msg;
   scm_t_array_dim * ais;
-  int n, k;
-  ssize_t z;
 
   /* to be allocated inside the pool */
   scm_t_array_handle * ah;
@@ -763,12 +804,14 @@ SCM_DEFINE (scm_array_slice_for_each, "array-slice-for-each", 2, 0, 1,
   assert((pool0+pool_size==pool) && "internal error");
 #undef AFIC_ALLOC_ADVANCE
 
-  for (n=0, xargs=args; scm_is_pair(xargs); xargs=scm_cdr(xargs), ++n)
+  SCM xargs = args;
+  for (int n = 0; n < N; ++n)
     {
       args_[n] = scm_car(xargs);
-      scm_array_get_handle(args_[n], ah+n);
-      as[n] = scm_array_handle_dims(ah+n);
-      rank[n] = scm_array_handle_rank(ah+n);
+      scm_array_get_handle(args_[n], &ah[n]);
+      as[n] = scm_array_handle_dims(&ah[n]);
+      rank[n] = scm_array_handle_rank(&ah[n]);
+      xargs = scm_cdr (xargs);
     }
   /* checks */
   msg = NULL;
@@ -776,14 +819,14 @@ SCM_DEFINE (scm_array_slice_for_each, "array-slice-for-each", 2, 0, 1,
     msg = "bad frame rank ~S, ~S";
   else
     {
-      for (n=0; n!=N; ++n)
+      for (int n = 0; n < N; ++n)
         {
           if (rank[n]<frank)
             {
               msg = "frame too large for arguments: ~S, ~S";
               goto check_msg;
             }
-          for (k=0; k!=frank; ++k)
+          for (int k = 0; k < frank; ++k)
             {
               if (as[0][k].lbnd!=as[n][k].lbnd || as[0][k].ubnd!=as[n][k].ubnd)
                 {
@@ -803,19 +846,19 @@ SCM_DEFINE (scm_array_slice_for_each, "array-slice-for-each", 2, 0, 1,
  check_msg: ;
   if (msg!=NULL)
     {
-      for (n=0; n!=N; ++n)
-        scm_array_handle_release(ah+n);
+      for (int n = 0; n < N; ++n)
+        scm_array_handle_release(&ah[n]);
       scm_misc_error("array-slice-for-each", msg, scm_cons(frame_rank, args));
     }
   /* prepare moving cells. */
-  for (n=0; n!=N; ++n)
+  for (int n = 0; n < N; ++n)
     {
       ai[n] = scm_i_make_array(rank[n]-frank);
       SCM_I_ARRAY_SET_V (ai[n], scm_shared_array_root(args_[n]));
-      /* FIXME scm_array_handle_base (ah+n) should be in Guile */
+      /* FIXME scm_array_handle_base (&ah[n]) should be in Guile */
       SCM_I_ARRAY_SET_BASE (ai[n], ah[n].base);
       ais = SCM_I_ARRAY_DIMS(ai[n]);
-      for (k=frank; k!=rank[n]; ++k)
+      for (int k = frank; k < rank[n]; ++k)
         {
           ais[k-frank] = as[n][k];
         }
@@ -823,7 +866,7 @@ SCM_DEFINE (scm_array_slice_for_each, "array-slice-for-each", 2, 0, 1,
   /* prepare rest list for callee. */
   {
     SCM *p = &dargs_;
-    for (n=0; n<N; ++n)
+    for (int n = 0; n < N; ++n)
       {
         *p = scm_cons (SCM_UNSPECIFIED, SCM_EOL);
         dargs[n] = SCM_CARLOC (*p);
@@ -833,71 +876,79 @@ SCM_DEFINE (scm_array_slice_for_each, "array-slice-for-each", 2, 0, 1,
   /* special case for rank 0. */
   if (frank==0)
     {
-      for (n=0; n<N; ++n)
+      for (int n = 0; n < N; ++n)
         *dargs[n] = ai[n];
       scm_apply_0(op, dargs_);
-      for (n=0; n<N; ++n)
-        scm_array_handle_release(ah+n);
+      for (int n = 0; n < N; ++n)
+        scm_array_handle_release(&ah[n]);
       return SCM_UNSPECIFIED;
     }
   /* FIXME determine best looping order. */
-  for (k=0; k!=frank; ++k)
+  for (int k = 0; k < frank; ++k)
     {
       i[k] = 0;
       order[k] = frank-1-k;
     }
   /* find outermost compact dim. */
   step = s[order[0]];
-  ocd = 1;
-  for (; ocd<frank; step *= s[order[ocd]], ++ocd)
-    for (n=0; n!=N; ++n)
-      if (step*as[n][order[0]].inc!=as[n][order[ocd]].inc)
-        goto ocd_reached;
- ocd_reached: ;
+  for (ocd = 1; ocd < frank; ++ocd)
+    {
+      int compact = 1;
+      for (int n = 0; n < N; ++n)
+        if (step*as[n][order[0]].inc!=as[n][order[ocd]].inc)
+          {
+            compact = 0;
+            break;
+          }
+      if (!compact)
+        break;
+      step *= s[order[ocd]];
+    }
   /* rank loop. */
-  for (n=0; n!=N; ++n)
+  for (int n = 0; n < N; ++n)
     base[n] = SCM_I_ARRAY_BASE(ai[n]);
-  for (;;)
+  int more_slices = 1;
+  while (more_slices)
     {
       /* unrolled loop. */
-      for (z=0; z!=step; ++z)
+      for (ssize_t z = 0; z < step; ++z)
         {
           /* we are forced to create fresh array descriptors for each */
           /* call since we don't know whether the callee will keep them, */
           /* and Guile offers no way to copy the descriptor (since */
           /* descriptors are immutable). Yet another reason why this */
           /* should be in Scheme. */
-          for (n=0; n<N; ++n)
+          for (int n = 0; n < N; ++n)
             {
               *dargs[n] = scm_i_array_rebase(ai[n], base[n]);
               base[n] += as[n][order[0]].inc;
             }
           scm_apply_0(op, dargs_);
         }
-      for (n=0; n<N; ++n)
+      for (int n = 0; n < N; ++n)
         base[n] -= step*as[n][order[0]].inc;
-      for (k=ocd; ; ++k)
+      more_slices = 0;
+      for (int k = ocd; k < frank; ++k)
         {
-          if (k==frank)
-            goto end;
-          else if (i[order[k]]<s[order[k]]-1)
+          if (i[order[k]]<s[order[k]]-1)
             {
               ++i[order[k]];
-              for (n=0; n<N; ++n)
+              for (int n = 0; n < N; ++n)
                 base[n] += as[n][order[k]].inc;
+              more_slices = 1;
               break;
             }
           else
             {
               i[order[k]] = 0;
-              for (n=0; n<N; ++n)
+              for (int n = 0; n < N; ++n)
                 base[n] += as[n][order[k]].inc*(1-s[order[k]]);
             }
         }
     }
  end:;
-  for (n=0; n<N; ++n)
-    scm_array_handle_release(ah+n);
+  for (int n = 0; n < N; ++n)
+    scm_array_handle_release(&ah[n]);
   return SCM_UNSPECIFIED;
 }
 #undef FUNC_NAME
