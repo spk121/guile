@@ -274,28 +274,30 @@ scm_array_get_handle (SCM array, scm_t_array_handle *h)
 }
 
 ssize_t
-scm_array_handle_pos (scm_t_array_handle *h, SCM indices)
+scm_array_handle_pos (const scm_t_array_handle *h, SCM indices)
 {
-  scm_t_array_dim *s = scm_array_handle_dims (h);
-  ssize_t pos = 0, i;
-  size_t k = scm_array_handle_rank (h);
-  
-  while (k > 0 && scm_is_pair (indices))
+  const scm_t_array_dim *s = scm_array_handle_dims (h);
+  SCM remaining = indices;
+  ssize_t pos = 0;
+  size_t rank = scm_array_handle_rank (h);
+  size_t count = 0;
+
+  for (size_t k = 0; k < rank && scm_is_pair (remaining); ++k)
     {
-      i = scm_to_signed_integer (SCM_CAR (indices), s->lbnd, s->ubnd);
-      pos += (i - s->lbnd) * s->inc;
-      k--;
-      s++;
-      indices = SCM_CDR (indices);
+      ssize_t i = scm_to_signed_integer (SCM_CAR (remaining),
+                                         s[k].lbnd, s[k].ubnd);
+      pos += (i - s[k].lbnd) * s[k].inc;
+      remaining = SCM_CDR (remaining);
+      ++count;
     }
-  if (k > 0 || !scm_is_null (indices))
+  if (count < rank || !scm_is_null (remaining))
     scm_misc_error (NULL, "wrong number of indices, expecting ~a",
 		    scm_list_1 (scm_from_size_t (scm_array_handle_rank (h))));
   return pos;
 }
 
 static void
-check_array_index_bounds (scm_t_array_dim *dim, ssize_t idx)
+check_array_index_bounds (const scm_t_array_dim *dim, ssize_t idx)
 {
   if (idx < dim->lbnd || idx > dim->ubnd)
     scm_error (scm_out_of_range_key, NULL, "Value out of range ~S to ~S: ~S",
@@ -306,9 +308,9 @@ check_array_index_bounds (scm_t_array_dim *dim, ssize_t idx)
 }
 
 ssize_t
-scm_array_handle_pos_1 (scm_t_array_handle *h, ssize_t idx0)
+scm_array_handle_pos_1 (const scm_t_array_handle *h, ssize_t idx0)
 {
-  scm_t_array_dim *dim = scm_array_handle_dims (h);
+  const scm_t_array_dim *dim = scm_array_handle_dims (h);
 
   if (scm_array_handle_rank (h) != 1)
     scm_misc_error (NULL, "wrong number of indices, expecting ~A",
@@ -320,9 +322,9 @@ scm_array_handle_pos_1 (scm_t_array_handle *h, ssize_t idx0)
 }
 
 ssize_t
-scm_array_handle_pos_2 (scm_t_array_handle *h, ssize_t idx0, ssize_t idx1)
+scm_array_handle_pos_2 (const scm_t_array_handle *h, ssize_t idx0, ssize_t idx1)
 {
-  scm_t_array_dim *dim = scm_array_handle_dims (h);
+  const scm_t_array_dim *dim = scm_array_handle_dims (h);
 
   if (scm_array_handle_rank (h) != 2)
     scm_misc_error (NULL, "wrong number of indices, expecting ~A",
@@ -336,7 +338,7 @@ scm_array_handle_pos_2 (scm_t_array_handle *h, ssize_t idx0, ssize_t idx1)
 }
 
 SCM
-scm_array_handle_element_type (scm_t_array_handle *h)
+scm_array_handle_element_type (const scm_t_array_handle *h)
 {
   if (h->element_type < 0 || h->element_type > SCM_ARRAY_ELEMENT_TYPE_LAST)
     abort (); /* guile programming error */
@@ -344,14 +346,14 @@ scm_array_handle_element_type (scm_t_array_handle *h)
 }
 
 void
-scm_array_handle_release (scm_t_array_handle *h)
+scm_array_handle_release (const scm_t_array_handle *h)
 {
   /* Nothing to do here until arrays need to be reserved for real.
    */
 }
 
 const SCM *
-scm_array_handle_elements (scm_t_array_handle *h)
+scm_array_handle_elements (const scm_t_array_handle *h)
 {
   if (h->element_type != SCM_ARRAY_ELEMENT_TYPE_SCM)
     scm_wrong_type_arg_msg (NULL, 0, h->array, "non-uniform array");
